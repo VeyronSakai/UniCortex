@@ -32,6 +32,8 @@ public class TimelineUseCaseTest
     [TearDown]
     public async ValueTask TearDown()
     {
+        // Discard the test's changes: open_scene fails while a scene has unsaved changes.
+        await _fixture.SceneUseCase.DiscardChangesAsync(CancellationToken.None);
         await _fixture.SceneUseCase.OpenAsync(TestConstants.SampleScenePath, CancellationToken.None);
         UnityEditorFixture.DeleteAssetFile(TestScenePath);
         UnityEditorFixture.DeleteAssetFile(TimelineAssetPath);
@@ -58,7 +60,7 @@ public class TimelineUseCaseTest
         // Assign the TimelineAsset to PlayableDirector via set_component_property
         await _fixture.ComponentUseCase.SetPropertyAsync(goResponse.instanceId,
             "UnityEngine.Playables.PlayableDirector", "UnityEngine.DirectorModule",
-            "m_PlayableAsset", TimelineAssetPath, cancellationToken);
+            "m_PlayableAsset", TimelineAssetPath, cancellationToken: cancellationToken);
 
         return goResponse.instanceId;
     }
@@ -80,7 +82,7 @@ public class TimelineUseCaseTest
             // Act
             await _fixture.ComponentUseCase.SetPropertyAsync(go.instanceId,
                 "UnityEngine.Playables.PlayableDirector", "UnityEngine.DirectorModule",
-                "m_PlayableAsset", guid, cancellationToken);
+                "m_PlayableAsset", guid, cancellationToken: cancellationToken);
 
             // Assert
             var json = await _fixture.ComponentUseCase.GetPropertiesAsync(go.instanceId,
@@ -93,6 +95,79 @@ public class TimelineUseCaseTest
         finally
         {
             await _fixture.GameObjectUseCase.DeleteAsync(go.instanceId, cancellationToken);
+        }
+    }
+
+    [Test, CancelAfter(120_000)]
+    public async ValueTask GetComponentProperties_ListsSceneBindings_WithPathsThatCanBeSet(
+        CancellationToken cancellationToken)
+    {
+        // Arrange
+        const string directorType = "UnityEngine.Playables.PlayableDirector";
+        const string directorAssembly = "UnityEngine.DirectorModule";
+        const string bindingPath = "m_SceneBindings.Array.data[0].value";
+        var goId = await CreateTimelineSetupAsync(cancellationToken);
+        var targetJson = await _fixture.GameObjectUseCase.CreateAsync("BindingTarget",
+            cancellationToken: cancellationToken);
+        var target = JsonSerializer.Deserialize<CreateGameObjectResponse>(targetJson, s_jsonOptions)!;
+
+        try
+        {
+            await _fixture.TimelineUseCase.AddTrackAsync(
+                goId, "UnityEngine.Timeline.ActivationTrack", "ActivationTrack", cancellationToken);
+            await _fixture.TimelineUseCase.BindTrackAsync(goId, 0, goId, cancellationToken);
+
+            // Act
+            var json = await _fixture.ComponentUseCase.GetPropertiesAsync(goId, directorType, directorAssembly,
+                cancellationToken: cancellationToken);
+            await _fixture.ComponentUseCase.SetPropertyAsync(goId, directorType, directorAssembly, bindingPath,
+                target.instanceId.ToString(), cancellationToken: cancellationToken);
+            var updatedJson = await _fixture.ComponentUseCase.GetPropertiesAsync(goId, directorType,
+                directorAssembly, cancellationToken: cancellationToken);
+
+            // Assert
+            var binding = JsonSerializer.Deserialize<GetComponentPropertiesResponse>(json, s_jsonOptions)!
+                .properties.Single(p => p.path == bindingPath);
+            Assert.That(binding.value, Is.EqualTo(goId.ToString()));
+            Assert.That(binding.reference, Is.EqualTo("TimelineTestObj (UnityEngine.GameObject)"));
+            // Entries that are not object references have no "reference".
+            Assert.That(json, Does.Not.Contain("\"reference\":\"\""));
+
+            var updated = JsonSerializer.Deserialize<GetComponentPropertiesResponse>(updatedJson, s_jsonOptions)!
+                .properties.Single(p => p.path == bindingPath);
+            Assert.That(updated.value, Is.EqualTo(target.instanceId.ToString()));
+            Assert.That(updated.reference, Is.EqualTo("BindingTarget (UnityEngine.GameObject)"));
+        }
+        finally
+        {
+            await _fixture.GameObjectUseCase.DeleteAsync(target.instanceId, cancellationToken);
+            await _fixture.GameObjectUseCase.DeleteAsync(goId, cancellationToken);
+        }
+    }
+
+    [Test, CancelAfter(120_000)]
+    public async ValueTask GetComponentProperties_WithDepthZero_ListsOnlyTopLevelProperties(
+        CancellationToken cancellationToken)
+    {
+        // Arrange
+        var goId = await CreateTimelineSetupAsync(cancellationToken);
+
+        try
+        {
+            // Act
+            var json = await _fixture.ComponentUseCase.GetPropertiesAsync(goId,
+                "UnityEngine.Playables.PlayableDirector", "UnityEngine.DirectorModule", depth: 0,
+                cancellationToken: cancellationToken);
+
+            // Assert
+            var paths = JsonSerializer.Deserialize<GetComponentPropertiesResponse>(json, s_jsonOptions)!
+                .properties.Select(p => p.path).ToList();
+            Assert.That(paths, Does.Contain("m_SceneBindings"));
+            Assert.That(paths.All(p => !p.Contains('.')));
+        }
+        finally
+        {
+            await _fixture.GameObjectUseCase.DeleteAsync(goId, cancellationToken);
         }
     }
 

@@ -21,12 +21,14 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public string LastGetPropertiesComponentType { get; private set; }
         public string LastGetPropertiesAssembly { get; private set; }
         public int LastGetPropertiesComponentIndex { get; private set; }
+        public int? LastGetPropertiesDepth { get; private set; }
         public GetComponentPropertiesResponse GetPropertiesResult { get; set; }
 
         public int SetPropertyCallCount { get; private set; }
         public int LastSetPropertyInstanceId { get; private set; }
         public string LastSetPropertyComponentType { get; private set; }
         public string LastSetPropertyAssembly { get; private set; }
+        public int LastSetPropertyComponentIndex { get; private set; }
         public string LastSetPropertyPath { get; private set; }
         public string LastSetPropertyValue { get; private set; }
 
@@ -48,23 +50,25 @@ namespace UniCortex.Editor.Tests.TestDoubles
         }
 
         public GetComponentPropertiesResponse GetProperties(int instanceId, string componentType,
-            string assemblyName, int componentIndex)
+            string assemblyName, int componentIndex, int? depth)
         {
             GetPropertiesCallCount++;
             LastGetPropertiesInstanceId = instanceId;
             LastGetPropertiesComponentType = componentType;
             LastGetPropertiesAssembly = assemblyName;
             LastGetPropertiesComponentIndex = componentIndex;
+            LastGetPropertiesDepth = depth;
             return GetPropertiesResult;
         }
 
-        public void SetProperty(int instanceId, string componentType, string assemblyName, string propertyPath,
-            string value)
+        public void SetProperty(int instanceId, string componentType, string assemblyName, int componentIndex,
+            string propertyPath, string value)
         {
             SetPropertyCallCount++;
             LastSetPropertyInstanceId = instanceId;
             LastSetPropertyComponentType = componentType;
             LastSetPropertyAssembly = assemblyName;
+            LastSetPropertyComponentIndex = componentIndex;
             LastSetPropertyPath = propertyPath;
             LastSetPropertyValue = value;
         }

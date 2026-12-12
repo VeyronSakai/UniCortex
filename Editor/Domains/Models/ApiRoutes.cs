@@ -26,6 +26,8 @@ namespace UniCortex.Editor.Domains.Models
         public const string ConsoleClear = "/console/clear";
         public const string SceneCreate = "/scene/create";
         public const string SceneOpen = "/scene/open";
+        public const string SceneDiscard = "/scene/discard";
+        public const string SceneSaveAs = "/scene/save-as";
         public const string Hierarchy = "/hierarchy";
         public const string ComponentAdd = "/component/add";
         public const string ComponentRemove = "/component/remove";
@@ -35,6 +37,7 @@ namespace UniCortex.Editor.Domains.Models
         public const string PrefabInstantiate = "/prefab/instantiate";
         public const string PrefabOpen = "/prefab/open";
         public const string PrefabClose = "/prefab/close";
+        public const string PrefabUnpack = "/prefab/unpack";
         public const string ScriptableObjectCreate = "/scriptable-object/create";
         public const string ScriptableObjectProperties = "/scriptable-object/properties";
         public const string ScriptableObjectProperty = "/scriptable-object/property";
@@ -78,6 +81,7 @@ namespace UniCortex.Editor.Domains.Models
         public const string GameViewCapture = "/game-view/capture";
         public const string GameViewSize = "/game-view/size";
         public const string GameViewSizeList = "/game-view/size/list";
+        public const string GameViewSizeAdd = "/game-view/size/add";
         public const string GameViewScale = "/game-view/scale";
         public const string GameViewViewType = "/game-view/view-type";
         public const string GameViewSafeArea = "/game-view/safe-area";
@@ -88,6 +92,10 @@ namespace UniCortex.Editor.Domains.Models
         public const string RecorderMovieRemove = "/recorder/movie/remove";
         public const string RecorderMovieStart = "/recorder/movie/start";
         public const string RecorderMovieStop = "/recorder/movie/stop";
+        public const string ProfilerRecordingStart = "/profiler/recording/start";
+        public const string ProfilerRecordingStop = "/profiler/recording/stop";
+        public const string ProfilerSummary = "/profiler/summary";
+        public const string ProfilerSettings = "/profiler/settings";
 
         public const string ExtensionList = "/extensions/list";
         public const string ExtensionExecute = "/extensions/execute";

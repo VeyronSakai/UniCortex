@@ -18,6 +18,7 @@ using UniCortex.Editor.Handlers.SceneView;
 using UniCortex.Editor.Handlers.GameView;
 using UniCortex.Editor.Handlers.ProjectWindow;
 using UniCortex.Editor.Handlers.MovieRecorder;
+using UniCortex.Editor.Handlers.Profiler;
 using UniCortex.Editor.Handlers.Timeline;
 using UniCortex.Editor.Infrastructures;
 using UniCortex.Editor.Settings;
@@ -139,7 +140,8 @@ namespace UniCortex.Editor
             var redoHandler = new RedoHandler(redoUseCase);
 
             var testRunnerAdapter = new TestRunnerAdapter(dispatcher, testResultStore);
-            var runTestsUseCase = new RunTestsUseCase(testRunnerAdapter, dispatcher, editorApplication);
+            var runTestsUseCase = new RunTestsUseCase(testRunnerAdapter, dispatcher, editorApplication,
+                sceneManagerAdapter);
             var runTestsHandler = new RunTestsHandler(runTestsUseCase);
             var testResultHandler = new TestResultHandler(dispatcher, testResultStore);
 
@@ -156,6 +158,13 @@ namespace UniCortex.Editor
 
             var openSceneUseCase = new OpenSceneUseCase(dispatcher, sceneManagerAdapter, editorApplication);
             var openSceneHandler = new OpenSceneHandler(openSceneUseCase);
+
+            var discardSceneChangesUseCase =
+                new DiscardSceneChangesUseCase(dispatcher, sceneManagerAdapter, editorApplication);
+            var discardSceneChangesHandler = new DiscardSceneChangesHandler(discardSceneChangesUseCase);
+
+            var saveSceneAsUseCase = new SaveSceneAsUseCase(dispatcher, sceneManagerAdapter, editorApplication);
+            var saveSceneAsHandler = new SaveSceneAsHandler(saveSceneAsUseCase);
 
             var saveUseCase = new SaveUseCase(dispatcher, editorApplication);
             var saveHandler = new Handlers.Editor.SaveHandler(saveUseCase);
@@ -202,11 +211,14 @@ namespace UniCortex.Editor
             var instantiatePrefabUseCase = new InstantiatePrefabUseCase(dispatcher, prefabOps);
             var instantiatePrefabHandler = new InstantiatePrefabHandler(instantiatePrefabUseCase);
 
-            var openPrefabUseCase = new OpenPrefabUseCase(dispatcher, prefabOps);
+            var openPrefabUseCase = new OpenPrefabUseCase(dispatcher, prefabOps, sceneManagerAdapter);
             var openPrefabHandler = new OpenPrefabHandler(openPrefabUseCase);
 
-            var closePrefabUseCase = new ClosePrefabUseCase(dispatcher, prefabOps);
+            var closePrefabUseCase = new ClosePrefabUseCase(dispatcher, prefabOps, sceneManagerAdapter);
             var closePrefabHandler = new ClosePrefabHandler(closePrefabUseCase);
+
+            var unpackPrefabInstanceUseCase = new UnpackPrefabInstanceUseCase(dispatcher, prefabOps);
+            var unpackPrefabInstanceHandler = new UnpackPrefabInstanceHandler(unpackPrefabInstanceUseCase);
 
             var scriptableObjectOps = new ScriptableObjectOperationsAdapter();
 
@@ -292,6 +304,9 @@ namespace UniCortex.Editor
             var setGameViewSizeUseCase = new SetGameViewSizeUseCase(dispatcher, editorWindowOps);
             var setGameViewSizeHandler = new SetGameViewSizeHandler(setGameViewSizeUseCase);
 
+            var addGameViewSizeUseCase = new AddGameViewSizeUseCase(dispatcher, editorWindowOps);
+            var addGameViewSizeHandler = new AddGameViewSizeHandler(addGameViewSizeUseCase);
+
             var getGameViewScaleUseCase = new GetGameViewScaleUseCase(dispatcher, editorWindowOps);
             var getGameViewScaleHandler = new GetGameViewScaleHandler(getGameViewScaleUseCase);
 
@@ -336,6 +351,24 @@ namespace UniCortex.Editor
 
             var stopMovieRecordingUseCase = new StopMovieRecordingUseCase(dispatcher, movieRecordingOps);
             var stopMovieRecorderHandler = new StopMovieRecorderHandler(stopMovieRecordingUseCase);
+
+            var profilerOps = new ProfilerOperationsAdapter();
+
+            var startProfilerRecordingUseCase = new StartProfilerRecordingUseCase(dispatcher, profilerOps);
+            var startProfilerRecordingHandler = new StartProfilerRecordingHandler(startProfilerRecordingUseCase);
+
+            var stopProfilerRecordingUseCase = new StopProfilerRecordingUseCase(dispatcher, profilerOps);
+            var stopProfilerRecordingHandler = new StopProfilerRecordingHandler(stopProfilerRecordingUseCase);
+
+            var getProfilerSummaryUseCase = new GetProfilerSummaryUseCase(dispatcher, profilerOps);
+            var getProfilerSummaryHandler = new GetProfilerSummaryHandler(getProfilerSummaryUseCase);
+
+            var getProfilerSettingsUseCase = new GetProfilerSettingsUseCase(dispatcher, profilerOps);
+            var getProfilerSettingsHandler = new GetProfilerSettingsHandler(getProfilerSettingsUseCase);
+
+            var setProfilerSettingsUseCase = new SetProfilerSettingsUseCase(dispatcher, profilerOps,
+                compilationPipeline);
+            var setProfilerSettingsHandler = new SetProfilerSettingsHandler(setProfilerSettingsUseCase);
 
 #if UNICORTEX_INPUT_SYSTEM
             var inputSimOps = new InputOperationsAdapter();
@@ -442,6 +475,8 @@ namespace UniCortex.Editor
             consoleClearHandler.Register(router);
             createSceneHandler.Register(router);
             openSceneHandler.Register(router);
+            discardSceneChangesHandler.Register(router);
+            saveSceneAsHandler.Register(router);
             saveHandler.Register(router);
             hierarchyHandler.Register(router);
             getGameObjectsHandler.Register(router);
@@ -457,6 +492,7 @@ namespace UniCortex.Editor
             instantiatePrefabHandler.Register(router);
             openPrefabHandler.Register(router);
             closePrefabHandler.Register(router);
+            unpackPrefabInstanceHandler.Register(router);
             createScriptableObjectHandler.Register(router);
             scriptableObjectPropertiesHandler.Register(router);
             setScriptableObjectPropertyHandler.Register(router);
@@ -479,6 +515,7 @@ namespace UniCortex.Editor
             getGameViewSizeHandler.Register(router);
             getGameViewSizeListHandler.Register(router);
             setGameViewSizeHandler.Register(router);
+            addGameViewSizeHandler.Register(router);
             getGameViewScaleHandler.Register(router);
             setGameViewScaleHandler.Register(router);
             getPlayModeViewTypeHandler.Register(router);
@@ -491,6 +528,11 @@ namespace UniCortex.Editor
             removeMovieRecorderHandler.Register(router);
             startMovieRecorderHandler.Register(router);
             stopMovieRecorderHandler.Register(router);
+            startProfilerRecordingHandler.Register(router);
+            stopProfilerRecordingHandler.Register(router);
+            getProfilerSummaryHandler.Register(router);
+            getProfilerSettingsHandler.Register(router);
+            setProfilerSettingsHandler.Register(router);
 
             pressKeyHandler.Register(router);
             typeTextHandler.Register(router);

@@ -384,7 +384,7 @@ public class InputUseCaseTest
             await _fixture.GameObjectUseCase.ModifyAsync(topLeft.instanceId, activeSelf: false,
                 cancellationToken: CancellationToken.None);
             await _fixture.ComponentUseCase.SetPropertyAsync(bottomRight.instanceId, "UnityEngine.UI.Button",
-                "UnityEngine.UI", "m_Interactable", "false", CancellationToken.None);
+                "UnityEngine.UI", "m_Interactable", "false", cancellationToken: CancellationToken.None);
 
             // Act
             var targets = await GetUIPointerTargetsAsync();

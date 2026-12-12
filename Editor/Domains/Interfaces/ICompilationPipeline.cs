@@ -8,5 +8,11 @@ namespace UniCortex.Editor.Domains.Interfaces
         // The returned task completes with true when the compilation succeeded and the domain is about to be
         // reloaded, or with false when the compilation failed with errors (the domain is not reloaded).
         Task<bool> RequestScriptCompilationAsync();
+
+        /// <summary>
+        /// Requests a domain reload without compiling. Must be called on the main thread. The returned task
+        /// completes when the domain is about to be reloaded.
+        /// </summary>
+        Task RequestScriptReloadAsync();
     }
 }

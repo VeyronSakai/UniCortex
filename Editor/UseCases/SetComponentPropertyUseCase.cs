@@ -15,11 +15,16 @@ namespace UniCortex.Editor.UseCases
             _operations = operations;
         }
 
+        /// <summary>
+        /// Sets the property of the component at componentIndex among the components of the same type, on the
+        /// main thread.
+        /// </summary>
         public async Task ExecuteAsync(int instanceId, string componentType, string assemblyName,
-            string propertyPath, string value, CancellationToken cancellationToken = default)
+            int componentIndex, string propertyPath, string value, CancellationToken cancellationToken = default)
         {
             await _dispatcher.RunOnMainThreadAsync(
-                () => _operations.SetProperty(instanceId, componentType, assemblyName, propertyPath, value),
+                () => _operations.SetProperty(instanceId, componentType, assemblyName, componentIndex, propertyPath,
+                    value),
                 cancellationToken);
         }
     }

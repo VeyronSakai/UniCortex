@@ -9,6 +9,8 @@ var app = ConsoleApp.Create()
     {
         services.AddLogging(b =>
         {
+            // Warnings go to stderr, so that they never mix with a command's output on stdout.
+            b.AddConsole(options => { options.LogToStandardErrorThreshold = LogLevel.Trace; });
             b.SetMinimumLevel(LogLevel.Warning);
         });
         services.AddUniCortexCore();
@@ -44,6 +46,8 @@ app.Add<GameViewViewTypeCommands>("game-view view-type");
 app.Add<SimulatorDeviceCommands>("game-view simulator device");
 app.Add<RecorderAllCommands>("recorder all");
 app.Add<MovieRecorderCommands>("recorder movie");
+app.Add<ProfilerCommands>("profiler");
+app.Add<ProfilerSettingsCommands>("profiler settings");
 app.Add<InputKeyCommands>("input key");
 app.Add<InputTextCommands>("input text");
 app.Add<InputMouseCommands>("input mouse");

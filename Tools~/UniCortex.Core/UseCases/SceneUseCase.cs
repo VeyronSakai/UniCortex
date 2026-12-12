@@ -21,6 +21,21 @@ public class SceneUseCase(IUnityEditorClient client)
         return $"Scene opened: {scenePath}";
     }
 
+    public async ValueTask<string> DiscardChangesAsync(CancellationToken cancellationToken)
+    {
+        await client.PostAsync<DiscardSceneChangesRequest, DiscardSceneChangesResponse>(
+            ApiRoutes.SceneDiscard, cancellationToken: cancellationToken);
+        return "Scene changes discarded.";
+    }
+
+    public async ValueTask<string> SaveAsAsync(string scenePath, CancellationToken cancellationToken)
+    {
+        var request = new SaveSceneAsRequest { scenePath = scenePath };
+        await client.PostAsync<SaveSceneAsRequest, SaveSceneAsResponse>(ApiRoutes.SceneSaveAs, request,
+            cancellationToken);
+        return $"Active scene saved as: {scenePath}";
+    }
+
     public async ValueTask<string> GetHierarchyAsync(CancellationToken cancellationToken)
     {
         var response = await client.GetAsync<GetHierarchyRequest, GetHierarchyResponse>(

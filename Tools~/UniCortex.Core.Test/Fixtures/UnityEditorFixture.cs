@@ -24,6 +24,7 @@ public sealed class UnityEditorFixture
     public ProjectWindowUseCase ProjectWindowUseCase { get; }
     public MenuItemUseCase MenuItemUseCase { get; }
     public MovieRecordingUseCase MovieRecordingUseCase { get; }
+    public ProfilerUseCase ProfilerUseCase { get; }
     public SceneViewUseCase SceneViewUseCase { get; }
     public GameViewUseCase GameViewUseCase { get; }
 
@@ -48,6 +49,7 @@ public sealed class UnityEditorFixture
         ProjectWindowUseCase = provider.GetRequiredService<ProjectWindowUseCase>();
         MenuItemUseCase = provider.GetRequiredService<MenuItemUseCase>();
         MovieRecordingUseCase = provider.GetRequiredService<MovieRecordingUseCase>();
+        ProfilerUseCase = provider.GetRequiredService<ProfilerUseCase>();
         SceneViewUseCase = provider.GetRequiredService<SceneViewUseCase>();
         GameViewUseCase = provider.GetRequiredService<GameViewUseCase>();
 
@@ -79,6 +81,17 @@ public sealed class UnityEditorFixture
         {
             File.Delete(metaPath);
         }
+    }
+
+    /// <summary>
+    /// Reads the text of an asset file from disk using UNICORTEX_PROJECT_PATH, or returns null if it does not exist.
+    /// </summary>
+    public static string? ReadAssetText(string assetPath)
+    {
+        var projectPath = Environment.GetEnvironmentVariable("UNICORTEX_PROJECT_PATH")
+                          ?? throw new InvalidOperationException("UNICORTEX_PROJECT_PATH is not set.");
+        var fullPath = Path.Combine(projectPath, assetPath);
+        return File.Exists(fullPath) ? File.ReadAllText(fullPath) : null;
     }
 
     /// <summary>

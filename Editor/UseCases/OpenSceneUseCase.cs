@@ -28,6 +28,20 @@ namespace UniCortex.Editor.UseCases
                     throw new PlayModeException("Cannot open scene during play mode.");
                 }
 
+                // Leaving Prefab Mode with unsaved changes would ask to save them in a dialog.
+                var dirtyPrefabPath = _sceneManager.GetDirtyPrefabStagePath();
+                if (dirtyPrefabPath != null)
+                {
+                    throw new UnsavedPrefabChangesException("Cannot open a scene", dirtyPrefabPath);
+                }
+
+                // Opening a scene closes the current ones, which would drop their unsaved changes.
+                var dirtyScenePaths = _sceneManager.GetDirtyScenePaths();
+                if (dirtyScenePaths.Count > 0)
+                {
+                    throw new UnsavedSceneChangesException("Cannot open a scene", dirtyScenePaths);
+                }
+
                 _sceneManager.OpenScene(scenePath);
                 return true;
             }, cancellationToken);

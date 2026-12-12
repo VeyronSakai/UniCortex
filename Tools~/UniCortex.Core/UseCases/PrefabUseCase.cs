@@ -7,13 +7,20 @@ namespace UniCortex.Core.UseCases;
 
 public class PrefabUseCase(IUnityEditorClient client)
 {
-    public async ValueTask<string> CreateAsync(int instanceId, string assetPath,
-        CancellationToken cancellationToken)
+    public async ValueTask<string> CreateAsync(int instanceId, string assetPath, bool connect = false,
+        CancellationToken cancellationToken = default)
     {
-        var request = new CreatePrefabRequest { instanceId = instanceId, assetPath = assetPath };
-        await client.PostAsync<CreatePrefabRequest, CreatePrefabResponse>(ApiRoutes.PrefabCreate, request,
-            cancellationToken);
-        return $"Prefab created at: {assetPath}";
+        var request = new CreatePrefabRequest { instanceId = instanceId, assetPath = assetPath, connect = connect };
+        var response = await client.PostAsync<CreatePrefabRequest, CreatePrefabResponse>(ApiRoutes.PrefabCreate,
+            request, cancellationToken);
+
+        var message = $"Prefab created at: {assetPath} (GUID: {response.guid}).";
+        if (connect)
+        {
+            message += $" GameObject {instanceId} is now an instance of it.";
+        }
+
+        return message;
     }
 
     public async ValueTask<string> InstantiateAsync(string assetPath, CancellationToken cancellationToken)
@@ -32,10 +39,22 @@ public class PrefabUseCase(IUnityEditorClient client)
         return $"Prefab opened: {assetPath}";
     }
 
-    public async ValueTask<string> CloseAsync(CancellationToken cancellationToken)
+    public async ValueTask<string> CloseAsync(bool discardChanges = false,
+        CancellationToken cancellationToken = default)
     {
-        await client.PostAsync<object, ClosePrefabResponse>(ApiRoutes.PrefabClose, null, cancellationToken);
-        return "Prefab mode closed.";
+        var request = new ClosePrefabRequest { discardChanges = discardChanges };
+        await client.PostAsync<ClosePrefabRequest, ClosePrefabResponse>(ApiRoutes.PrefabClose, request,
+            cancellationToken);
+        return discardChanges ? "Prefab mode closed without saving its changes." : "Prefab mode closed.";
     }
 
+    public async ValueTask<string> UnpackAsync(int instanceId, string? mode = null,
+        CancellationToken cancellationToken = default)
+    {
+        var unpackMode = string.IsNullOrEmpty(mode) ? PrefabUnpackModes.OutermostRoot : mode;
+        var request = new UnpackPrefabInstanceRequest { instanceId = instanceId, mode = unpackMode };
+        await client.PostAsync<UnpackPrefabInstanceRequest, UnpackPrefabInstanceResponse>(ApiRoutes.PrefabUnpack,
+            request, cancellationToken);
+        return $"Prefab instance unpacked ({unpackMode}): {instanceId}";
+    }
 }

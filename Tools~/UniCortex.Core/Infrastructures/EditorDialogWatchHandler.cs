@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
+using UniCortex.Core.Domains;
 using UniCortex.Core.Domains.Interfaces;
 using UniCortex.Core.Domains.Models;
 
@@ -8,7 +9,8 @@ namespace UniCortex.Core.Infrastructures;
 /// <summary>
 /// Fails a request that waits for the Unity Editor while a modal dialog of the Editor is open.
 /// The Editor runs requests on its main thread, which does not run until the dialog is closed, so the request would
-/// otherwise wait until the client times out. The dialogs are read with the OS window APIs while the request waits.
+/// otherwise wait until someone closes the dialog. The dialogs are read with the OS window APIs while the request
+/// waits.
 /// </summary>
 public class EditorDialogWatchHandler(
     ILogger<EditorDialogWatchHandler> logger,
@@ -39,10 +41,10 @@ public class EditorDialogWatchHandler(
 
             // The OS window APIs can block for a while (e.g. the Accessibility API waits for the Editor to answer).
             var (dialogs, error) = await Task.Run(ReadDialogs, cancellationToken);
+            // When the dialogs cannot be read, the request just keeps waiting for the response. The warning says why,
+            // so that the user can fix it (e.g. grant the Accessibility permission on macOS).
             if (error != null && !failureLogged)
             {
-                // Without the dialogs (e.g. on Linux, or without the Accessibility permission on macOS), the request
-                // keeps waiting as before.
                 logger.LogWarning("Could not check the Unity Editor's modal dialogs: {Message}", error.Message);
                 failureLogged = true;
             }
@@ -89,7 +91,9 @@ public class EditorDialogWatchHandler(
                 builder.AppendLine($"Message: {dialog.message}");
             }
 
-            builder.AppendLine($"Buttons: {string.Join(", ", dialog.buttons.Select(b => $"\"{b}\""))}");
+            builder.AppendLine(dialog.buttons.Count > 0
+                ? $"Buttons: {string.Join(", ", dialog.buttons.Select(b => $"\"{b}\""))}"
+                : "Buttons: none could be read");
         }
 
         builder.AppendLine();
@@ -97,6 +101,11 @@ public class EditorDialogWatchHandler(
             "The request was already sent to the Editor: it may have opened the dialog, or it may still run after " +
             "the dialog is closed. Close the dialog with click_editor_dialog_button (CLI: editor dialog click " +
             "<button>), or ask the user to close it, then check the result before retrying the request.");
+        if (dialogs.Any(dialog => dialog.buttons.Count == 0))
+        {
+            builder.Append(' ').Append(EditorDialogButtonLabel.UnreadButtonsHint);
+        }
+
         return builder.ToString();
     }
 }

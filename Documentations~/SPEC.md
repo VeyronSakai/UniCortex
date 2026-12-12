@@ -117,9 +117,12 @@ Request/response JSON serialization uses DTO classes.
 Responses are always `application/json; charset=utf-8`.
 On error: an HTTP status code plus `{"error": "message"}`.
 If the server is stopped while handling a request (e.g. by a domain reload), it answers `503 Service Unavailable`. The request has not been run in that case: requests and the server stop both run on the main thread, and the server waits (up to 10 seconds) for the response of a request that has run to be written before it closes.
-The client resends a request until the server answers: on a refused connection, a 503, a dropped connection, an empty response, or a response that is not JSON (every response written by a request handler is JSON; a non-JSON one, such as a `400` written by the listener itself while it is closing, means the request never reached a handler).
-While a request waits for its response (including the time spent resending it), the client reads the Editor's modal dialogs with the OS window APIs (see Editor Dialog), first after 5 seconds and then every 2 seconds. If one is open, the Editor cannot respond until it is closed, so the request fails at once with the dialog's title, message, and buttons, and tells the caller to close it with `click_editor_dialog_button`. This covers both a dialog shown while the request waits in the queue (e.g. a scene reload confirmation) and one shown by the request itself (e.g. "Saving failed", or the save panel of an untitled scene). The request is not cancelled in the Editor, so it may still run after the dialog is closed. When the dialogs cannot be read (on Linux, or without the Accessibility permission on macOS), the request keeps waiting.
+The client resends a request until the server answers: on a refused connection, a 503, a dropped connection, an empty response, or a response that is not JSON (every response written by a request handler is JSON; a non-JSON one, such as a `400` written by the listener itself while it is closing, means the request never reached a handler). It stops resending after an hour, e.g. when the Editor is not running.
+On macOS and Windows, while a request waits for its response (including the time spent resending it), the client reads the Editor's modal dialogs with the OS window APIs (see Editor Dialog), first after 5 seconds and then every 2 seconds. If one is open, the Editor cannot respond until it is closed, so the request fails at once with the dialog's title, message, and buttons, and tells the caller to close it with `click_editor_dialog_button`. This covers both a dialog shown while the request waits in the queue (e.g. a scene reload confirmation) and one shown by the request itself (e.g. "Saving failed", or the save panel of an untitled scene). The request is not cancelled in the Editor, so it may still run after the dialog is closed. When the dialogs cannot be read (e.g. without the Accessibility permission on macOS), and on Linux, where they are not read, the request keeps waiting until the dialog is closed. The client has no time limit for a request: a long operation that blocks the main thread (e.g. a platform switch or a large import) cannot be told apart from a dialog, and how long it takes cannot be known in advance. The caller stops waiting by cancelling the request (an MCP cancellation, or Ctrl+C in the CLI). To tell why a request may keep waiting, the MCP server checks the permission when it starts on macOS and, if it is missing, says so and how to grant it in the server's `instructions`. The CLI has no such startup message, so it prints a warning to stderr when it first fails to read the dialogs while a request waits, with the reason and how to grant the permission.
 All scene-mutating operations support Undo.
+Scenes are never saved implicitly. Endpoints that would close the loaded scenes or start the Test Runner (`/scene/create`, `/scene/open`, `/tests/run`) return `400 Bad Request` while a loaded scene has unsaved changes (`Scene.isDirty`): closing the scenes would drop the changes, and the Test Runner would ask to save them in a dialog that blocks the Editor. The error lists the scenes (an untitled one as `Untitled`) and tells the caller to save them with `save` or discard them with `discard_scene_changes`. An untitled scene can be neither saved with `save` (File/Save opens the save panel, which also blocks the Editor) nor discarded (it has no saved state), so when an untitled scene has changes, the error tells the caller to save it to an asset path with `save_scene_as` instead.
+
+The same applies to the Prefab open in Prefab Mode. With Auto Save off (a toggle in the Prefab Mode header), its changes stay unsaved (`PrefabStage.scene.isDirty`), and leaving Prefab Mode makes Unity ask whether to save them in the "Prefab Has Been Modified" dialog (Save / Discard Changes / Cancel), which blocks the Editor. Cancelling it does not cancel the operation: `/scene/create` still replaced the main scenes behind Prefab Mode. So the endpoints that leave Prefab Mode (`/prefab/close`, `/prefab/open`, even for the Prefab already open, `/scene/create`, `/scene/open`, `/tests/run`) return `400 Bad Request` while it has unsaved changes, checked before the loaded scenes, and the error tells the caller to save them with `save` (File/Save saves the Prefab in Prefab Mode) or to discard them with `/prefab/close` with `discardChanges`. With Auto Save on, the changes are saved as they are made, so the Prefab has none. Entering play mode keeps Prefab Mode and does not ask.
 Endpoints that save a new asset at a given path (`/scene/create`, `/scriptable-object/create`, `/animation-clip/create`, `/audio-mixer/create`, `/prefab/create`, `/timeline/create`) create any missing parent folders under `Assets/` first. A path outside `Assets/` or an asset that still cannot be saved returns `400 Bad Request` with the reason.
 
 ### Editor Control
@@ -138,11 +141,15 @@ Returns the current state of the Editor. Also used for internal polling inside M
 
 Response:
 ```json
-{"isPlaying": false, "isPaused": false}
+{"isPlaying": false, "isPaused": false, "isPlayingOrWillChangePlaymode": false}
 ```
+
+`isPlayingOrWillChangePlaymode` is `EditorApplication.isPlayingOrWillChangePlaymode`: where the Editor is heading. It becomes `true` as soon as play mode is requested and stays so while the Editor enters it (e.g. while scripts that are still compiling are compiled first), and becomes `false` as soon as exiting play mode is requested, while `isPlaying` is still `true`.
 
 #### POST `/editor/play`
 Enters Play mode. `EditorApplication.isPlaying = true`
+
+The client then polls `GET /editor/status` every second until `isPlaying` is `true`, without a time limit: entering play mode waits for a running script compilation, which the Editor runs without blocking requests and which can take minutes in a large project. If `isPlayingOrWillChangePlaymode` is `false` before that, the Editor did not enter play mode (e.g. because of compile errors), and the request fails at once. `POST /editor/stop` is waited for in the same way.
 
 Response: `{"success": true}`
 
@@ -209,7 +216,7 @@ Redoes the most recently undone operation. `Undo.PerformRedo()`
 Response: `{"success": true}`
 
 #### POST `/editor/save`
-Executes File/Save, saving the currently active stage. Applies to anything File/Save can save — scenes, Prefabs, Timeline, etc. `EditorApplication.ExecuteMenuItem("File/Save")`
+Executes File/Save, saving the currently active stage. Applies to anything File/Save can save — scenes, Prefabs, Timeline, etc. `EditorApplication.ExecuteMenuItem("File/Save")`. For an untitled scene with unsaved changes, File/Save opens the save panel, which blocks the Editor; use `/scene/save-as` for it.
 
 Request body: none
 
@@ -218,7 +225,7 @@ Response: `{"success": true}`
 ### Scene
 
 #### POST `/scene/create`
-Creates a new empty scene and saves it to the specified asset path.
+Creates a new empty scene and saves it to the specified asset path. Returns 400 in Play Mode or while a loaded scene or the Prefab in Prefab Mode has unsaved changes.
 
 Request body:
 ```json
@@ -228,11 +235,38 @@ Request body:
 Response: `{"success": true}`
 
 #### POST `/scene/open`
-Opens a scene. `EditorSceneManager.OpenScene()`
+Opens a scene. `EditorSceneManager.OpenScene()`. Returns 400 in Play Mode or while a loaded scene or the Prefab in Prefab Mode has unsaved changes.
 
 Request body:
 ```json
 {"scenePath": "Assets/Scenes/Main.unity"}
+```
+
+Response: `{"success": true}`
+
+#### POST `/scene/discard`
+Discards the unsaved changes of every loaded scene. Does nothing when no scene has unsaved changes.
+
+- Each scene with unsaved changes is reloaded from disk with `EditorSceneManager.ReloadScene()`, which is what the "Discard changes" item of the Hierarchy window's scene context menu calls. The method is internal, so it is called through reflection; if it is missing, the request returns `400` with the reason
+- An untitled scene has no saved state to go back to. While one has unsaved changes, the request returns `400` without discarding anything
+- Not undoable. Returns 400 in Play Mode
+
+Request body: none
+
+Response: `{"success": true}`
+
+#### POST `/scene/save-as`
+Saves the active scene to the specified asset path without the save panel, like File > Save As. `EditorSceneManager.SaveScene(activeScene, scenePath)`. This is how an untitled scene with unsaved changes gets saved, since `/editor/save` would open the save panel for it.
+
+- The scene then refers to the new path. The file at its previous path (if any) keeps its last saved state
+- Only the active scene (`SceneManager.GetActiveScene()`) is saved, as with File > Save As. Other loaded scenes are left as they are
+- `scenePath` must end with `.unity`. Missing parent folders under `Assets/` are created
+- Returns 400 when a file or folder already exists at `scenePath`, since `SaveScene` would overwrite it without asking, unlike the save panel. Saving to the scene's own path is a plain save
+- Not undoable. Returns 400 in Play Mode
+
+Request body:
+```json
+{"scenePath": "Assets/Scenes/NewScene.unity"}
 ```
 
 Response: `{"success": true}`
@@ -379,7 +413,7 @@ All fields other than `instanceId` are optional. Setting `parentInstanceId` to `
 Response: `{"success": true}`
 
 #### POST `/gameobject/duplicate`
-Duplicates a GameObject, deep-copying its children and components. The copy is placed under the same parent, directly after the original (mirroring the Editor's "Duplicate" command). Undo-supported via `Undo.RegisterCreatedObjectUndo`.
+Duplicates a GameObject with the Editor's own "Duplicate" command (Ctrl+D, `Unsupported.DuplicateGameObjectsUsingPasteboard()`). Children and components are copied, and prefab instances (including nested ones) stay linked to their prefab with their overrides; `Object.Instantiate` is not used because it would unpack them. The copy is placed under the same parent, directly after the original. The command works on the selection, so the selection is set to the source and restored afterwards. Undo-supported: the duplicate and the optional rename are collapsed into one Undo step.
 
 Request body:
 ```json
@@ -390,7 +424,7 @@ Request body:
 ```
 
 - `instanceId`: instance ID of the GameObject to duplicate (required)
-- `name`: name for the duplicate (optional). If omitted, a Unity-style unique sibling name (e.g. `Cube (1)`) is assigned via `GameObjectUtility.GetUniqueNameForSibling`.
+- `name`: name for the duplicate (optional). If omitted, the Editor's unique sibling name (e.g. `Cube (1)`) is kept.
 
 Response:
 ```json
@@ -418,22 +452,31 @@ Request body: `{"instanceId": 12345, "componentType": "UnityEngine.Rigidbody", "
 Response: `{"success": true}`
 
 #### GET `/component/properties?instanceId=12345&componentType=UnityEngine.Transform&assemblyName=UnityEngine.CoreModule`
-Returns the serialized properties of the specified component.
+Returns the visible serialized properties of the specified component (`SerializedProperty.NextVisible`).
 
 Query parameters:
 - `instanceId`: instanceId of the target GameObject (required)
 - `componentType`: fully qualified component type name including namespace (required)
 - `assemblyName`: assembly name that defines the type (required)
 - `componentIndex`: index used when multiple components of the same type exist (optional, default: 0)
+- `depth`: how many levels of children to list below the top-level properties (optional, 0 or greater). `0` lists the top-level properties only. Omitted, every level is listed
 
-Response:
+The children of arrays and lists, nested `[Serializable]` values and `[SerializeReference]` values (`Generic` and `ManagedReference` properties) are listed after them, with the full paths that `/component/property` accepts, e.g. `m_SceneBindings.Array.data[0].value`. An array lists its size (`<path>.Array.size`, which can be set to resize it) and then its elements. A `[SerializeReference]` value is expanded only where it first appears, since it can be referenced from several places and from itself (a cycle that would otherwise be followed forever). Other properties (strings, vectors, colors, curves, ...) are single entries, since their value is shown whole. Most components grow by a few dozen entries at most, but some are large (a ParticleSystem lists about 725 entries instead of 40), and so is a long list in a MonoBehaviour: use `depth: 0` for an overview.
+
+Object references have a `reference` that names their target (see Object reference values).
+
+Response (excerpt; `reference` of the other entries left out as in the MCP / CLI output):
 ```json
 {
-  "componentType": "UnityEngine.Transform",
+  "componentType": "UnityEngine.Playables.PlayableDirector",
   "properties": [
-    {"path": "m_LocalPosition", "type": "Vector3", "value": {"x": 0, "y": 1, "z": 0}},
-    {"path": "m_LocalRotation", "type": "Quaternion", "value": {"x": 0, "y": 0, "z": 0, "w": 1}},
-    {"path": "m_LocalScale", "type": "Vector3", "value": {"x": 1, "y": 1, "z": 1}}
+    {"path": "m_PlayableAsset", "type": "ObjectReference", "value": "Assets/Timelines/Intro.playable", "reference": "Assets/Timelines/Intro.playable (UnityEngine.Timeline.TimelineAsset)"},
+    {"path": "m_InitialTime", "type": "Float", "value": "0"},
+    {"path": "m_SceneBindings", "type": "Generic", "value": "Generic"},
+    {"path": "m_SceneBindings.Array.size", "type": "ArraySize", "value": "1"},
+    {"path": "m_SceneBindings.Array.data[0]", "type": "Generic", "value": "Generic"},
+    {"path": "m_SceneBindings.Array.data[0].key", "type": "ObjectReference", "value": "Assets/Timelines/Intro.playable", "reference": "Assets/Timelines/Intro.playable: Activation Track (UnityEngine.Timeline.ActivationTrack)"},
+    {"path": "m_SceneBindings.Array.data[0].value", "type": "ObjectReference", "value": "12346", "reference": "Stage/Door (UnityEngine.GameObject)"}
   ]
 }
 ```
@@ -452,8 +495,10 @@ Request body:
 }
 ```
 
+- `componentIndex`: index used when multiple components of the same type exist (optional, default: 0). Out of range returns 400
 - `propertyPath`: Unity's `SerializedProperty.propertyPath` format
 - `value`: passed as a string. The type is inferred automatically from `SerializedProperty.propertyType`
+- `<array>.Array.size` (`ArraySize`) resizes the array. It must be 0 or greater
 
 Response: `{"success": true}`
 
@@ -474,6 +519,17 @@ The resolved object is assigned as-is when it matches the field type. Otherwise 
 2. Sub-assets stored in the same asset file (`AssetDatabase.LoadAllAssetsAtPath`, e.g. a Sprite inside a Texture)
 
 If no candidate is accepted (type mismatch, or a scene object assigned to an asset), the property is left unchanged and 400 is returned.
+
+When these properties are read (`/component/properties`, `/scriptable-object/properties`, `/timeline/track/properties`, `/timeline/clip/properties`), `value` is in the format above (an asset path, an instanceId, or `null`), so it can be passed back as-is. Since an instanceId does not say what the object is, the entry also has a `reference` that names the target, followed by its type:
+
+| Target | `reference` |
+|--------|-------------|
+| Main asset | `Assets/Timelines/Intro.playable (UnityEngine.Timeline.TimelineAsset)` |
+| Object inside an asset (e.g. a component of a Prefab asset, a sub-asset) | `Assets/Prefabs/Row.prefab: Row/Button (UnityEngine.UI.Image)` |
+| Scene or Prefab Mode object | `Canvas/Panel/Button (UnityEngine.UI.Image)`: the hierarchy path |
+| Set, but the target no longer exists (e.g. it was destroyed) | `Missing` (`value` is `null`) |
+
+For entries that are not object references, and for references that are not set, `reference` is an empty string in the HTTP response (JsonUtility writes every field), and the MCP server / CLI leave it out of their output.
 
 Example: assign a Timeline to a PlayableDirector:
 ```json
@@ -685,14 +741,22 @@ Response: `{"success": true}`
 ### Prefab
 
 #### POST `/prefab/create`
-Saves a GameObject in the scene as a Prefab asset. `PrefabUtility.SaveAsPrefabAsset()`
+Saves a GameObject in a loaded scene or in the Prefab open in Prefab Mode as a Prefab asset. `PrefabUtility.SaveAsPrefabAsset()`, or `PrefabUtility.SaveAsPrefabAssetAndConnect(go, assetPath, InteractionMode.UserAction)` with `connect`. An existing Prefab at `assetPath` is replaced.
 
 Request body:
 ```json
-{"instanceId": 12345, "assetPath": "Assets/Prefabs/MyCube.prefab"}
+{"instanceId": 12345, "assetPath": "Assets/Prefabs/MyCube.prefab", "connect": false}
 ```
 
-Response: `{"success": true}`
+- `connect` (optional, default `false`): the GameObject becomes an instance of the new Prefab, like dragging it into the Project window. The GameObject, its children and its components stay the same objects (they keep their instanceIds), so references to them from other objects stay valid. This is how part of a Prefab is extracted into its own Prefab in Prefab Mode: the open Prefab then holds an instance of the new one, and has changes to save with `/editor/save` (UniCortex does not save it), unless Auto Save is on. Leaving Prefab Mode while they are unsaved fails, as described under API Endpoints. A GameObject that is the outermost root of a prefab instance becomes an instance of a new Prefab Variant of its Prefab (unpack it with `/prefab/unpack` first to get a plain Prefab). Undo reverts the link, but the saved asset is kept. Without `connect`, the GameObject is left unlinked
+- Returns 400 when `assetPath` is the Prefab open in Prefab Mode (saving would replace the Prefab being edited), and, with `connect`, for the root of the Prefab open in Prefab Mode (it would turn that Prefab into a Variant of the new one) or for a GameObject that is part of a prefab instance but not its outermost root (Unity cannot save it)
+
+Response:
+```json
+{"success": true, "guid": "0123456789abcdef0123456789abcdef"}
+```
+
+- `guid`: GUID of the saved Prefab asset
 
 #### POST `/prefab/instantiate`
 Instantiates a Prefab into the scene. `PrefabUtility.InstantiatePrefab()` + `Undo.RegisterCreatedObjectUndo`
@@ -708,7 +772,7 @@ Response:
 ```
 
 #### POST `/prefab/open`
-Opens a Prefab asset in Prefab Mode. `PrefabStageUtility.OpenPrefab()`
+Opens a Prefab asset in Prefab Mode. `PrefabStageUtility.OpenPrefab()`. Returns 400 while the Prefab already open in Prefab Mode has unsaved changes.
 
 Request body:
 ```json
@@ -718,9 +782,25 @@ Request body:
 Response: `{"success": true}`
 
 #### POST `/prefab/close`
-Closes Prefab Mode and returns to the main stage. `StageUtility.GoToMainStage()`
+Closes Prefab Mode and returns to the main stage. `StageUtility.GoToMainStage()`. Returns 400 while the Prefab has unsaved changes, unless `discardChanges` is true: then `PrefabStage.ClearDirtiness()` drops them first, so that Unity does not ask to save them, and the Prefab asset is left as it was saved.
 
-Request body: none
+Request body (optional):
+```json
+{"discardChanges": false}
+```
+
+Response: `{"success": true}`
+
+#### POST `/prefab/unpack`
+Unpacks a prefab instance into plain GameObjects, like the Hierarchy window's Prefab > Unpack / Unpack Completely. `PrefabUtility.UnpackPrefabInstance(go, mode, InteractionMode.UserAction)`, which records one Undo step. Works on a prefab instance in a loaded scene and on one inside the Prefab open in Prefab Mode (the Prefab then has changes to save with `/editor/save`, unless Auto Save is on). The GameObjects keep their instanceIds.
+
+Request body:
+```json
+{"instanceId": 12345, "mode": "OutermostRoot"}
+```
+
+- `instanceId`: the outermost root of the prefab instance (required). Returns 400 when the GameObject is not part of a prefab instance, or when it is inside one but not its outermost root (the error names the outermost root and its instanceId)
+- `mode`: `OutermostRoot` (default) unpacks only this instance, so nested prefab instances inside it stay linked to their prefabs (each becomes an outermost prefab instance root). `Completely` unpacks the nested prefab instances too. Other values return 400
 
 Response: `{"success": true}`
 
@@ -799,7 +879,7 @@ Request body:
 - `categoryNames`: array of test category names (optional)
 - `assemblyNames`: array of test assembly names (optional)
 
-Response: `202 Accepted` with `{"success": true}`. Returns 400 in Play Mode.
+Response: `202 Accepted` with `{"success": true}`. Returns 400 in Play Mode or while a loaded scene or the Prefab in Prefab Mode has unsaved changes (they are not saved before the run).
 
 #### GET `/tests/result`
 Returns the result of the latest run started by `POST /tests/run`. While the run is in progress, the body is empty; clients retry until the result is stored.
@@ -889,6 +969,23 @@ Request body:
 ```
 
 Response: `{"success": true}`
+
+#### POST `/game-view/size/add`
+Adds a fixed resolution to the Game View size list of the current platform (`GameViewSizes.currentGroup`, accessed via reflection) and returns its index. The new size is not selected; select it with `POST /game-view/size`.
+
+Request body:
+```json
+{"name": "Phone Half", "width": 642, "height": 1389}
+```
+
+- `name` is required and up to 40 characters. `width` and `height` must be between 10 and 99999. Unity would otherwise cut the name and clamp the size without telling, so other values return 400
+- If a fixed resolution with the same name and size already exists (built-in or custom), nothing is added and its index is returned with `added: false`
+- The size is added after the existing sizes (`GameViewSizeGroup.AddCustomSize`), so the indices of the existing sizes and the selected size do not change
+- The size is saved to the Unity preferences (`GameViewSizes.SaveToHDD`, `GameViewSizes.asset` in the preferences folder), the same as a size added from the Game View's resolution menu. It remains after the Editor restarts and is shared by all projects on the machine
+- Does not open or focus the Game View
+- Useful to capture smaller images with the same aspect ratio as the device, e.g. 642x1389 for 1284x2778
+
+Response: `{"index": 25, "added": true}`
 
 #### GET `/game-view/scale`
 Gets the current Game View scale (zoom factor, `1.0` = 100%) together with the valid range. The range is dynamic and depends on the window size and the selected resolution.
@@ -1062,6 +1159,139 @@ Stops recording and writes the file out.
 - Returns 400 if not currently recording
 
 Response: `{"outputPath": "/path/to/output.mp4"}`
+
+### Profiler
+
+Records with the Unity Profiler, summarizes what it recorded, and changes what it records, so that agents can measure performance without reading the Profiler window. No additional package is needed.
+
+- Recording is switched through the Profiler window, the same way as its Record button (the internal `ProfilerWindow.SetRecordingEnabled`, called through reflection, in every open Profiler window). The window keeps its own recording state: it writes the state back to `ProfilerDriver.enabled` when it gets focus, restores the saved state when it opens, and stops recording when it closes. Setting `ProfilerDriver.enabled` alone would be undone and leave the Record button out of step
+- The target (Play Mode, Edit Mode, or a connected Player) is the one selected in the Profiler window and is not changed. With the Play Mode target, frames are recorded only in Play Mode
+- The Profiler keeps only the last frames (Preferences > Analysis > Profiler > Frame count, 300 by default); older frames are dropped. In a light scene 300 frames last well under a second
+
+#### POST `/profiler/recording/start`
+Opens the Profiler window if it is not open (without focusing it), clears the recorded frames, and starts recording.
+
+- Returns 400 if `ProfilerWindow.SetRecordingEnabled` is missing (an unsupported Unity version)
+
+Response: `{"target": "PlayMode"}`
+- `target`: `"PlayMode"`, `"EditMode"`, or `"Player"` (a Player connected to the Profiler)
+
+#### POST `/profiler/recording/stop`
+Stops recording, then saves the recorded frames when `savePath` is given. Stopping when not recording does nothing.
+
+Request body: `{"savePath": "Temp/capture.data"}`
+- `savePath`: optional. A `.data` file (the format the Profiler window loads), absolute or relative to the project root. Missing folders are created and an existing file is overwritten
+- Returns 400 without stopping if `savePath` does not end with `.data`
+- Returns 400 if there are no frames to save (recording has been stopped by then)
+
+Response: `{"savedPath": "/path/to/project/Temp/capture.data"}` (empty when the frames were not saved)
+
+#### GET `/profiler/summary?markerCount=10&threadName=Main%20Thread&counters=Batches%20Count,GPU%20Frame%20Time&callStackCount=10`
+Summarizes one thread of the frames the Profiler keeps, including frames a person recorded in the Profiler window. It can be called while recording.
+
+- `markerCount`: optional. How many markers to list. Default 10. Returns 400 if it is not an integer or is less than 1
+- `threadName`: optional. The thread to summarize: its name, prefixed with its group and a dot when it has one (`Main Thread`, `Render Thread`, `Job.Worker 0`, `Background Job.Worker 0`). Names alone repeat across groups, so the group is part of the name. Threads with the same full name (e.g. several `Scripting Threads.Thread Pool Worker`) are added up. Default `Main Thread`. Thread indices change from frame to frame, so the threads are looked up by name in every frame. Returns 400 listing the threads of the last frame if no frame has the thread
+- `counters`: optional. Names of Profiler counters, separated by commas (e.g. `Batches Count`, `SetPass Calls Count`, `GPU Frame Time`, `Total Used Memory`, `GC Allocated In Frame`). Counters are read from the main thread with `FrameDataView.GetCounterValueAsDouble`, whatever their type. Returns 400 listing the counters with a value in the last frame if a counter has no value in any frame
+- `callStackCount`: optional. How many recorded call stacks to list. Default 10; 0 lists none and skips reading them. Returns 400 if it is not an integer or is negative
+- Returns 400 if no frames are recorded
+- Each frame of the thread is read with `ProfilerDriver.GetHierarchyFrameDataView` (samples with the same name under the same parent merged)
+- The CPU frame time is `frameTimeMs` of the frame, the same whatever the thread. The p95 is by the nearest-rank method
+- The GC Alloc of a frame is the sum of the GC Alloc column over the top-level items of the thread, because the column of an item includes its children
+- Markers are added up by name over the whole hierarchy and all the frames, and sorted by total self time (then by name). `selfTimeMaxMs` is the largest self time in one frame, adding up a marker that appears under several parents. In Play Mode, `EditorLoop` is the Editor's own work outside the game. With Deep Profile, C# methods are markers too (e.g. `Assembly-CSharp.dll!::Enemy.Update()`)
+- Counters: `average` is over the frames that have a value, `last` is the value in the latest frame that has one (for memory counters, the memory at the end), and `unit` is the unit of the counter's metadata (`Count`, `Bytes`, `TimeNanoseconds`, `Percent`, `FrequencyHz` or `Undefined`)
+- Call stacks are read from every sample of the thread with `RawFrameDataView.GetSampleCallstack`, so they appear only for samples recorded while Call Stacks was on (see `/profiler/settings`). Samples with the same marker and the same resolved methods are added up and sorted by count (then by bytes). Methods are resolved with `FrameDataView.ResolveMethodInfo`; addresses that do not resolve are left out. `totalBytes` is the sum of the first metadata of `GC.Alloc` samples (the size allocated), and 0 for other markers. With `NativeAlloc`, the methods are native functions (e.g. `MemoryManager::Allocate(...)`)
+
+Response:
+```json
+{
+  "isRecording": false,
+  "threadName": "Main Thread",
+  "firstFrameIndex": 374,
+  "lastFrameIndex": 673,
+  "frameCount": 300,
+  "cpuFrameTimeAverageMs": 1.19,
+  "cpuFrameTimeP95Ms": 2.06,
+  "cpuFrameTimeMaxMs": 22.36,
+  "slowestFrameIndex": 672,
+  "gcAllocAverageBytes": 1056,
+  "gcAllocMaxBytes": 1056,
+  "gcAllocMaxFrameIndex": 374,
+  "markers": [
+    {
+      "name": "EditorLoop",
+      "selfTimeTotalMs": 284.66,
+      "selfTimePerFrameMs": 0.95,
+      "selfTimeMaxMs": 22.09,
+      "calls": 900
+    }
+  ],
+  "counters": [
+    {
+      "name": "Batches Count",
+      "unit": "Count",
+      "frameCount": 300,
+      "average": 4,
+      "max": 4,
+      "maxFrameIndex": 374,
+      "last": 4
+    }
+  ],
+  "callStacks": [
+    {
+      "marker": "GC.Alloc",
+      "count": 300,
+      "totalBytes": 316800,
+      "frames": [
+        {
+          "method": "Assembly-CSharp.dll!::Enemy.Update()",
+          "file": "/path/to/project/Assets/Enemy.cs",
+          "line": 8
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### GET `/profiler/settings`
+Opens the Profiler window if it is not open (without focusing it), and returns what the Profiler records. Modules belong to a window, so the window is needed to list them.
+
+- Returns 400 if the internal members used for modules are missing (an unsupported Unity version)
+
+Response:
+```json
+{
+  "isRecording": false,
+  "target": "PlayMode",
+  "deepProfiling": false,
+  "callStacks": ["GCAlloc"],
+  "modules": [
+    {"name": "CPU Usage", "active": true},
+    {"name": "GPU Usage", "active": false}
+  ]
+}
+```
+- `callStacks`: the kinds of samples recorded with call stacks (`ProfilerDriver.memoryRecordMode`): `GCAlloc`, `UnsafeUtilityMalloc`, `JobHandleComplete`, `NativeAlloc`. Empty when Call Stacks is off
+- `modules`: the modules of the Profiler window in the order it lists them, by the names it shows. Custom modules are included
+
+#### POST `/profiler/settings`
+Changes what the Profiler records, for the frames recorded afterwards. Only the fields given are changed, and all of them are checked before any is changed.
+
+Request body:
+```json
+{
+  "deepProfiling": true,
+  "callStacks": ["GCAlloc", "JobHandleComplete"],
+  "activateModules": ["GPU Usage"],
+  "deactivateModules": ["Audio"]
+}
+```
+- `deepProfiling`: optional. Sets `ProfilerDriver.deepProfiling`. When the Editor is recorded, scripts are instrumented only when they are loaded, so a change requests a domain reload (`EditorUtility.RequestScriptReload`, as the Profiler window does) and the response is sent right before the reload starts. A change in Play Mode returns 400, because reloading scripts there interrupts the game (the window asks with a dialog first). A connected Player applies it without a reload
+- `callStacks`: optional. Replaces the kinds recorded with call stacks; an empty array turns Call Stacks off. Sets `ProfilerDriver.memoryRecordMode`, and in every open Profiler window also the private `SetCallstackRecordMode` and `m_CallstackRecordMode`, because the window shows its own copy of the mode, read from the driver only when it opens. Returns 400 for an unknown kind
+- `activateModules` / `deactivateModules`: optional. Module names, as listed by `GET /profiler/settings`. Opens the Profiler window if it is not open, and switches each module in every open Profiler window with the internal `ProfilerWindow.SetProfilerModuleActiveState` (what the module's checkbox in the Profiler Modules menu does: collects its data or stops, and saves the state in the preferences). Returns 400 listing the modules for an unknown name, or for a name in both
+- Returns 400 if no field is given
+
+Response: `{"domainReloading": true}` (`true` when scripts are being reloaded for Deep Profile; the server is unavailable until the reload ends)
 
 ### Input
 
@@ -1522,7 +1752,7 @@ The MCP server and CLI share their common HTTP communication logic and service l
 
 The use case layer and HTTP infrastructure shared between the MCP server and CLI.
 
-- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
+- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
 - **Infrastructure**: `HttpRequestHandler`, `UnityServerUrlProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
@@ -1553,11 +1783,12 @@ A thin wrapper that is only responsible for MCP tool definitions. Each tool clas
   3. Exits with an error if neither is set
 - Logs go to stderr (stdout is reserved for the MCP protocol)
 
-### MCP Tools (61 tools total)
+### MCP Tools (57 tools total)
 
 To prevent AI agents from getting confused, each tool maps to a clearly distinct operation and overlap is eliminated.
 Each tool is defined as an `[McpServerTool]` method inside a `[McpServerToolType]` class.
 The tool receives the corresponding Core service via constructor DI and wraps the result in a `CallToolResult`.
+Tool and parameter descriptions are kept short because AI agents read them as tokens.
 
 #### Editor Control (13)
 
@@ -1587,7 +1818,7 @@ The tool receives the corresponding Core service via constructor DI and wraps th
 While a modal dialog (e.g. "Saving failed", a scene reload confirmation) is open, `EditorApplication.update` does not run, so the Editor's HTTP server cannot answer any request. These tools therefore do not use the HTTP server. They read and operate the dialog from the MCP server / CLI process with the OS window APIs:
 
 - The Unity Editor process is found from `process_id` in `Library/EditorInstance.json` under `UNICORTEX_PROJECT_PATH` (written by Unity while the project is open). `UNICORTEX_PROJECT_PATH` is required even when `UNICORTEX_URL` is set
-- macOS: the Accessibility API (`AXUIElement`). Of the application's `AXWindows` and `AXFocusedWindow`, windows whose subrole is `AXDialog` / `AXSystemDialog` or whose `AXModal` is true, and sheets, are reported. `AXWindows` lists only the windows in the current Space, so `AXFocusedWindow` (a modal dialog is the focused window) is also read to find a dialog while the Editor is in another Space. An NSAlert has no window title, so its first text is reported as `title` and the rest as `message`, which matches `EditorUtility.DisplayDialog(title, message, ...)`. Buttons are pressed with `AXPress`. The process that runs the MCP server / CLI (e.g. the terminal or the AI agent app) needs the Accessibility permission (System Settings > Privacy & Security > Accessibility)
+- macOS: the Accessibility API (`AXUIElement`). Of the application's `AXWindows` and `AXFocusedWindow`, windows whose `AXModal` is true, and sheets, are reported. The Editor answers the Accessibility API on its main thread, also while a modal dialog runs its own event loop, so when reading `AXWindows` times out (`kAXErrorCannotComplete`, after 2 seconds), the main thread is busy otherwise (e.g. importing assets) and no dialog is reported. The subrole is not used: some windows that do not block the Editor (e.g. the "New Scene" window) have the `AXDialog` subrole, while the dialogs that block it (`EditorUtility.DisplayDialog`, the save panel, `EditorWindow.ShowModal`, the scene reload confirmation) have `AXModal` true. `AXWindows` lists only the windows in the current Space, so `AXFocusedWindow` (a modal dialog is usually the focused window) is also read to find a dialog while the Editor is in another Space. A dialog opened while the Editor is not the active application (e.g. the save panel of an untitled scene) may not become the focused window. So when no dialog is found and the focused window is not in `AXWindows`, the windows of every Space are also read: the AX elements of the process are created from their ids with the private `_AXUIElementCreateWithRemoteToken`, from id 0 until 1000 ids in a row have no element, and the scan stops when the Editor does not answer, or after 3 seconds. While a modal dialog blocks the Editor, its modal loop answers each id within milliseconds, so the scan ends within a second; an Editor that is not blocked answers only about every 100 milliseconds while it is in the background, and the scan would otherwise take about a minute. Where the function is not available, this step is skipped. An NSAlert has no window title, so its first text is reported as `title` and the rest as `message`, which matches `EditorUtility.DisplayDialog(title, message, ...)`. Buttons are pressed with `AXPress`. The contents of the save panel (`NSSavePanel`) are drawn by another process and are bridged into the Editor's AX tree only while the panel is shown, so while the Editor is in another Space or hidden, only its title is read and it lists no buttons. When `click_editor_dialog_button` does not find the button and such a dialog (found outside `AXWindows`, or while the application's `AXHidden` is true) has no buttons, it brings the Editor to the front by setting the application's `AXFrontmost` to true (activating it with `NSRunningApplication` from another process did not work) and raising the dialog with `AXRaise`, which switches the user's Space to the Editor. It then reads the dialogs again every 100 milliseconds for up to 3 seconds, until the button is found or every dialog has buttons. `get_editor_dialogs` does not do this, so that reading the dialogs does not switch the user's Space. When a dialog has no buttons, the error of other requests says so and tells the caller to call `click_editor_dialog_button` with the expected button (e.g. `Cancel`). The process that runs the MCP server / CLI (e.g. the terminal or the AI agent app) needs the Accessibility permission (System Settings > Privacy & Security > Accessibility)
 - Windows: visible top-level windows of the standard dialog class (`#32770`) owned by the Editor process. `Static` children are the message and `Button` children are the buttons (`&` mnemonics removed). A button is pressed by posting `WM_COMMAND` (`BN_CLICKED`) to the dialog. A window that does not answer `WM_NULL` within 2 seconds (`SendMessageTimeout`) is excluded: a modal dialog runs its own message loop, while a window of a busy main thread does not answer
 - Progress windows (with a `msctls_progress32` child on Windows, or an `AXProgressIndicator` on macOS) are excluded, even when they have a Cancel button (`EditorUtility.DisplayCancelableProgressBar`): they do not wait for a choice, and reporting one would make other tools fail while the Editor is only busy (e.g. compiling). On macOS, the Accessibility API cannot read the Editor's windows while its main thread is busy, so the dialogs are unreadable then
 - Linux: not supported (the tools return an error)
@@ -1609,12 +1840,14 @@ Output of `get_editor_dialogs`:
 }
 ```
 
-#### Scene (3)
+#### Scene (5)
 
 | Tool | API | Description |
 |------|-----|-------------|
 | `create_scene` | POST `/scene/create` | Create a new empty scene and save it to an asset path |
 | `open_scene` | POST `/scene/open` | Open a scene by path |
+| `discard_scene_changes` | POST `/scene/discard` | Discard the unsaved changes of every loaded scene |
+| `save_scene_as` | POST `/scene/save-as` | Save the active scene to an asset path without the save panel (e.g. an untitled scene) |
 | `get_hierarchy` | GET `/hierarchy` | Get the GameObject hierarchy of every loaded scene (or the Prefab) as a tree per scene |
 
 #### GameObject (5)
@@ -1625,7 +1858,7 @@ Output of `get_editor_dialogs`:
 | `create_gameobject` | POST `/gameobject/create` | Create a GameObject (parent, sibling index, and RectTransform specification supported) |
 | `delete_gameobject` | POST `/gameobject/delete` | Delete a GameObject |
 | `modify_gameobject` | POST `/gameobject/modify` | Rename, enable/disable, reparent, reorder siblings, change tag/layer |
-| `duplicate_game_object` | POST `/gameobject/duplicate` | Duplicate a GameObject (deep copy of children and components) |
+| `duplicate_game_object` | POST `/gameobject/duplicate` | Duplicate a GameObject like the Editor's Duplicate command (keeps prefab instance links) |
 
 #### Component (4)
 
@@ -1633,7 +1866,7 @@ Output of `get_editor_dialogs`:
 |------|-----|-------------|
 | `add_component` | POST `/component/add` | Add a component to a GameObject |
 | `remove_component` | POST `/component/remove` | Remove a component from a GameObject |
-| `get_component_properties` | GET `/component/properties` | Get the serialized properties of a component |
+| `get_component_properties` | GET `/component/properties` | Get the serialized properties of a component, including the elements of arrays and nested serializable values (`depth` to read less) |
 | `set_component_property` | POST `/component/property` | Modify a component property |
 
 Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rigidbody` + `UnityEngine.PhysicsModule`).
@@ -1656,14 +1889,15 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 | `expose_audio_mixer_parameter` | POST `/audio-mixer/parameter/expose` | Expose a group's volume or pitch under a given name |
 | `set_audio_source_output` | POST `/audio-source/output/set` | Route an AudioSource to a mixer group |
 
-#### Prefab (4)
+#### Prefab (5)
 
 | Tool | API | Description |
 |------|-----|-------------|
-| `create_prefab` | POST `/prefab/create` | Save a scene GameObject as a Prefab asset |
+| `create_prefab` | POST `/prefab/create` | Save a GameObject (in a scene or in Prefab Mode) as a Prefab asset, optionally turning it into an instance of the new Prefab |
 | `instantiate_prefab` | POST `/prefab/instantiate` | Instantiate a Prefab into the scene |
 | `open_prefab` | POST `/prefab/open` | Open a Prefab in Prefab Mode |
 | `close_prefab` | POST `/prefab/close` | Close Prefab Mode and return to the main stage |
+| `unpack_prefab_instance` | POST `/prefab/unpack` | Unpack a prefab instance into plain GameObjects (nested instances stay linked unless `Completely`) |
 
 #### Asset (1)
 
@@ -1696,7 +1930,7 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 |------|-----|-------------|
 | `execute_menu_item` | POST `/menu-item/execute` | Execute a Unity menu item by path |
 
-#### View (12)
+#### View (13)
 
 | Tool | API | Description |
 |------|-----|-------------|
@@ -1707,11 +1941,22 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 | `get_game_view_size` | GET `/game-view/size` | Get the current Game View size |
 | `get_game_view_size_list` | GET `/game-view/size/list` | Get the list of available Game View sizes |
 | `set_game_view_size` | POST `/game-view/size` | Set the Game View resolution by index |
+| `add_game_view_size` | POST `/game-view/size/add` | Add a fixed resolution to the Game View size list without selecting it |
 | `get_play_mode_view_type` | GET `/game-view/view-type` | Get whether the Play Mode window shows the Game view or the Simulator view |
 | `set_play_mode_view_type` | POST `/game-view/view-type` | Switch the Play Mode window between the Game view and the Simulator view |
 | `get_simulator_device_list` | GET `/game-view/simulator/devices` | Get the devices of the Simulator view with the selected device and rotation |
 | `set_simulator_device` | POST `/game-view/simulator/device` | Select the simulated device and/or its rotation |
 | `get_screen_safe_area` | GET `/game-view/safe-area` | Get the screen size, safe area and cutouts of the Game view or the Simulator view |
+
+#### Profiler (5)
+
+| Tool | API | Description |
+|------|-----|-------------|
+| `start_profiler_recording` | POST `/profiler/recording/start` | Start recording with the Profiler through the Profiler window, clearing the frames recorded before |
+| `stop_profiler_recording` | POST `/profiler/recording/stop` | Stop recording, optionally saving the recorded frames to a `.data` file |
+| `get_profiler_summary` | GET `/profiler/summary` | Summarize one thread of the recorded frames (CPU frame time, GC Alloc, markers with the most self time, counters, recorded call stacks) |
+| `get_profiler_settings` | GET `/profiler/settings` | Get what the Profiler records (recording state, target, Deep Profile, Call Stacks, modules) |
+| `set_profiler_settings` | POST `/profiler/settings` | Change Deep Profile, Call Stacks and the active modules; changing Deep Profile reloads scripts |
 
 #### Input (6)
 
@@ -1758,6 +2003,8 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - `execute_menu_item` — A general escape hatch for edge cases that dedicated tools don't cover
 - `capture_game_view` / `capture_scene_view` — Required for multimodal AI agents to inspect state visually. Split by view so that the captured view is explicit: the Game View only in Play Mode, and the Scene View (including Prefab Mode) in any mode
 - `focus_scene_view` / `focus_game_view` — Switch the view the user sees in the Editor
+- `get_profiler_summary` — Returns a summary of the recorded frames instead of the frame data, which is too large to return. For details, `stop_profiler_recording` saves the frames to a `.data` file that a person can open in the Profiler window. One tool summarizes markers, counters and call stacks, so that agents read what Deep Profile, Profiler Modules and Call Stacks recorded without the Profiler window
+- `get_profiler_settings` / `set_profiler_settings` — Kept apart from `start_profiler_recording`, so that settings can be read, changed and put back without recording again. Changing Deep Profile reloads scripts, which would be unexpected as a side effect of starting to record
 - Dedicated ScriptableObject tools — Edits `.asset` files with the same `SerializedProperty`-based vocabulary as components, providing a consistent API for agents. Editing files directly on the filesystem easily breaks format and loses Undo / Inspector reflection
 
 **Excluded:**
@@ -1813,6 +2060,7 @@ A CLI tool for operating the Unity Editor from a terminal. Uses Core services di
 - ConsoleAppFramework (5.6.0)
 - UniCortex.Core (ProjectReference)
 - Launched directly via `dotnet run --project` (no prebuild required)
+- Warnings go to stderr (stdout is for the command's output)
 
 ### Command Structure
 
@@ -1820,11 +2068,11 @@ A CLI tool for operating the Unity Editor from a terminal. Uses Core services di
 editor ping|play|stop|status|pause|unpause|step|undo|redo|reload-domain
 editor platform get|switch
 editor dialog list|click
-scene create|open|save|hierarchy
+scene create|open|discard|save-as|hierarchy
 game-object find|create|delete|modify
 component add|remove
 component property list|set
-prefab create|instantiate|open|close|save
+prefab create|instantiate|open|close|unpack
 scriptable-object create
 scriptable-object property list|set
 audio-mixer create|get
@@ -1838,10 +2086,12 @@ project-window select
 menu execute
 scene-view focus|capture
 game-view focus|capture|safe-area
-game-view size get|list|set
+game-view size get|list|set|add
 game-view scale get|set
 game-view view-type get|set
 game-view simulator device list|set
+profiler start|stop|summary
+profiler settings get|set
 input key press
 input text type
 input mouse click|drag|move

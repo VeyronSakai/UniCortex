@@ -106,7 +106,7 @@ The MCP server exposes the following built-in tools.
 | `get_editor_dialogs` | Get the modal dialogs that the Unity Editor itself shows (e.g. "Saving failed"), not the game's UI, with their title, message, and button labels |
 | `click_editor_dialog_button` | Click a button of an open Editor dialog by its label to close it |
 
-While a modal dialog is open, the Unity Editor cannot answer the other tools. These tools read the dialog with the OS window APIs instead, so they work while the Editor is blocked. They need `UNICORTEX_PROJECT_PATH` and support macOS and Windows. On macOS, allow the app that runs the MCP server (e.g. your terminal or AI agent app) in **System Settings > Privacy & Security > Accessibility**.
+While a modal dialog is open, the Unity Editor cannot answer the other tools. These tools read the dialog with the OS window APIs instead, so they work while the Editor is blocked. They need `UNICORTEX_PROJECT_PATH` and support macOS and Windows. On macOS, allow the app that runs the MCP server (e.g. your terminal or AI agent app) in **System Settings > Privacy & Security > Accessibility**. If the permission is missing, the MCP server tells the agent when it starts, and the CLI prints a warning to stderr while a command waits for the Editor. While the Editor is in another Space or hidden, the buttons of the save panel cannot be read, so `click_editor_dialog_button` brings the Editor to the front to read them, which switches your Space to the Editor.
 
 #### Scene
 
@@ -114,7 +114,11 @@ While a modal dialog is open, the Unity Editor cannot answer the other tools. Th
 |------|-------------|
 | `create_scene` | Create a new empty scene and save it at the specified asset path |
 | `open_scene` | Open a scene by path |
+| `discard_scene_changes` | Discard the unsaved changes of every loaded scene by reloading it from disk (not supported for untitled scenes) |
+| `save_scene_as` | Save the active scene to the specified asset path without the save panel, like File > Save As |
 | `get_hierarchy` | Get the GameObject hierarchy tree of every loaded scene or the Prefab |
+
+UniCortex never saves scenes on its own. `create_scene`, `open_scene`, and `run_tests` fail while a loaded scene has unsaved changes; save them with `save` or discard them with `discard_scene_changes` first. An untitled scene cannot be saved with `save` (File/Save opens the save panel, which blocks the Editor) or discarded, so save it to an asset path with `save_scene_as`. With Auto Save off in Prefab Mode, the same goes for the Prefab: `open_prefab`, `close_prefab`, `create_scene`, `open_scene`, and `run_tests` fail while it has unsaved changes; save them with `save`, or discard them with `close_prefab` with `discardChanges`.
 
 #### GameObject
 
@@ -124,7 +128,7 @@ While a modal dialog is open, the Unity Editor cannot answer the other tools. Th
 | `create_game_object` | Create a new empty GameObject, optionally under a parent at a given sibling index (with RectTransform support for UI) |
 | `delete_game_object` | Delete a GameObject (supports Undo) |
 | `modify_game_object` | Modify name, active state, tag, layer, parent, or sibling order |
-| `duplicate_game_object` | Duplicate a GameObject including children and components (supports Undo) |
+| `duplicate_game_object` | Duplicate a GameObject like the Editor's Duplicate command, keeping prefab instance links (supports Undo) |
 
 #### Component
 
@@ -132,7 +136,7 @@ While a modal dialog is open, the Unity Editor cannot answer the other tools. Th
 |------|-------------|
 | `add_component` | Add a component to a GameObject |
 | `remove_component` | Remove a component from a GameObject |
-| `get_component_properties` | Get serialized properties of a component |
+| `get_component_properties` | Get the serialized properties of a component, including the elements of arrays and nested serializable values, with paths that `set_component_property` accepts. Object references name their target (or `Missing`). `depth` reads less of a large component |
 | `set_component_property` | Set a serialized property on a component |
 
 Component type arguments are supplied as a fully-qualified type name plus the defining assembly name (e.g. `UnityEngine.Rigidbody` + `UnityEngine.PhysicsModule`).
@@ -176,10 +180,11 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 
 | Tool | Description |
 |------|-------------|
-| `create_prefab` | Save a scene GameObject as a Prefab asset |
+| `create_prefab` | Save a GameObject (in a scene or in Prefab Mode) as a Prefab asset and return its GUID. With `connect`, the GameObject becomes an instance of the new Prefab and references to it stay valid, e.g. to extract part of a Prefab into its own Prefab (supports Undo) |
 | `instantiate_prefab` | Instantiate a Prefab into the scene |
 | `open_prefab` | Open a Prefab asset in Prefab Mode for editing |
-| `close_prefab` | Close Prefab Mode and return to the main stage |
+| `close_prefab` | Close Prefab Mode and return to the main stage (`discardChanges` drops unsaved changes of the Prefab) |
+| `unpack_prefab_instance` | Unpack a prefab instance (in a scene or in Prefab Mode) into plain GameObjects (supports Undo). `mode`: `OutermostRoot` (default; nested prefab instances stay linked) or `Completely` |
 
 #### Asset
 
@@ -223,6 +228,7 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 | `get_game_view_size` | Get the current Game View size (width and height in pixels) |
 | `get_game_view_size_list` | Get the list of available Game View sizes (built-in and custom) |
 | `set_game_view_size` | Set the Game View resolution by index from the size list |
+| `add_game_view_size` | Add a fixed resolution to the Game View size list of the current platform without selecting it, and return its index (an existing entry with the same name and size is returned instead) |
 | `get_game_view_scale` | Get the current Game View scale (zoom factor) and its valid range |
 | `set_game_view_scale` | Set the Game View scale (zoom factor); clamped to the valid range |
 | `get_play_mode_view_type` | Get whether the Play Mode window shows the Game view or the Device Simulator view |
@@ -240,6 +246,16 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 | `remove_movie_recorder` | Remove a Movie recorder from the list by index (requires com.unity.recorder) |
 | `start_movie_recorder` | Start recording with the specified Movie recorder (Play Mode only, requires com.unity.recorder) |
 | `stop_movie_recorder` | Stop recording and save the video file (requires com.unity.recorder) |
+
+#### Profiler
+
+| Tool | Description |
+|------|-------------|
+| `start_profiler_recording` | Start recording with the Unity Profiler through the Profiler window (opened if closed), clearing the frames recorded before. The target selected in the window (Play Mode, Edit Mode or a connected Player) is kept |
+| `stop_profiler_recording` | Stop recording, optionally saving the recorded frames to a `.data` file that the Profiler window can load |
+| `get_profiler_summary` | Summarize one thread of the recorded frames (the main thread by default): CPU frame time (average, p95, max and the slowest frame), GC Alloc per frame, the markers with the most self time, the counters asked for (e.g. `Batches Count`, `GPU Frame Time`), and the call stacks recorded with Call Stacks |
+| `get_profiler_settings` | Get what the Profiler records: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window |
+| `set_profiler_settings` | Turn Deep Profile on or off (reloads scripts; not in Play Mode), choose the kinds of samples recorded with call stacks, and activate or deactivate modules of the Profiler window |
 
 #### Input
 
@@ -373,6 +389,8 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 | --- | --- |
 | `scene create` | Create a new empty scene at the specified asset path. |
 | `scene open` | Open a scene by asset path. |
+| `scene discard` | Discard the unsaved changes of every loaded scene. |
+| `scene save-as` | Save the active scene to the specified asset path without the save panel. |
 | `scene hierarchy` | Print the current scene hierarchy as JSON. |
 
 #### `game-object`
@@ -383,7 +401,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 | `game-object create` | Create a new empty GameObject, optionally under a parent at a given sibling index. |
 | `game-object delete` | Delete a GameObject by `instanceId`. |
 | `game-object modify` | Rename, reparent, reorder, or change active state, tag, or layer. |
-| `game-object duplicate` | Duplicate a GameObject (deep copy of children and components). |
+| `game-object duplicate` | Duplicate a GameObject like the Editor's Duplicate command, keeping prefab instance links. |
 
 #### `component`
 
@@ -391,7 +409,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 | --- | --- |
 | `component add` | Add a component to a GameObject. |
 | `component remove` | Remove a component from a GameObject. |
-| `component property list` | Print serialized component properties as JSON. |
+| `component property list` | Print serialized component properties as JSON, including the elements of arrays and nested serializable values. Use `--depth` to print less. |
 | `component property set` | Set a serialized property by path. |
 
 Component commands accept the fully-qualified component type name plus the defining assembly name (e.g. `UnityEngine.Rigidbody UnityEngine.PhysicsModule`).
@@ -429,10 +447,11 @@ Component commands accept the fully-qualified component type name plus the defin
 
 | Command | Description |
 | --- | --- |
-| `prefab create` | Save a scene GameObject as a Prefab asset. |
+| `prefab create` | Save a GameObject (in a scene or in Prefab Mode) as a Prefab asset. Add `--connect` to turn the GameObject into an instance of the new Prefab. |
 | `prefab instantiate` | Instantiate a Prefab into the current scene. |
 | `prefab open` | Open a Prefab in Prefab Mode. |
-| `prefab close` | Close Prefab Mode and return to the main stage. |
+| `prefab close` | Close Prefab Mode and return to the main stage. Add `--discard-changes` to drop unsaved changes of the Prefab. |
+| `prefab unpack` | Unpack a prefab instance into plain GameObjects. Add `--mode Completely` to unpack nested prefab instances too. |
 
 #### `test`
 
@@ -467,6 +486,7 @@ Component commands accept the fully-qualified component type name plus the defin
 | `game-view size get` | Show the current Game View size. |
 | `game-view size list` | List available Game View sizes. |
 | `game-view size set` | Set the Game View size by index. |
+| `game-view size add` | Add a fixed resolution (`<name> <width> <height>`) to the Game View size list without selecting it. |
 | `game-view scale get` | Show the current Game View scale and its valid range. |
 | `game-view scale set` | Set the Game View scale (zoom factor). |
 | `game-view view-type get` | Show whether the Play Mode window shows the Game view or the Simulator view. |
@@ -494,6 +514,16 @@ Component commands accept the fully-qualified component type name plus the defin
 | `recorder movie remove` | Remove a Movie recorder by index. Requires `com.unity.recorder`. |
 | `recorder movie start` | Start movie recording. Play Mode only; requires `com.unity.recorder`. |
 | `recorder movie stop` | Stop movie recording and save the output file. |
+
+#### `profiler`
+
+| Command | Description |
+| --- | --- |
+| `profiler start` | Start recording with the Unity Profiler through the Profiler window, clearing the frames recorded before. |
+| `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file (absolute or relative to the project root). |
+| `profiler summary` | Print the summary of one thread of the recorded frames as JSON. `--marker-count` sets how many markers to list (default 10), `--thread-name` the thread (default `Main Thread`; e.g. `Job.Worker 0`), `--counters` the counters to summarize, and `--call-stack-count` how many recorded call stacks to list (default 10). |
+| `profiler settings get` | Print what the Profiler records as JSON: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window. |
+| `profiler settings set` | Change what the Profiler records: `--enable-deep-profile` / `--disable-deep-profile` (reloads scripts; not in Play Mode), `--call-stacks GCAlloc,JobHandleComplete` / `--no-call-stacks`, `--activate-modules` / `--deactivate-modules`. |
 
 #### `timeline`, `timeline track`, `timeline track property`, `timeline clip`, `timeline clip property`
 
