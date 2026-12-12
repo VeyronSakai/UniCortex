@@ -526,7 +526,6 @@ When these properties are read (`/component/properties`, `/scriptable-object/pro
 | Main asset | `Assets/Timelines/Intro.playable (UnityEngine.Timeline.TimelineAsset)` |
 | Object inside an asset (e.g. a component of a Prefab asset, a sub-asset) | `Assets/Prefabs/Row.prefab: Row/Button (UnityEngine.UI.Image)` |
 | Scene or Prefab Mode object | `Canvas/Panel/Button (UnityEngine.UI.Image)`: the hierarchy path |
-| Scene object in another scene than the object that holds the reference, or held by an asset (e.g. an exposed reference of a Timeline clip resolved through a PlayableDirector) | `Assets/Scenes/Other.unity: Root/Child (UnityEngine.Transform)` |
 | Set, but the target no longer exists (e.g. it was destroyed) | `Missing` (`value` is `null`) |
 
 For entries that are not object references, and for references that are not set, `reference` is an empty string in the HTTP response (JsonUtility writes every field), and the MCP server / CLI leave it out of their output.

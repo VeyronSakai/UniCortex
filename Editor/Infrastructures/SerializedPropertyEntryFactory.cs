@@ -16,7 +16,7 @@ namespace UniCortex.Editor.Infrastructures
                 property.propertyPath,
                 property.propertyType.ToString(),
                 SerializedPropertyValueConverter.ToValueString(property),
-                DescribeReference(property));
+                ToReferenceString(property));
         }
 
         /// <summary>
@@ -39,8 +39,11 @@ namespace UniCortex.Editor.Infrastructures
             return entries;
         }
 
-        // Only arrays and nested serializable values (Generic) and [SerializeReference] values have children worth
-        // listing. Strings, vectors, colors and the like already show their whole value.
+        /// <summary>
+        /// Whether to list the children of the property. Only arrays and nested serializable values (Generic) and
+        /// [SerializeReference] values have children worth listing. Strings, vectors, colors and the like already
+        /// show their whole value.
+        /// </summary>
         private static bool ShouldListChildren(SerializedProperty property, int? depth,
             HashSet<long> listedManagedReferences)
         {
@@ -63,9 +66,12 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Describes the target of an object reference so that it can be identified, since the value of a scene
-        // object is only its instanceId. Returns null for other properties and for references that are not set.
-        private static string DescribeReference(SerializedProperty property)
+        /// <summary>
+        /// Names the target of an object reference so that it can be identified, since the value of a scene object
+        /// is only its instanceId. Returns "Missing" when the target no longer exists, and null for other properties
+        /// and for references that are not set.
+        /// </summary>
+        private static string ToReferenceString(SerializedProperty property)
         {
             switch (property.propertyType)
             {
@@ -73,55 +79,39 @@ namespace UniCortex.Editor.Infrastructures
                     var target = property.objectReferenceValue;
                     if (target != null)
                     {
-                        return DescribeObject(target, property.serializedObject.targetObject);
+                        return FormatTarget(target);
                     }
 
                     // A reference whose target was destroyed or cannot be loaded keeps its instanceId.
                     return property.objectReferenceInstanceIDValue != 0 ? "Missing" : null;
                 case SerializedPropertyType.ExposedReference:
                     var exposedTarget = property.exposedReferenceValue;
-                    return exposedTarget != null
-                        ? DescribeObject(exposedTarget, property.serializedObject.targetObject)
-                        : null;
+                    return exposedTarget != null ? FormatTarget(exposedTarget) : null;
                 default:
                     return null;
             }
         }
 
-        // "Assets/Foo.mat (Type)" for a main asset, "Assets/Foo.prefab: Root/Child (Type)" for an object inside an
-        // asset, and "Root/Child (Type)" for a scene object, prefixed with its scene when that is not the scene of
-        // the object that holds the reference.
-        private static string DescribeObject(Object target, Object owner)
+        /// <summary>
+        /// Formats the target as its location and type: "Assets/Foo.mat (Type)" for a main asset,
+        /// "Assets/Foo.prefab: Root/Child (Type)" for an object inside an asset, and "Root/Child (Type)" for a scene
+        /// object.
+        /// </summary>
+        private static string FormatTarget(Object target)
         {
             var typeName = target.GetType().FullName;
-            var targetGameObject = GetGameObject(target);
             var assetPath = AssetDatabase.GetAssetPath(target);
-            if (!string.IsNullOrEmpty(assetPath))
+            if (!string.IsNullOrEmpty(assetPath) && AssetDatabase.IsMainAsset(target))
             {
-                if (AssetDatabase.IsMainAsset(target))
-                {
-                    return $"{assetPath} ({typeName})";
-                }
-
-                var pathInAsset = targetGameObject != null ? GetHierarchyPath(targetGameObject) : target.name;
-                return $"{assetPath}: {pathInAsset} ({typeName})";
+                return $"{assetPath} ({typeName})";
             }
 
-            if (targetGameObject == null)
-            {
-                return $"{target.name} ({typeName})";
-            }
-
-            var description = $"{GetHierarchyPath(targetGameObject)} ({typeName})";
-            var ownerGameObject = GetGameObject(owner);
-            if (ownerGameObject == null || ownerGameObject.scene != targetGameObject.scene)
-            {
-                var scene = targetGameObject.scene;
-                var sceneName = string.IsNullOrEmpty(scene.path) ? scene.name : scene.path;
-                return $"{sceneName}: {description}";
-            }
-
-            return description;
+            // A GameObject or a component is named by its hierarchy path, anything else (e.g. a sub-asset) by its name.
+            var gameObject = GetGameObject(target);
+            var pathOrName = gameObject != null ? GetHierarchyPath(gameObject) : target.name;
+            return string.IsNullOrEmpty(assetPath)
+                ? $"{pathOrName} ({typeName})"
+                : $"{assetPath}: {pathOrName} ({typeName})";
         }
 
         private static GameObject GetGameObject(Object obj)

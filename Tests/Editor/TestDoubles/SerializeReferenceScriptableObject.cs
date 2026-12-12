@@ -3,7 +3,9 @@ using UnityEngine;
 
 namespace UniCortex.Editor.Tests.TestDoubles
 {
-    // Holds [SerializeReference] values, which can refer to each other and to themselves.
+    /// <summary>
+    /// Holds [SerializeReference] values, which can refer to each other and to themselves.
+    /// </summary>
     internal sealed class SerializeReferenceScriptableObject : ScriptableObject
     {
         [Serializable]

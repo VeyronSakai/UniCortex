@@ -8,7 +8,6 @@ using UniCortex.Editor.Tests.TestDoubles;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Playables;
-using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace UniCortex.Editor.Tests.Infrastructures
@@ -20,7 +19,6 @@ namespace UniCortex.Editor.Tests.Infrastructures
         private const string DirectorAssembly = "UnityEngine.DirectorModule";
         private const string BindingValuePath = "m_SceneBindings.Array.data[0].value";
         private const string PrefabPath = "Assets/ComponentOperationsAdapterGetPropertiesTest.prefab";
-        private const string AdditiveScenePath = "Assets/ComponentOperationsAdapterGetPropertiesTest.unity";
 
         private ComponentOperationsAdapter _adapter;
         private GameObject _root;
@@ -171,29 +169,6 @@ namespace UniCortex.Editor.Tests.Infrastructures
                     $"{PrefabPath} (UnityEngine.GameObject)"
                 },
                 bindings.Select(b => b.reference));
-        }
-
-        [Test]
-        public void GetProperties_ReferenceToObjectInAnotherScene_NamesThatScene()
-        {
-            // Arrange
-            var additiveScene = AdditiveTestScene.Open(AdditiveScenePath);
-            try
-            {
-                var other = new GameObject("InOtherScene");
-                SceneManager.MoveGameObjectToScene(other, additiveScene);
-                _director.SetGenericBinding(CreateChild("Key"), other);
-
-                // Act
-                var binding = GetDirectorProperty(BindingValuePath);
-
-                // Assert
-                Assert.AreEqual($"{AdditiveScenePath}: InOtherScene (UnityEngine.GameObject)", binding.reference);
-            }
-            finally
-            {
-                AdditiveTestScene.Close(additiveScene, AdditiveScenePath);
-            }
         }
 
         [Test]
