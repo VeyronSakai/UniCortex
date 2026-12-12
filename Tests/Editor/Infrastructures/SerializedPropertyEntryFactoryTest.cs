@@ -8,7 +8,7 @@ using UnityEngine;
 namespace UniCortex.Editor.Tests.Infrastructures
 {
     [TestFixture]
-    internal sealed class SerializedPropertyListerTest
+    internal sealed class SerializedPropertyEntryFactoryTest
     {
         private SerializeReferenceScriptableObject _so;
 
@@ -25,7 +25,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
-        public void List_SerializeReferenceCycle_ListsEachValueOnce()
+        public void CreateAll_SerializeReferenceCycle_ListsEachValueOnce()
         {
             // Arrange: head -> second -> head
             var head = new SerializeReferenceScriptableObject.Node { value = 1 };
@@ -34,7 +34,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             _so.head = head;
 
             // Act
-            var properties = SerializedPropertyLister.List(new SerializedObject(_so), null, null);
+            var properties = SerializedPropertyEntryFactory.CreateAll(new SerializedObject(_so), null);
 
             // Assert
             var paths = properties.Select(p => p.path).ToList();
@@ -46,7 +46,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
-        public void List_SerializeReferenceToItself_ListsItOnce()
+        public void CreateAll_SerializeReferenceToItself_ListsItOnce()
         {
             // Arrange
             var head = new SerializeReferenceScriptableObject.Node { value = 1 };
@@ -54,7 +54,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             _so.head = head;
 
             // Act
-            var properties = SerializedPropertyLister.List(new SerializedObject(_so), null, null);
+            var properties = SerializedPropertyEntryFactory.CreateAll(new SerializedObject(_so), null);
 
             // Assert
             var paths = properties.Select(p => p.path).ToList();

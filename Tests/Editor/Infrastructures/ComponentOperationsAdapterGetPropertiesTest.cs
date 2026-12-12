@@ -18,8 +18,6 @@ namespace UniCortex.Editor.Tests.Infrastructures
     {
         private const string DirectorType = "UnityEngine.Playables.PlayableDirector";
         private const string DirectorAssembly = "UnityEngine.DirectorModule";
-        private const string JointType = "UnityEngine.FixedJoint";
-        private const string JointAssembly = "UnityEngine.PhysicsModule";
         private const string BindingValuePath = "m_SceneBindings.Array.data[0].value";
         private const string PrefabPath = "Assets/ComponentOperationsAdapterGetPropertiesTest.prefab";
         private const string AdditiveScenePath = "Assets/ComponentOperationsAdapterGetPropertiesTest.unity";
@@ -52,10 +50,15 @@ namespace UniCortex.Editor.Tests.Infrastructures
             return go;
         }
 
-        private List<SerializedPropertyEntry> GetDirectorProperties(string propertyPath = null, int? depth = null)
+        private List<SerializedPropertyEntry> GetDirectorProperties(int? depth = null)
         {
             return _adapter.GetProperties(_director.gameObject.GetInstanceID(), DirectorType, DirectorAssembly, 0,
-                propertyPath, depth).properties;
+                depth).properties;
+        }
+
+        private SerializedPropertyEntry GetDirectorProperty(string path)
+        {
+            return GetDirectorProperties().Single(p => p.path == path);
         }
 
         [Test]
@@ -91,57 +94,18 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
-        public void GetProperties_WithPropertyPath_ListsOnlyThatSubtree()
+        public void GetProperties_WithDepth_StopsAtThatDepth()
         {
             // Arrange
             _director.SetGenericBinding(CreateChild("Key"), _target);
 
             // Act
-            var properties = GetDirectorProperties("m_SceneBindings");
-
-            // Assert
-            Assert.AreEqual("m_SceneBindings", properties[0].path);
-            Assert.IsTrue(properties.All(p => p.path.StartsWith("m_SceneBindings", StringComparison.Ordinal)));
-            CollectionAssert.Contains(properties.Select(p => p.path).ToList(), BindingValuePath);
-        }
-
-        [Test]
-        public void GetProperties_WithPropertyPathAndDepth_StopsAtThatDepth()
-        {
-            // Arrange
-            _director.SetGenericBinding(CreateChild("Key"), _target);
-
-            // Act
-            var properties = GetDirectorProperties("m_SceneBindings", 1);
+            var properties = GetDirectorProperties(1);
 
             // Assert
             var paths = properties.Select(p => p.path).ToList();
             CollectionAssert.Contains(paths, "m_SceneBindings.Array.data[0]");
             CollectionAssert.DoesNotContain(paths, BindingValuePath);
-        }
-
-        [Test]
-        public void GetProperties_WithPropertyPathOfLeaf_ReturnsOnlyThatProperty()
-        {
-            // Arrange
-            _director.SetGenericBinding(CreateChild("Key"), _target);
-
-            // Act
-            var properties = GetDirectorProperties(BindingValuePath);
-
-            // Assert
-            Assert.AreEqual(1, properties.Count);
-            Assert.AreEqual(BindingValuePath, properties[0].path);
-        }
-
-        [Test]
-        public void GetProperties_WithUnknownPropertyPath_Throws()
-        {
-            // Act
-            var ex = Assert.Throws<ArgumentException>(() => GetDirectorProperties("m_NoSuchProperty"));
-
-            // Assert
-            StringAssert.Contains("Property 'm_NoSuchProperty' not found", ex.Message);
         }
 
         [Test]
@@ -154,8 +118,8 @@ namespace UniCortex.Editor.Tests.Infrastructures
             const string assembly = "UnityEngine.ParticleSystemModule";
 
             // Act
-            var all = _adapter.GetProperties(instanceId, type, assembly, 0, null, null).properties;
-            var topLevel = _adapter.GetProperties(instanceId, type, assembly, 0, null, 0).properties;
+            var all = _adapter.GetProperties(instanceId, type, assembly, 0, null).properties;
+            var topLevel = _adapter.GetProperties(instanceId, type, assembly, 0, 0).properties;
 
             // Assert
             Assert.Greater(all.Count, topLevel.Count);
@@ -168,18 +132,16 @@ namespace UniCortex.Editor.Tests.Infrastructures
         public void GetProperties_ReferenceToDestroyedObject_IsMissing()
         {
             // Arrange
-            var joint = CreateChild("Joint").AddComponent<FixedJoint>();
-            var body = new GameObject("Body").AddComponent<Rigidbody>();
-            joint.connectedBody = body;
-            Object.DestroyImmediate(body.gameObject);
+            var destroyed = new GameObject("Destroyed");
+            _director.SetGenericBinding(CreateChild("Key"), destroyed);
+            Object.DestroyImmediate(destroyed);
 
             // Act
-            var properties = _adapter.GetProperties(joint.gameObject.GetInstanceID(), JointType, JointAssembly, 0,
-                "m_ConnectedBody", null).properties;
+            var binding = GetDirectorProperty(BindingValuePath);
 
             // Assert
-            Assert.AreEqual("null", properties[0].value);
-            Assert.AreEqual("Missing", properties[0].reference);
+            Assert.AreEqual("null", binding.value);
+            Assert.AreEqual("Missing", binding.reference);
         }
 
         [Test]
@@ -190,20 +152,25 @@ namespace UniCortex.Editor.Tests.Infrastructures
             new GameObject("Body", typeof(Rigidbody)).transform.SetParent(temp.transform, false);
             var prefab = PrefabUtility.SaveAsPrefabAsset(temp, PrefabPath);
             Object.DestroyImmediate(temp);
-            var joint = CreateChild("Joint").AddComponent<FixedJoint>();
-            joint.connectedBody = prefab.transform.GetChild(0).GetComponent<Rigidbody>();
-            _director.SetGenericBinding(CreateChild("Key"), prefab);
+            _director.SetGenericBinding(CreateChild("BodyKey"), prefab.transform.GetChild(0).GetComponent<Rigidbody>());
+            _director.SetGenericBinding(CreateChild("PrefabKey"), prefab);
 
             // Act
-            var body = _adapter.GetProperties(joint.gameObject.GetInstanceID(), JointType, JointAssembly, 0,
-                "m_ConnectedBody", null).properties[0];
-            var binding = GetDirectorProperties(BindingValuePath)[0];
+            var bindings = GetDirectorProperties()
+                .Where(p => p.path.StartsWith("m_SceneBindings.Array.data[", StringComparison.Ordinal) &&
+                            p.path.EndsWith(".value", StringComparison.Ordinal))
+                .ToList();
 
             // Assert
-            Assert.AreEqual(PrefabPath, body.value);
+            CollectionAssert.AreEquivalent(new[] { PrefabPath, PrefabPath }, bindings.Select(b => b.value));
             var prefabName = prefab.name;
-            Assert.AreEqual($"{PrefabPath}: {prefabName}/Body (UnityEngine.Rigidbody)", body.reference);
-            Assert.AreEqual($"{PrefabPath} (UnityEngine.GameObject)", binding.reference);
+            CollectionAssert.AreEquivalent(
+                new[]
+                {
+                    $"{PrefabPath}: {prefabName}/Body (UnityEngine.Rigidbody)",
+                    $"{PrefabPath} (UnityEngine.GameObject)"
+                },
+                bindings.Select(b => b.reference));
         }
 
         [Test]
@@ -218,7 +185,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 _director.SetGenericBinding(CreateChild("Key"), other);
 
                 // Act
-                var binding = GetDirectorProperties(BindingValuePath)[0];
+                var binding = GetDirectorProperty(BindingValuePath);
 
                 // Assert
                 Assert.AreEqual($"{AdditiveScenePath}: InOtherScene (UnityEngine.GameObject)", binding.reference);

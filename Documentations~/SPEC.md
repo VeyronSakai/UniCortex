@@ -459,10 +459,9 @@ Query parameters:
 - `componentType`: fully qualified component type name including namespace (required)
 - `assemblyName`: assembly name that defines the type (required)
 - `componentIndex`: index used when multiple components of the same type exist (optional, default: 0)
-- `propertyPath`: list only this property and its children, starting with the property itself (optional). A path that `FindProperty` does not find returns 400
-- `depth`: how many levels of children to list below the top-level properties, or below `propertyPath` (optional, 0 or greater). `0` lists the top-level properties only (or only `propertyPath`). Omitted, every level is listed
+- `depth`: how many levels of children to list below the top-level properties (optional, 0 or greater). `0` lists the top-level properties only. Omitted, every level is listed
 
-The children of arrays and lists, nested `[Serializable]` values and `[SerializeReference]` values (`Generic` and `ManagedReference` properties) are listed after them, with the full paths that `/component/property` accepts, e.g. `m_SceneBindings.Array.data[0].value`. An array lists its size (`<path>.Array.size`, which can be set to resize it) and then its elements. A `[SerializeReference]` value is expanded only where it first appears, since it can be referenced from several places and from itself (a cycle that would otherwise be followed forever). Other properties (strings, vectors, colors, curves, ...) are single entries, since their value is shown whole. Most components grow by a few dozen entries at most, but some are large (a ParticleSystem lists about 725 entries instead of 40), and so is a long list in a MonoBehaviour: use `depth: 0` for an overview, then `propertyPath` for the part to read.
+The children of arrays and lists, nested `[Serializable]` values and `[SerializeReference]` values (`Generic` and `ManagedReference` properties) are listed after them, with the full paths that `/component/property` accepts, e.g. `m_SceneBindings.Array.data[0].value`. An array lists its size (`<path>.Array.size`, which can be set to resize it) and then its elements. A `[SerializeReference]` value is expanded only where it first appears, since it can be referenced from several places and from itself (a cycle that would otherwise be followed forever). Other properties (strings, vectors, colors, curves, ...) are single entries, since their value is shown whole. Most components grow by a few dozen entries at most, but some are large (a ParticleSystem lists about 725 entries instead of 40), and so is a long list in a MonoBehaviour: use `depth: 0` for an overview.
 
 Object references have a `reference` that names their target (see Object reference values).
 
@@ -1674,7 +1673,7 @@ Output of `get_editor_dialogs`:
 |------|-----|-------------|
 | `add_component` | POST `/component/add` | Add a component to a GameObject |
 | `remove_component` | POST `/component/remove` | Remove a component from a GameObject |
-| `get_component_properties` | GET `/component/properties` | Get the serialized properties of a component, including the elements of arrays and nested serializable values (`propertyPath` / `depth` to read less) |
+| `get_component_properties` | GET `/component/properties` | Get the serialized properties of a component, including the elements of arrays and nested serializable values (`depth` to read less) |
 | `set_component_property` | POST `/component/property` | Modify a component property |
 
 Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rigidbody` + `UnityEngine.PhysicsModule`).

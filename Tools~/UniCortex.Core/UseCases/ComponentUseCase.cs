@@ -35,9 +35,12 @@ public class ComponentUseCase(IUnityEditorClient client)
         return $"Component '{componentType}' removed successfully.";
     }
 
+    /// <summary>
+    /// Returns the properties of the component as JSON, expanding arrays and nested serializable values down to
+    /// depth levels (every level when depth is null). Entries that are not object references have no reference.
+    /// </summary>
     public async ValueTask<string> GetPropertiesAsync(int instanceId, string componentType, string assemblyName,
-        int componentIndex = 0, string? propertyPath = null, int? depth = null,
-        CancellationToken cancellationToken = default)
+        int componentIndex = 0, int? depth = null, CancellationToken cancellationToken = default)
     {
         var request = new GetComponentPropertiesRequest
         {
@@ -45,8 +48,7 @@ public class ComponentUseCase(IUnityEditorClient client)
             componentType = componentType,
             assemblyName = assemblyName,
             componentIndex = componentIndex,
-            // A null propertyPath or depth is left out of the query.
-            propertyPath = propertyPath!,
+            // A null depth is left out of the query.
             depth = depth
         };
         var response = await client.GetAsync<GetComponentPropertiesRequest, GetComponentPropertiesResponse>(

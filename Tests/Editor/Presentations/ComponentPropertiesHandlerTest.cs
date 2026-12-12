@@ -98,7 +98,7 @@ namespace UniCortex.Editor.Tests.Presentations
         }
 
         [Test]
-        public void HandleProperties_WithoutPropertyPathAndDepth_ListsEveryLevel()
+        public void HandleProperties_WithoutDepth_ListsEveryLevel()
         {
             // Arrange
             var (router, context, ops) = CreatePropertiesRequest();
@@ -108,16 +108,14 @@ namespace UniCortex.Editor.Tests.Presentations
 
             // Assert
             Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
-            Assert.IsNull(ops.LastGetPropertiesPropertyPath);
             Assert.IsNull(ops.LastGetPropertiesDepth);
         }
 
         [Test]
-        public void HandleProperties_PassesPropertyPathAndDepth()
+        public void HandleProperties_PassesDepth()
         {
             // Arrange
             var (router, context, ops) = CreatePropertiesRequest();
-            context.SetQueryParameter("propertyPath", "m_SceneBindings.Array.data[0]");
             context.SetQueryParameter("depth", "1");
 
             // Act
@@ -125,7 +123,6 @@ namespace UniCortex.Editor.Tests.Presentations
 
             // Assert
             Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
-            Assert.AreEqual("m_SceneBindings.Array.data[0]", ops.LastGetPropertiesPropertyPath);
             Assert.AreEqual(1, ops.LastGetPropertiesDepth);
         }
 

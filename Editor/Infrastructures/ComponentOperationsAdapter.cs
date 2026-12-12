@@ -62,8 +62,9 @@ namespace UniCortex.Editor.Infrastructures
             Undo.DestroyObjectImmediate(components[componentIndex]);
         }
 
+        /// <inheritdoc />
         public GetComponentPropertiesResponse GetProperties(int instanceId, string componentType,
-            string assemblyName, int componentIndex, string propertyPath, int? depth)
+            string assemblyName, int componentIndex, int? depth)
         {
             var go = EditorUtility.InstanceIDToObject(instanceId) as GameObject;
             if (go == null)
@@ -95,13 +96,7 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             var serializedObject = new SerializedObject(components[componentIndex]);
-            if (!string.IsNullOrEmpty(propertyPath) && serializedObject.FindProperty(propertyPath) == null)
-            {
-                throw new ArgumentException(
-                    $"Property '{propertyPath}' not found on component '{componentType}'.");
-            }
-
-            var properties = SerializedPropertyLister.List(serializedObject, propertyPath, depth);
+            var properties = SerializedPropertyEntryFactory.CreateAll(serializedObject, depth);
             return new GetComponentPropertiesResponse(type.FullName, properties);
         }
 

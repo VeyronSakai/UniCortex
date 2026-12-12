@@ -119,25 +119,22 @@ public class TimelineUseCaseTest
 
             // Act
             var json = await _fixture.ComponentUseCase.GetPropertiesAsync(goId, directorType, directorAssembly,
-                propertyPath: "m_SceneBindings", cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken);
             await _fixture.ComponentUseCase.SetPropertyAsync(goId, directorType, directorAssembly, bindingPath,
                 target.instanceId.ToString(), cancellationToken);
             var updatedJson = await _fixture.ComponentUseCase.GetPropertiesAsync(goId, directorType,
-                directorAssembly, propertyPath: bindingPath, cancellationToken: cancellationToken);
+                directorAssembly, cancellationToken: cancellationToken);
 
             // Assert
-            var properties = JsonSerializer.Deserialize<GetComponentPropertiesResponse>(json, s_jsonOptions)!
-                .properties;
-            Assert.That(properties.All(p => p.path.StartsWith("m_SceneBindings", StringComparison.Ordinal)));
-            var binding = properties.Single(p => p.path == bindingPath);
+            var binding = JsonSerializer.Deserialize<GetComponentPropertiesResponse>(json, s_jsonOptions)!
+                .properties.Single(p => p.path == bindingPath);
             Assert.That(binding.value, Is.EqualTo(goId.ToString()));
             Assert.That(binding.reference, Is.EqualTo("TimelineTestObj (UnityEngine.GameObject)"));
             // Entries that are not object references have no "reference".
             Assert.That(json, Does.Not.Contain("\"reference\":\"\""));
 
             var updated = JsonSerializer.Deserialize<GetComponentPropertiesResponse>(updatedJson, s_jsonOptions)!
-                .properties.Single();
-            Assert.That(updated.path, Is.EqualTo(bindingPath));
+                .properties.Single(p => p.path == bindingPath);
             Assert.That(updated.value, Is.EqualTo(target.instanceId.ToString()));
             Assert.That(updated.reference, Is.EqualTo("BindingTarget (UnityEngine.GameObject)"));
         }

@@ -31,13 +31,12 @@ namespace UniCortex.Editor.Tests.UseCases
             Assert.AreEqual("UnityEngine.Transform", ops.LastGetPropertiesComponentType);
             Assert.AreEqual("UnityEngine.CoreModule", ops.LastGetPropertiesAssembly);
             Assert.AreEqual(0, ops.LastGetPropertiesComponentIndex);
-            Assert.IsNull(ops.LastGetPropertiesPropertyPath);
             Assert.IsNull(ops.LastGetPropertiesDepth);
             Assert.AreEqual(1, dispatcher.CallCount);
         }
 
         [Test]
-        public void ExecuteAsync_PassesPropertyPathAndDepth()
+        public void ExecuteAsync_PassesDepth()
         {
             // Arrange
             var ops = new SpyComponentOperations();
@@ -45,10 +44,9 @@ namespace UniCortex.Editor.Tests.UseCases
 
             // Act
             useCase.ExecuteAsync(123, "UnityEngine.Playables.PlayableDirector", "UnityEngine.DirectorModule", 0,
-                "m_SceneBindings", 2, CancellationToken.None).GetAwaiter().GetResult();
+                2, CancellationToken.None).GetAwaiter().GetResult();
 
             // Assert
-            Assert.AreEqual("m_SceneBindings", ops.LastGetPropertiesPropertyPath);
             Assert.AreEqual(2, ops.LastGetPropertiesDepth);
         }
 
@@ -62,7 +60,7 @@ namespace UniCortex.Editor.Tests.UseCases
 
             // Act
             var ex = Assert.Throws<ArgumentException>(() => useCase.ExecuteAsync(123, "UnityEngine.Transform",
-                "UnityEngine.CoreModule", 0, null, -1, CancellationToken.None).GetAwaiter().GetResult());
+                "UnityEngine.CoreModule", 0, -1, CancellationToken.None).GetAwaiter().GetResult());
 
             // Assert
             StringAssert.Contains("depth must be 0 or greater", ex.Message);

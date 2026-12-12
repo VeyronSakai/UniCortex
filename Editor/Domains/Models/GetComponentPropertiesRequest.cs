@@ -10,10 +10,9 @@ namespace UniCortex.Editor.Domains.Models
         public string assemblyName;
         public int componentIndex;
 
-        // Lists only this property and its children. Null lists every property of the component.
-        public string propertyPath;
-
-        // How many levels of children of arrays and nested serializable values to list. Null lists every level.
+        /// <summary>
+        /// How many levels of children of arrays and nested serializable values to list. Null lists every level.
+        /// </summary>
         public int? depth;
     }
 }

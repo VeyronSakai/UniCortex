@@ -69,11 +69,9 @@ namespace UniCortex.Editor.Handlers.Component
                 depth = parsedDepth;
             }
 
-            var propertyPath = context.GetQueryParameter("propertyPath");
-
-            // A negative depth or an unknown propertyPath throws ArgumentException, which the router answers with 400.
-            var result = await _useCase.ExecuteAsync(instanceId, componentType, assemblyName, componentIndex,
-                propertyPath, depth, cancellationToken);
+            // A negative depth throws ArgumentException, which the router answers with 400.
+            var result = await _useCase.ExecuteAsync(instanceId, componentType, assemblyName, componentIndex, depth,
+                cancellationToken);
             var json = JsonUtility.ToJson(result);
             await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
         }
