@@ -22,15 +22,18 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
-        public void RespondAsync_Returns500_WhenUnhandledException()
+        public void RespondAsync_Returns500WithExceptionTypeAndMessage_WhenUnhandledException()
         {
+            // Arrange
             var context = new FakeRequestContext(HttpMethodType.Post, "/tests/run");
 
+            // Act
             RequestExceptionResponder.RespondAsync(context, new InvalidOperationException("Boom"))
                 .GetAwaiter().GetResult();
 
+            // Assert
             Assert.AreEqual(HttpStatusCodes.InternalServerError, context.ResponseStatusCode);
-            StringAssert.Contains("Internal server error", context.ResponseBody);
+            StringAssert.Contains("Internal server error: InvalidOperationException: Boom", context.ResponseBody);
         }
     }
 }

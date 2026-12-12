@@ -50,8 +50,7 @@ namespace UniCortex.Editor.Infrastructures
             catch (Exception ex)
             {
                 Debug.LogError($"[UniCortex] {method} {path} failed: {ex}");
-                await context.WriteResponseAsync(HttpStatusCodes.InternalServerError,
-                    JsonUtility.ToJson(new ErrorResponse("Internal server error")));
+                await RequestExceptionResponder.RespondAsync(context, ex);
             }
         }
 
