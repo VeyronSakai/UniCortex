@@ -12,6 +12,8 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public int OpenSceneCallCount { get; private set; }
         public string LastScenePath { get; private set; }
         public int GetHierarchyCallCount { get; private set; }
+        public int? LastGetHierarchyParentInstanceId { get; private set; }
+        public int? LastGetHierarchyDepth { get; private set; }
         public GetHierarchyResponse HierarchyResult { get; set; }
         public List<string> DirtyScenePaths { get; set; } = new List<string>();
         public string DirtyPrefabStagePath { get; set; }
@@ -32,9 +34,11 @@ namespace UniCortex.Editor.Tests.TestDoubles
             LastScenePath = scenePath;
         }
 
-        public GetHierarchyResponse GetHierarchy()
+        public GetHierarchyResponse GetHierarchy(int? parentInstanceId, int? depth)
         {
             GetHierarchyCallCount++;
+            LastGetHierarchyParentInstanceId = parentInstanceId;
+            LastGetHierarchyDepth = depth;
             return HierarchyResult;
         }
 

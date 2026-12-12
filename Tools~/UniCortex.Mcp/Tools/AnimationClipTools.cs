@@ -46,14 +46,22 @@ public class AnimationClipTools(AnimationClipUseCase animationClipUseCase, IAsyn
 
     [McpServerTool(Name = "get_animation_curves", ReadOnly = true),
      Description(
-         "Get an AnimationClip's settings (frameRate, loop, length) and all float curves with their keys. " +
-         "Infinite tangents (stepped keys) are ±3.4028235E+38 (float max)."),
+         "Get an AnimationClip's settings (frameRate, loop, length) and all float curves with their keys " +
+         "and keyCount. Infinite tangents (stepped keys) are ±3.4028235E+38 (float max). For a large clip, list " +
+         "the curves with includeKeys=false first, then get the keys of the curves you need."),
      UsedImplicitly]
     public ValueTask<CallToolResult> GetAnimationCurvesAsync(
         [Description(AssetPathDescription)] string assetPath,
+        [Description("Return only the curves of this path ('' for the GameObject with the Animator).")]
+        string? animatorRelativePath = null,
+        [Description("Return only the curves of this property, e.g. 'm_LocalPosition.x'.")]
+        string? propertyName = null,
+        [Description("Include the keys of each curve. Defaults to true.")]
+        bool? includeKeys = null,
         CancellationToken cancellationToken = default)
         => McpToolExecution.ExecuteTextAsync(sequencer,
-            ct => animationClipUseCase.GetCurvesAsync(assetPath, ct), cancellationToken);
+            ct => animationClipUseCase.GetCurvesAsync(assetPath, animatorRelativePath, propertyName, includeKeys,
+                ct), cancellationToken);
 
     [McpServerTool(Name = "set_animation_curve", ReadOnly = false),
      Description(

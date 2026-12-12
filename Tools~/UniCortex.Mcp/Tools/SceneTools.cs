@@ -53,8 +53,17 @@ public class SceneTools(SceneUseCase sceneUseCase, IAsyncOperationSequencer sequ
 
     [McpServerTool(Name = "get_hierarchy", ReadOnly = true),
      Description("Get the GameObject tree of every loaded scene (DontDestroyOnLoad included in Play Mode), " +
-                 "or of the Prefab in Prefab Mode, with each scene's name, path and whether it is active."),
+                 "or of the Prefab in Prefab Mode, with each scene's name, path and whether it is active. " +
+                 "In large scenes, start with a small depth and expand with parentInstanceId: a GameObject whose " +
+                 "children are left out has childCount."),
      UsedImplicitly]
-    public ValueTask<CallToolResult> GetHierarchyAsync(CancellationToken cancellationToken = default)
-        => McpToolExecution.ExecuteTextAsync(sequencer, sceneUseCase.GetHierarchyAsync, cancellationToken);
+    public ValueTask<CallToolResult> GetHierarchyAsync(
+        [Description("Return only the subtree of this GameObject.")]
+        int? parentInstanceId = null,
+        [Description("Levels to list below the scene roots (or parentInstanceId); 0 lists them only. " +
+                     "Defaults to every level.")]
+        int? depth = null,
+        CancellationToken cancellationToken = default)
+        => McpToolExecution.ExecuteTextAsync(sequencer,
+            ct => sceneUseCase.GetHierarchyAsync(parentInstanceId, depth, ct), cancellationToken);
 }

@@ -116,7 +116,7 @@ While a modal dialog is open, the Unity Editor cannot answer the other tools. Th
 | `open_scene` | Open a scene by path |
 | `discard_scene_changes` | Discard the unsaved changes of every loaded scene by reloading it from disk (not supported for untitled scenes) |
 | `save_scene_as` | Save the active scene to the specified asset path without the save panel, like File > Save As |
-| `get_hierarchy` | Get the GameObject hierarchy tree of every loaded scene or the Prefab |
+| `get_hierarchy` | Get the GameObject hierarchy tree of every loaded scene or the Prefab, optionally the subtree of a GameObject and down to a depth |
 
 UniCortex never saves scenes on its own. `create_scene`, `open_scene`, and `run_tests` fail while a loaded scene has unsaved changes; save them with `save` or discard them with `discard_scene_changes` first. An untitled scene cannot be saved with `save` (File/Save opens the save panel, which blocks the Editor) or discarded, so save it to an asset path with `save_scene_as`. With Auto Save off in Prefab Mode, the same goes for the Prefab: `open_prefab`, `close_prefab`, `create_scene`, `open_scene`, and `run_tests` fail while it has unsaved changes; save them with `save`, or discard them with `close_prefab` with `discardChanges`.
 
@@ -178,7 +178,7 @@ Groups are given as a path from the master group (e.g. `Master/Music`) or as a g
 | Tool | Description |
 |------|-------------|
 | `create_animation_clip` | Create a new empty AnimationClip `.anim` file (Loop Time and frame rate configurable) |
-| `get_animation_curves` | Get the settings and all float curves (with keys) of an AnimationClip |
+| `get_animation_curves` | Get the settings and all float curves (with keys) of an AnimationClip, optionally only some curves or without keys |
 | `set_animation_curve` | Replace one float curve of an AnimationClip with the given keys (supports Undo) |
 | `remove_animation_curve` | Remove one float curve from an AnimationClip (supports Undo) |
 
@@ -217,7 +217,7 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 
 | Tool | Description |
 |------|-------------|
-| `run_tests` | Run Unity Test Runner tests and return results |
+| `run_tests` | Run Unity Test Runner tests and return results, optionally without the passed ones |
 
 #### Menu Item
 
@@ -399,7 +399,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 | `scene open` | Open a scene by asset path. |
 | `scene discard` | Discard the unsaved changes of every loaded scene. |
 | `scene save-as` | Save the active scene to the specified asset path without the save panel. |
-| `scene hierarchy` | Print the current scene hierarchy as JSON. |
+| `scene hierarchy` | Print the current scene hierarchy as JSON. Narrow with `--parent-instance-id` and `--depth`. |
 
 #### `game-object`
 
@@ -437,7 +437,7 @@ Component commands accept the fully-qualified component type name plus the defin
 | Command | Description |
 | --- | --- |
 | `animation-clip create` | Create a new empty AnimationClip `.anim` file. Supports `--loop` and `--frame-rate`. |
-| `animation-clip curve list` | Print the settings and all float curves of an AnimationClip as JSON. |
+| `animation-clip curve list` | Print the settings and all float curves of an AnimationClip as JSON. Narrow with `--animator-relative-path`, `--property-name` and `--no-keys`. |
 | `animation-clip curve set` | Replace one float curve with keys given as a JSON array. Use `--animator-relative-path` for the path relative to the Animator root. |
 | `animation-clip curve remove` | Remove one float curve. |
 
@@ -473,7 +473,7 @@ Component commands accept the fully-qualified component type name plus the defin
 
 | Command | Description |
 | --- | --- |
-| `test run` | Run Unity Test Runner tests. Supports filters such as `--test-mode`, `--test-names`, `--group-names`, `--category-names`, and `--assembly-names`. |
+| `test run` | Run Unity Test Runner tests. Supports filters such as `--test-mode`, `--test-names`, `--group-names`, `--category-names`, and `--assembly-names`. `--no-passed` leaves out the results of passed tests. |
 
 #### `console`
 

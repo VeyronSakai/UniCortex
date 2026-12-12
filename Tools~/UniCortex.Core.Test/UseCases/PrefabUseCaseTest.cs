@@ -401,7 +401,7 @@ public class PrefabUseCaseTest
 
             await _fixture.PrefabUseCase.OpenAsync("Assets/HierarchyPrefabTest.prefab", ct);
 
-            var hierarchyJson = await _fixture.SceneUseCase.GetHierarchyAsync(ct);
+            var hierarchyJson = await _fixture.SceneUseCase.GetHierarchyAsync(cancellationToken: ct);
 
             Assert.That(hierarchyJson, Does.Contain("HierarchyPrefabTest"));
             Assert.That(hierarchyJson, Does.Contain("HierarchyPrefabTest.prefab"));

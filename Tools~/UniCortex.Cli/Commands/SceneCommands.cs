@@ -41,10 +41,13 @@ public class SceneCommands(SceneUseCase sceneUseCase)
     }
 
     /// <summary>Get the GameObject hierarchy of every loaded scene (or the Prefab in Prefab Mode).</summary>
+    /// <param name="parentInstanceId">Print only the subtree of this GameObject.</param>
+    /// <param name="depth">Levels to list below the scene roots (or the parent); 0 lists them only. GameObjects whose children are left out have childCount.</param>
     [Command("hierarchy")]
-    public async Task Hierarchy(CancellationToken cancellationToken)
+    public async Task Hierarchy(int? parentInstanceId = null, int? depth = null,
+        CancellationToken cancellationToken = default)
     {
-        var json = await sceneUseCase.GetHierarchyAsync(cancellationToken);
+        var json = await sceneUseCase.GetHierarchyAsync(parentInstanceId, depth, cancellationToken);
         Console.WriteLine(json);
     }
 }

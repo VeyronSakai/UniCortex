@@ -279,6 +279,14 @@ Returns the GameObject hierarchy of every loaded scene as a tree, one entry per 
 - `isActive` is `true` for the scene returned by `SceneManager.GetActiveScene()`
 - In Prefab Mode, a single entry for the Prefab contents is returned (`sceneName` is the root name, `scenePath` is the Prefab asset path, `isActive` is `true`)
 
+Query parameters:
+- `parentInstanceId`: return only the subtree of this GameObject (optional). The response has one entry, for the scene (or the Prefab contents) that holds it, whose `gameObjects` is the GameObject itself. 400 when it is not a GameObject in a loaded scene (for example, a GameObject of a Prefab asset that is not open in Prefab Mode)
+- `depth`: how many levels to list below the top-level GameObjects, which are the scene roots or `parentInstanceId` (optional, 0 or greater). `0` lists the top-level GameObjects only. Omitted lists every level
+
+Every node has `childCount`, the number of its children including the ones `depth` left out. In a large scene the whole tree can be thousands of nodes, so a caller can list the roots with `depth=0` and then expand the nodes it needs with `parentInstanceId`.
+
+The MCP server and the CLI write `childCount` only on nodes whose children were left out (`childCount` is greater than the length of `children`), so that the full tree is as small as without the field.
+
 Response:
 ```json
 {
@@ -291,7 +299,8 @@ Response:
         {
           "name": "Main Camera",
           "instanceId": 10200,
-          "children": []
+          "children": [],
+          "childCount": 0
         }
       ]
     },
@@ -307,9 +316,11 @@ Response:
             {
               "name": "Button",
               "instanceId": 10400,
-              "children": []
+              "children": [],
+              "childCount": 0
             }
-          ]
+          ],
+          "childCount": 1
         }
       ]
     }
@@ -627,6 +638,14 @@ Response: `{"success": true, "assetPath": "Assets/Animations/FadeIn.anim"}`
 #### GET `/animation-clip/curves?assetPath=Assets/Animations/FadeIn.anim`
 Returns the clip settings and all float curves with their keys.
 
+Query parameters:
+- `assetPath`: asset path of the AnimationClip (required)
+- `animatorRelativePath`: return only the curves of this path (optional, exact match). An empty value selects the GameObject with the Animator; omitted returns every path
+- `propertyName`: return only the curves of this property, e.g. `m_LocalPosition.x` (optional, exact match)
+- `includeKeys`: `true` or `false` (optional, default `true`). `false` leaves `keys` empty; `keyCount` still tells the number of keys
+
+A clip with many curves and keys is large, so a caller can list the curves with `includeKeys=false` and then get the keys of one curve with `animatorRelativePath` and `propertyName`.
+
 Response:
 ```json
 {
@@ -642,7 +661,8 @@ Response:
       "keys": [
         {"time": 0, "value": 0, "inTangent": 0, "outTangent": 2, "leftTangentMode": "Linear", "rightTangentMode": "Linear"},
         {"time": 0.5, "value": 1, "inTangent": 2, "outTangent": 0, "leftTangentMode": "Linear", "rightTangentMode": "Linear"}
-      ]
+      ],
+      "keyCount": 2
     }
   ]
 }
@@ -992,6 +1012,8 @@ Response:
   ]
 }
 ```
+
+The `run_tests` MCP tool and the `test run` CLI command can leave out the results of passed tests (`includePassed: false` / `--no-passed`), keeping `passed`, `failed` and `skipped`. They filter on their side after reading this response: the Editor stores the result as JSON, and a large suite returns thousands of passed results that a caller rarely reads.
 
 ### View
 
@@ -1941,7 +1963,7 @@ Output of `get_editor_dialogs`:
 | `open_scene` | POST `/scene/open` | Open a scene by path |
 | `discard_scene_changes` | POST `/scene/discard` | Discard the unsaved changes of every loaded scene |
 | `save_scene_as` | POST `/scene/save-as` | Save the active scene to an asset path without the save panel (e.g. an untitled scene) |
-| `get_hierarchy` | GET `/hierarchy` | Get the GameObject hierarchy of every loaded scene (or the Prefab) as a tree per scene |
+| `get_hierarchy` | GET `/hierarchy` | Get the GameObject hierarchy of every loaded scene (or the Prefab) as a tree per scene, optionally the subtree of a GameObject and down to a depth |
 
 #### GameObject (5)
 
@@ -2023,7 +2045,7 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 
 | Tool | API | Description |
 |------|-----|-------------|
-| `run_tests` | POST `/tests/run` + GET `/tests/result` | Start tests via the Test Runner, then poll for and return the results |
+| `run_tests` | POST `/tests/run` + GET `/tests/result` | Start tests via the Test Runner, then poll for and return the results, optionally without the passed ones |
 
 #### Menu Items (1)
 

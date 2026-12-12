@@ -30,16 +30,24 @@ namespace UniCortex.Editor.Infrastructures
             return new CreateAnimationClipResponse(true, assetPath);
         }
 
-        public GetAnimationCurvesResponse GetCurves(string assetPath)
+        public GetAnimationCurvesResponse GetCurves(string assetPath, string animatorRelativePath,
+            string propertyName, bool includeKeys)
         {
             var clip = LoadClip(assetPath);
 
             var curves = new List<AnimationCurveEntry>();
             foreach (var binding in AnimationUtility.GetCurveBindings(clip))
             {
+                // Null matches every path or property. "" is a path too: the GameObject with the Animator.
+                if ((animatorRelativePath != null && binding.path != animatorRelativePath) ||
+                    (propertyName != null && binding.propertyName != propertyName))
+                {
+                    continue;
+                }
+
                 var curve = AnimationUtility.GetEditorCurve(clip, binding);
                 var keys = new List<AnimationCurveKeyEntry>();
-                if (curve != null)
+                if (curve != null && includeKeys)
                 {
                     for (var i = 0; i < curve.length; i++)
                     {
@@ -52,7 +60,7 @@ namespace UniCortex.Editor.Infrastructures
                 }
 
                 curves.Add(new AnimationCurveEntry(binding.path, binding.type?.FullName,
-                    binding.type?.Assembly.GetName().Name, binding.propertyName, keys));
+                    binding.type?.Assembly.GetName().Name, binding.propertyName, keys, curve?.length ?? 0));
             }
 
             var settings = AnimationUtility.GetAnimationClipSettings(clip);

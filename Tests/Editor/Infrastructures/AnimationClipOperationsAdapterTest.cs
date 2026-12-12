@@ -50,7 +50,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             _adapter.Create(TestAssetPath, false, 0f);
 
             // Assert
-            var result = _adapter.GetCurves(TestAssetPath);
+            var result = _adapter.GetCurves(TestAssetPath, null, null, true);
             Assert.AreEqual(60f, result.frameRate);
             Assert.IsFalse(result.loop);
         }
@@ -100,7 +100,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
             // Act
             _adapter.SetCurve(TestAssetPath, "Root/Child", TransformType, CoreModule, "m_LocalScale.x", keys);
-            var result = _adapter.GetCurves(TestAssetPath);
+            var result = _adapter.GetCurves(TestAssetPath, null, null, true);
 
             // Assert
             Assert.AreEqual(1, result.curves.Count);
@@ -110,9 +110,59 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.AreEqual(CoreModule, curve.assemblyName);
             Assert.AreEqual("m_LocalScale.x", curve.propertyName);
             Assert.AreEqual(2, curve.keys.Count);
+            Assert.AreEqual(2, curve.keyCount);
             Assert.AreEqual(0.5f, curve.keys[1].time);
             Assert.AreEqual(1f, curve.keys[1].value);
             Assert.AreEqual(0.5f, result.length, 1e-4f);
+        }
+
+        [Test]
+        public void GetCurves_WithPathAndProperty_ReturnsOnlyMatchingCurves()
+        {
+            // Arrange
+            _adapter.Create(TestAssetPath, false, 60f);
+            SetTwoKeyCurve("", "m_LocalPosition.x");
+            SetTwoKeyCurve("", "m_LocalPosition.y");
+            SetTwoKeyCurve("Root/Child", "m_LocalPosition.x");
+
+            // Act
+            var rootCurves = _adapter.GetCurves(TestAssetPath, "", null, true).curves;
+            var xCurves = _adapter.GetCurves(TestAssetPath, null, "m_LocalPosition.x", true).curves;
+            var childXCurves = _adapter.GetCurves(TestAssetPath, "Root/Child", "m_LocalPosition.x", true).curves;
+
+            // Assert
+            Assert.AreEqual(2, rootCurves.Count);
+            Assert.IsTrue(rootCurves.TrueForAll(c => c.animatorRelativePath == ""));
+            Assert.AreEqual(2, xCurves.Count);
+            Assert.IsTrue(xCurves.TrueForAll(c => c.propertyName == "m_LocalPosition.x"));
+            Assert.AreEqual(1, childXCurves.Count);
+            Assert.AreEqual("Root/Child", childXCurves[0].animatorRelativePath);
+        }
+
+        [Test]
+        public void GetCurves_WithoutKeys_ReturnsKeyCountOnly()
+        {
+            // Arrange
+            _adapter.Create(TestAssetPath, false, 60f);
+            SetTwoKeyCurve("Root/Child", "m_LocalScale.x");
+
+            // Act
+            var curve = _adapter.GetCurves(TestAssetPath, null, null, false).curves[0];
+
+            // Assert
+            Assert.AreEqual("m_LocalScale.x", curve.propertyName);
+            Assert.AreEqual(2, curve.keyCount);
+            CollectionAssert.IsEmpty(curve.keys);
+        }
+
+        private void SetTwoKeyCurve(string animatorRelativePath, string propertyName)
+        {
+            _adapter.SetCurve(TestAssetPath, animatorRelativePath, TransformType, CoreModule, propertyName,
+                new List<AnimationCurveKeyInput>
+                {
+                    new AnimationCurveKeyInput { time = 0f, value = 0f },
+                    new AnimationCurveKeyInput { time = 1f, value = 1f }
+                });
         }
 
         [Test]
@@ -133,7 +183,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 new List<AnimationCurveKeyInput> { new AnimationCurveKeyInput { time = 0f, value = 5f } });
 
             // Assert
-            var result = _adapter.GetCurves(TestAssetPath);
+            var result = _adapter.GetCurves(TestAssetPath, null, null, true);
             Assert.AreEqual(1, result.curves.Count);
             Assert.AreEqual(1, result.curves[0].keys.Count);
             Assert.AreEqual(5f, result.curves[0].keys[0].value);
@@ -176,7 +226,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             _adapter.RemoveCurve(TestAssetPath, "", TransformType, CoreModule, "m_LocalScale.x");
 
             // Assert
-            var result = _adapter.GetCurves(TestAssetPath);
+            var result = _adapter.GetCurves(TestAssetPath, null, null, true);
             Assert.AreEqual(1, result.curves.Count);
             Assert.AreEqual("m_LocalScale.y", result.curves[0].propertyName);
         }
@@ -205,7 +255,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 });
 
             // Act
-            var key = _adapter.GetCurves(TestAssetPath).curves[0].keys[0];
+            var key = _adapter.GetCurves(TestAssetPath, null, null, true).curves[0].keys[0];
 
             // Assert
             Assert.AreEqual(float.MaxValue, key.outTangent);

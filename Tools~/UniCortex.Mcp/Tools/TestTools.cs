@@ -14,7 +14,8 @@ public class TestTools(TestUseCase testUseCase, IAsyncOperationSequencer sequenc
     [McpServerTool(Name = "run_tests", ReadOnly = true),
      Description("Run Unity Test Runner tests and wait for completion. " +
                  "Fails while a loaded scene or the Prefab in Prefab Mode has unsaved changes; " +
-                 "save or discard them first."), UsedImplicitly]
+                 "save or discard them first. For a large test suite, set includePassed=false to list only " +
+                 "the failed and skipped tests."), UsedImplicitly]
     public ValueTask<CallToolResult> RunTestsAsync(
         [Description("Test mode: '" + TestModes.EditMode + "' or '" + TestModes.PlayMode + "'. Defaults to '" + TestModes.EditMode + "'.")]
         string? testMode = null,
@@ -26,8 +27,11 @@ public class TestTools(TestUseCase testUseCase, IAsyncOperationSequencer sequenc
         string[]? categoryNames = null,
         [Description("Array of test assembly names to filter by (e.g. [\"MyTests\"]).")]
         string[]? assemblyNames = null,
+        [Description("Include the results of passed tests; the passed count is kept either way. Defaults to true.")]
+        bool? includePassed = null,
         CancellationToken cancellationToken = default)
         => McpToolExecution.ExecuteTextAsync(sequencer,
-            ct => testUseCase.RunAsync(testMode, testNames, groupNames, categoryNames, assemblyNames, ct),
+            ct => testUseCase.RunAsync(testMode, testNames, groupNames, categoryNames, assemblyNames,
+                includePassed, ct),
             cancellationToken);
 }

@@ -35,60 +35,23 @@ namespace UniCortex.Editor.Handlers.GameObject
                 return;
             }
 
-            var error = ParseOptionalInt(context, ParentInstanceIdName, out var parentInstanceId);
+            // Stops at the first invalid parameter. The variables are set first, since ?? may skip the later calls.
+            int? parentInstanceId = null, maxResults = null;
+            bool? includeComponents = null;
+            var error = OptionalQueryParameters.ParseInt(context, ParentInstanceIdName, out parentInstanceId) ??
+                        OptionalQueryParameters.ParseNonNegativeInt(context, MaxResultsName, out maxResults) ??
+                        OptionalQueryParameters.ParseBool(context, IncludeComponentsName, out includeComponents);
             if (error != null)
             {
                 await WriteBadRequestAsync(context, error);
-                return;
-            }
-
-            error = ParseOptionalInt(context, MaxResultsName, out var maxResults);
-            if (error == null && maxResults < 0)
-            {
-                // 0 is allowed: it returns only totalCount.
-                error = $"{MaxResultsName} must be 0 or greater.";
-            }
-
-            if (error != null)
-            {
-                await WriteBadRequestAsync(context, error);
-                return;
-            }
-
-            var includeComponents = true;
-            var includeComponentsParam = context.GetQueryParameter(IncludeComponentsName);
-            if (!string.IsNullOrEmpty(includeComponentsParam) &&
-                !bool.TryParse(includeComponentsParam, out includeComponents))
-            {
-                await WriteBadRequestAsync(context, $"{IncludeComponentsName} must be true or false.");
                 return;
             }
 
             // A parentInstanceId that is not a GameObject throws ArgumentException, which the router answers with 400.
-            var response = await _useCase.ExecuteAsync(query, parentInstanceId, maxResults, includeComponents,
+            // maxResults 0 is allowed: it returns only totalCount.
+            var response = await _useCase.ExecuteAsync(query, parentInstanceId, maxResults, includeComponents ?? true,
                 cancellationToken);
             await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(response));
-        }
-
-        /// <summary>
-        /// Reads an optional integer parameter. Returns an error message, or null when it is omitted or valid.
-        /// </summary>
-        private static string ParseOptionalInt(IRequestContext context, string name, out int? value)
-        {
-            value = null;
-            var param = context.GetQueryParameter(name);
-            if (string.IsNullOrEmpty(param))
-            {
-                return null;
-            }
-
-            if (!int.TryParse(param, out var parsed))
-            {
-                return $"{name} must be an integer (got '{param}').";
-            }
-
-            value = parsed;
-            return null;
         }
 
         private static async Task WriteBadRequestAsync(IRequestContext context, string message)

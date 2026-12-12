@@ -7,7 +7,12 @@ namespace UniCortex.Editor.Domains.Interfaces
     {
         bool CreateScene(string scenePath);
         void OpenScene(string scenePath);
-        GetHierarchyResponse GetHierarchy();
+
+        /// <summary>
+        /// Returns the GameObject tree of every loaded scene (or the Prefab in Prefab Mode), or only the subtree of
+        /// parentInstanceId when it is given, down to depth levels below the top-level GameObjects.
+        /// </summary>
+        GetHierarchyResponse GetHierarchy(int? parentInstanceId, int? depth);
 
         // Returns the paths of the loaded scenes that have unsaved changes (an empty string for an untitled scene).
         IReadOnlyList<string> GetDirtyScenePaths();

@@ -22,10 +22,15 @@ public class AnimationCurveCommands(AnimationClipUseCase animationClipUseCase)
 {
     /// <summary>List settings and all float curves (with keys) of an AnimationClip as JSON.</summary>
     /// <param name="assetPath">Asset path of the AnimationClip.</param>
+    /// <param name="animatorRelativePath">List only the curves of this path ("" for the GameObject with the Animator).</param>
+    /// <param name="propertyName">List only the curves of this property (e.g. "m_LocalPosition.x").</param>
+    /// <param name="noKeys">Leave out the keys; each curve still has keyCount.</param>
     [Command("list")]
-    public async Task List([Argument] string assetPath, CancellationToken cancellationToken = default)
+    public async Task List([Argument] string assetPath, string? animatorRelativePath = null,
+        string? propertyName = null, bool noKeys = false, CancellationToken cancellationToken = default)
     {
-        var json = await animationClipUseCase.GetCurvesAsync(assetPath, cancellationToken);
+        var json = await animationClipUseCase.GetCurvesAsync(assetPath, animatorRelativePath, propertyName,
+            noKeys ? false : null, cancellationToken);
         Console.WriteLine(json);
     }
 

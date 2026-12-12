@@ -9,6 +9,9 @@ namespace UniCortex.Editor.Handlers.Scene
 {
     internal sealed class HierarchyHandler
     {
+        private const string ParentInstanceIdName = nameof(GetHierarchyRequest.parentInstanceId);
+        private const string DepthName = nameof(GetHierarchyRequest.depth);
+
         private readonly GetHierarchyUseCase _useCase;
 
         public HierarchyHandler(GetHierarchyUseCase useCase)
@@ -23,7 +26,20 @@ namespace UniCortex.Editor.Handlers.Scene
 
         private async Task HandleHierarchyAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var result = await _useCase.ExecuteAsync(cancellationToken);
+            // Stops at the first invalid parameter. The variables are set first, since ?? may skip the later call.
+            int? parentInstanceId = null, depth = null;
+            var error = OptionalQueryParameters.ParseInt(context, ParentInstanceIdName, out parentInstanceId) ??
+                        OptionalQueryParameters.ParseNonNegativeInt(context, DepthName, out depth);
+            if (error != null)
+            {
+                await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
+                    JsonUtility.ToJson(new ErrorResponse(error)));
+                return;
+            }
+
+            // A parentInstanceId that is not a GameObject in a loaded scene throws ArgumentException, which the router
+            // answers with 400.
+            var result = await _useCase.ExecuteAsync(parentInstanceId, depth, cancellationToken);
             var json = JsonUtility.ToJson(result);
             await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
         }

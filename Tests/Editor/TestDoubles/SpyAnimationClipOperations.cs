@@ -13,6 +13,9 @@ namespace UniCortex.Editor.Tests.TestDoubles
 
         public int GetCurvesCallCount { get; private set; }
         public string LastGetCurvesAssetPath { get; private set; }
+        public string LastGetCurvesAnimatorRelativePath { get; private set; }
+        public string LastGetCurvesPropertyName { get; private set; }
+        public bool LastGetCurvesIncludeKeys { get; private set; }
         public GetAnimationCurvesResponse GetCurvesResult { get; set; }
 
         public int SetCurveCallCount { get; private set; }
@@ -39,10 +42,14 @@ namespace UniCortex.Editor.Tests.TestDoubles
             return new CreateAnimationClipResponse(true, assetPath);
         }
 
-        public GetAnimationCurvesResponse GetCurves(string assetPath)
+        public GetAnimationCurvesResponse GetCurves(string assetPath, string animatorRelativePath,
+            string propertyName, bool includeKeys)
         {
             GetCurvesCallCount++;
             LastGetCurvesAssetPath = assetPath;
+            LastGetCurvesAnimatorRelativePath = animatorRelativePath;
+            LastGetCurvesPropertyName = propertyName;
+            LastGetCurvesIncludeKeys = includeKeys;
             return GetCurvesResult;
         }
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using UniCortex.Core.Domains;
 using UniCortex.Core.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
@@ -36,10 +37,42 @@ public class SceneUseCase(IUnityEditorClient client)
         return $"Active scene saved as: {scenePath}";
     }
 
-    public async ValueTask<string> GetHierarchyAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Gets the GameObject tree of every loaded scene (or the Prefab in Prefab Mode), or only the subtree of
+    /// parentInstanceId, down to depth levels below the top-level GameObjects.
+    /// </summary>
+    public async ValueTask<string> GetHierarchyAsync(int? parentInstanceId = null, int? depth = null,
+        CancellationToken cancellationToken = default)
     {
+        var request = new GetHierarchyRequest { parentInstanceId = parentInstanceId, depth = depth };
         var response = await client.GetAsync<GetHierarchyRequest, GetHierarchyResponse>(
-            ApiRoutes.Hierarchy, cancellationToken: cancellationToken);
-        return JsonSerializer.Serialize(response, JsonOptions.Default);
+            ApiRoutes.Hierarchy, request, cancellationToken);
+        return JsonSerializer.Serialize(response, s_hierarchyJsonOptions);
+    }
+
+    /// <summary>
+    /// Writes childCount only for the GameObjects whose children were left out by depth, so that a full tree is as
+    /// small as before and a cut tree still shows where more GameObjects are.
+    /// </summary>
+    private static readonly JsonSerializerOptions s_hierarchyJsonOptions = new(JsonOptions.Default)
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteChildCountOnlyWhenCut } }
+    };
+
+    private static void WriteChildCountOnlyWhenCut(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Type != typeof(GameObjectNode))
+        {
+            return;
+        }
+
+        foreach (var property in typeInfo.Properties)
+        {
+            if (property.Name == nameof(GameObjectNode.childCount))
+            {
+                property.ShouldSerialize = (node, _) =>
+                    ((GameObjectNode)node).childCount > ((GameObjectNode)node).children.Count;
+            }
+        }
     }
 }

@@ -16,9 +16,15 @@ namespace UniCortex.Editor.UseCases
             _sceneManager = sceneManager;
         }
 
-        public async Task<GetHierarchyResponse> ExecuteAsync(CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Gets the GameObject tree on the main thread, optionally only the subtree of parentInstanceId and down to
+        /// depth levels.
+        /// </summary>
+        public async Task<GetHierarchyResponse> ExecuteAsync(int? parentInstanceId, int? depth,
+            CancellationToken cancellationToken = default)
         {
-            return await _dispatcher.RunOnMainThreadAsync(() => _sceneManager.GetHierarchy(), cancellationToken);
+            return await _dispatcher.RunOnMainThreadAsync(() => _sceneManager.GetHierarchy(parentInstanceId, depth),
+                cancellationToken);
         }
     }
 }

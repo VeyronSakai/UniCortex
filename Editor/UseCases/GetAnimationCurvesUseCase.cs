@@ -16,11 +16,16 @@ namespace UniCortex.Editor.UseCases
             _operations = operations;
         }
 
-        public async Task<GetAnimationCurvesResponse> ExecuteAsync(string assetPath,
-            CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Gets the clip settings and its float curves on the main thread, optionally only the curves of a path and a
+        /// property, and without their keys.
+        /// </summary>
+        public async Task<GetAnimationCurvesResponse> ExecuteAsync(string assetPath, string animatorRelativePath,
+            string propertyName, bool includeKeys, CancellationToken cancellationToken = default)
         {
             return await _dispatcher.RunOnMainThreadAsync(
-                () => _operations.GetCurves(assetPath), cancellationToken);
+                () => _operations.GetCurves(assetPath, animatorRelativePath, propertyName, includeKeys),
+                cancellationToken);
         }
     }
 }

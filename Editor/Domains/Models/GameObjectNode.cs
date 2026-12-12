@@ -10,11 +10,17 @@ namespace UniCortex.Editor.Domains.Models
         public int instanceId;
         public List<GameObjectNode> children;
 
-        public GameObjectNode(string name, int instanceId, List<GameObjectNode> children)
+        /// <summary>
+        /// The number of children, including the ones left out of children by depth.
+        /// </summary>
+        public int childCount;
+
+        public GameObjectNode(string name, int instanceId, List<GameObjectNode> children, int childCount)
         {
             this.name = name;
             this.instanceId = instanceId;
             this.children = children;
+            this.childCount = childCount;
         }
     }
 }

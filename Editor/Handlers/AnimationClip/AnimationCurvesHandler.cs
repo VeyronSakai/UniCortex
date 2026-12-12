@@ -32,7 +32,21 @@ namespace UniCortex.Editor.Handlers.AnimationClip
                 return;
             }
 
-            var result = await _useCase.ExecuteAsync(assetPath, cancellationToken);
+            var error = OptionalQueryParameters.ParseBool(context, nameof(GetAnimationCurvesRequest.includeKeys),
+                out var includeKeys);
+            if (error != null)
+            {
+                await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
+                    JsonUtility.ToJson(new ErrorResponse(error)));
+                return;
+            }
+
+            // An omitted filter is null, while an empty animatorRelativePath selects the GameObject with the Animator.
+            var animatorRelativePath =
+                context.GetQueryParameter(nameof(GetAnimationCurvesRequest.animatorRelativePath));
+            var propertyName = context.GetQueryParameter(nameof(GetAnimationCurvesRequest.propertyName));
+            var result = await _useCase.ExecuteAsync(assetPath, animatorRelativePath, propertyName,
+                includeKeys ?? true, cancellationToken);
             var json = JsonUtility.ToJson(result);
             await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
         }
