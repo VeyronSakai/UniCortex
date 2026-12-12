@@ -13,6 +13,7 @@ namespace UniCortex.Editor.Tests.UseCases
         [Test]
         public void ExecuteAsync_ReturnsHierarchy_And_DispatchesToMainThread()
         {
+            // Arrange
             var dispatcher = new FakeMainThreadDispatcher();
             var sceneManager = new SpyEditorSceneManager();
             sceneManager.HierarchyResult = new GetHierarchyResponse(new List<SceneHierarchy>
@@ -20,15 +21,17 @@ namespace UniCortex.Editor.Tests.UseCases
                 new SceneHierarchy("TestScene", "Assets/Scenes/TestScene.unity", true,
                     new List<GameObjectNode>
                     {
-                        new GameObjectNode("Camera", 100, new List<GameObjectNode>())
+                        new GameObjectNode("Camera", 100, new List<GameObjectNode>(), 0)
                     }),
                 new SceneHierarchy("AdditiveScene", "Assets/Scenes/AdditiveScene.unity", false,
                     new List<GameObjectNode>())
             });
             var useCase = new GetHierarchyUseCase(dispatcher, sceneManager);
 
-            var result = useCase.ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
+            // Act
+            var result = useCase.ExecuteAsync(42, 1, CancellationToken.None).GetAwaiter().GetResult();
 
+            // Assert
             Assert.AreEqual(2, result.scenes.Count);
             Assert.AreEqual("TestScene", result.scenes[0].sceneName);
             Assert.AreEqual("Assets/Scenes/TestScene.unity", result.scenes[0].scenePath);
@@ -38,6 +41,8 @@ namespace UniCortex.Editor.Tests.UseCases
             Assert.AreEqual("AdditiveScene", result.scenes[1].sceneName);
             Assert.IsFalse(result.scenes[1].isActive);
             Assert.AreEqual(1, sceneManager.GetHierarchyCallCount);
+            Assert.AreEqual(42, sceneManager.LastGetHierarchyParentInstanceId);
+            Assert.AreEqual(1, sceneManager.LastGetHierarchyDepth);
             Assert.AreEqual(1, dispatcher.CallCount);
         }
     }

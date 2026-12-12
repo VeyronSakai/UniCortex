@@ -34,7 +34,7 @@ namespace UniCortex.Tests
             var adapter = new EditorSceneManagerAdapter();
 
             // Act
-            var response = adapter.GetHierarchy();
+            var response = adapter.GetHierarchy(null, null);
 
             // Assert
             var scene = response.scenes.Single(s => s.sceneName == DontDestroyOnLoadSceneName);

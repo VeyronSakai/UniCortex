@@ -79,6 +79,33 @@ public class AnimationClipUseCaseTest
     }
 
     [Test]
+    public async ValueTask GetCurves_WithFiltersAndWithoutKeys_ReturnsMatchingCurvesWithKeyCount()
+    {
+        // Arrange
+        var ct = CancellationToken.None;
+        await _fixture.AnimationClipUseCase.CreateAsync(TestAssetPath, false, 60f, ct);
+        var keys = AnimationClipUseCase.ParseKeys("""[{"time":0,"value":0},{"time":1,"value":1}]""");
+        await _fixture.AnimationClipUseCase.SetCurveAsync(TestAssetPath, "", TransformType, CoreModule,
+            "m_LocalPosition.x", keys, ct);
+        await _fixture.AnimationClipUseCase.SetCurveAsync(TestAssetPath, "", TransformType, CoreModule,
+            "m_LocalPosition.y", keys, ct);
+        await _fixture.AnimationClipUseCase.SetCurveAsync(TestAssetPath, "Root", TransformType, CoreModule,
+            "m_LocalPosition.x", keys, ct);
+
+        // Act
+        var json = await _fixture.AnimationClipUseCase.GetCurvesAsync(TestAssetPath, "", "m_LocalPosition.x", false,
+            ct);
+
+        // Assert
+        var curves = JsonSerializer.Deserialize<GetAnimationCurvesResponse>(json, s_jsonOptions)!.curves;
+        Assert.That(curves, Has.Count.EqualTo(1));
+        Assert.That(curves[0].animatorRelativePath, Is.Empty);
+        Assert.That(curves[0].propertyName, Is.EqualTo("m_LocalPosition.x"));
+        Assert.That(curves[0].keys, Is.Empty);
+        Assert.That(curves[0].keyCount, Is.EqualTo(2));
+    }
+
+    [Test]
     public async ValueTask ConstantKeys_CanBeReadBackAndReappliedAsIs()
     {
         // Arrange
@@ -163,7 +190,7 @@ public class AnimationClipUseCaseTest
 
     private async ValueTask<GetAnimationCurvesResponse> GetCurvesAsync(CancellationToken ct)
     {
-        var json = await _fixture.AnimationClipUseCase.GetCurvesAsync(TestAssetPath, ct);
+        var json = await _fixture.AnimationClipUseCase.GetCurvesAsync(TestAssetPath, cancellationToken: ct);
         return JsonSerializer.Deserialize<GetAnimationCurvesResponse>(json, s_jsonOptions)!;
     }
 }

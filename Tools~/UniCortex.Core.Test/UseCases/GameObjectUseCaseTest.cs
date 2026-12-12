@@ -422,7 +422,7 @@ public class GameObjectUseCaseTest
 
     private async ValueTask<string[]> GetChildNamesAsync(int parentInstanceId, CancellationToken ct)
     {
-        var json = await _fixture.SceneUseCase.GetHierarchyAsync(ct);
+        var json = await _fixture.SceneUseCase.GetHierarchyAsync(cancellationToken: ct);
         var hierarchy = JsonSerializer.Deserialize<GetHierarchyResponse>(json, s_jsonOptions)!;
         var parent = hierarchy.scenes.SelectMany(scene => scene.gameObjects)
             .First(node => node.instanceId == parentInstanceId);

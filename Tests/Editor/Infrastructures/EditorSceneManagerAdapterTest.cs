@@ -46,7 +46,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             var adapter = new EditorSceneManagerAdapter();
 
             // Act
-            var response = adapter.GetHierarchy();
+            var response = adapter.GetHierarchy(null, null);
 
             // Assert
             Assert.AreEqual(SceneManager.sceneCount, response.scenes.Count);
@@ -61,6 +61,69 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.AreEqual(1, additive.gameObjects.Count);
             Assert.AreEqual("EditorSceneManagerAdapterTest_Additive", additive.gameObjects[0].name);
             Assert.AreEqual(go.GetInstanceID(), additive.gameObjects[0].instanceId);
+        }
+
+        [Test]
+        public void GetHierarchy_WithDepth_ListsThatManyLevelsAndCountsEveryChild()
+        {
+            // Arrange
+            var (root, _, _) = CreateChainInAdditiveScene();
+            var adapter = new EditorSceneManagerAdapter();
+
+            // Act
+            var depth0 = adapter.GetHierarchy(null, 0).scenes.Last().gameObjects[0];
+            var depth1 = adapter.GetHierarchy(null, 1).scenes.Last().gameObjects[0];
+
+            // Assert
+            Assert.AreEqual(root.GetInstanceID(), depth0.instanceId);
+            CollectionAssert.IsEmpty(depth0.children);
+            Assert.AreEqual(1, depth0.childCount);
+            Assert.AreEqual(1, depth1.children.Count);
+            CollectionAssert.IsEmpty(depth1.children[0].children);
+            Assert.AreEqual(1, depth1.children[0].childCount);
+        }
+
+        [Test]
+        public void GetHierarchy_WithParentInstanceId_ReturnsItsSubtreeInItsScene()
+        {
+            // Arrange
+            var (_, child, grandchild) = CreateChainInAdditiveScene();
+            var adapter = new EditorSceneManagerAdapter();
+
+            // Act
+            var response = adapter.GetHierarchy(child.GetInstanceID(), null);
+
+            // Assert
+            Assert.AreEqual(1, response.scenes.Count);
+            Assert.AreEqual(AdditiveScenePath, response.scenes[0].scenePath);
+            Assert.IsFalse(response.scenes[0].isActive);
+            var node = response.scenes[0].gameObjects.Single();
+            Assert.AreEqual(child.GetInstanceID(), node.instanceId);
+            Assert.AreEqual(grandchild.GetInstanceID(), node.children.Single().instanceId);
+        }
+
+        [Test]
+        public void GetHierarchy_WithMissingParent_ThrowsArgumentException()
+        {
+            // Arrange
+            var adapter = new EditorSceneManagerAdapter();
+
+            // Act & Assert
+            Assert.Throws<ArgumentException>(() => adapter.GetHierarchy(-999999, null));
+        }
+
+        /// <summary>
+        /// Creates Root/Child/Grandchild as the only GameObjects of the additive scene, which TearDown closes.
+        /// </summary>
+        private (GameObject Root, GameObject Child, GameObject Grandchild) CreateChainInAdditiveScene()
+        {
+            var root = new GameObject("EditorSceneManagerAdapterTest_Root");
+            SceneManager.MoveGameObjectToScene(root, _additiveScene);
+            var child = new GameObject("Child");
+            child.transform.SetParent(root.transform, false);
+            var grandchild = new GameObject("Grandchild");
+            grandchild.transform.SetParent(child.transform, false);
+            return (root, child, grandchild);
         }
 
         [Test]

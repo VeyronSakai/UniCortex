@@ -16,9 +16,20 @@ public class AnimationClipUseCase(IUnityEditorClient client)
         return JsonSerializer.Serialize(response, JsonOptions.Default);
     }
 
-    public async ValueTask<string> GetCurvesAsync(string assetPath, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Gets the clip settings and its float curves, optionally only the curves of a path ("" for the GameObject with
+    /// the Animator) and a property, and without their keys.
+    /// </summary>
+    public async ValueTask<string> GetCurvesAsync(string assetPath, string? animatorRelativePath = null,
+        string? propertyName = null, bool? includeKeys = null, CancellationToken cancellationToken = default)
     {
-        var request = new GetAnimationCurvesRequest { assetPath = assetPath };
+        var request = new GetAnimationCurvesRequest
+        {
+            assetPath = assetPath,
+            animatorRelativePath = animatorRelativePath,
+            propertyName = propertyName,
+            includeKeys = includeKeys
+        };
         var response = await client.GetAsync<GetAnimationCurvesRequest, GetAnimationCurvesResponse>(
             ApiRoutes.AnimationClipCurves, request, cancellationToken);
         return JsonSerializer.Serialize(response, JsonOptions.Default);

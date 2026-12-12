@@ -35,19 +35,20 @@ namespace UniCortex.Editor.Infrastructures
             UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath);
         }
 
-        public GetHierarchyResponse GetHierarchy()
+        public GetHierarchyResponse GetHierarchy(int? parentInstanceId, int? depth)
         {
             var prefabStage = PrefabStageUtility.GetCurrentPrefabStage();
+            if (parentInstanceId.HasValue)
+            {
+                return GetSubtree(parentInstanceId.Value, depth, prefabStage);
+            }
+
             if (prefabStage != null)
             {
                 var root = prefabStage.prefabContentsRoot;
-                var prefabNodes = new List<GameObjectNode>
-                {
-                    GameObjectNodeBuilder.BuildNode(root.transform)
-                };
                 return new GetHierarchyResponse(new List<SceneHierarchy>
                 {
-                    new SceneHierarchy(root.name, prefabStage.assetPath, true, prefabNodes)
+                    CreatePrefabStageEntry(prefabStage, GameObjectNodeBuilder.BuildNode(root.transform, depth))
                 });
             }
 
@@ -59,13 +60,48 @@ namespace UniCortex.Editor.Infrastructures
                 var nodes = new List<GameObjectNode>();
                 foreach (var go in scene.GetRootGameObjects())
                 {
-                    nodes.Add(GameObjectNodeBuilder.BuildNode(go.transform));
+                    nodes.Add(GameObjectNodeBuilder.BuildNode(go.transform, depth));
                 }
 
                 scenes.Add(new SceneHierarchy(scene.name, scene.path, scene == activeScene, nodes));
             }
 
             return new GetHierarchyResponse(scenes);
+        }
+
+        /// <summary>
+        /// Returns one entry for the scene (or the Prefab contents) that holds the GameObject, with only its subtree.
+        /// </summary>
+        private static GetHierarchyResponse GetSubtree(int instanceId, int? depth, PrefabStage prefabStage)
+        {
+            var go = UnityEditor.EditorUtility.InstanceIDToObject(instanceId) as UnityEngine.GameObject;
+            if (go == null)
+            {
+                throw new System.ArgumentException($"GameObject with instanceId {instanceId} not found.");
+            }
+
+            // A GameObject of a Prefab asset (not opened in Prefab Mode) is in no scene.
+            var scene = go.scene;
+            if (!scene.IsValid())
+            {
+                throw new System.ArgumentException($"GameObject '{go.name}' is not in a loaded scene.");
+            }
+
+            var node = GameObjectNodeBuilder.BuildNode(go.transform, depth);
+            var entry = prefabStage != null && scene == prefabStage.scene
+                ? CreatePrefabStageEntry(prefabStage, node)
+                : new SceneHierarchy(scene.name, scene.path, scene == SceneManager.GetActiveScene(),
+                    new List<GameObjectNode> { node });
+            return new GetHierarchyResponse(new List<SceneHierarchy> { entry });
+        }
+
+        /// <summary>
+        /// The entry of the Prefab contents: named after the root, with the Prefab asset path as the scene path.
+        /// </summary>
+        private static SceneHierarchy CreatePrefabStageEntry(PrefabStage prefabStage, GameObjectNode node)
+        {
+            return new SceneHierarchy(prefabStage.prefabContentsRoot.name, prefabStage.assetPath, true,
+                new List<GameObjectNode> { node });
         }
 
         public IReadOnlyList<string> GetDirtyScenePaths()
