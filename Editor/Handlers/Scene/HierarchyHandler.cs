@@ -26,9 +26,9 @@ namespace UniCortex.Editor.Handlers.Scene
 
         private async Task HandleHierarchyAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            // Stops at the first invalid parameter. The variables are set first, since ?? may skip the later call.
-            int? parentInstanceId = null, depth = null;
-            var error = OptionalQueryParameters.ParseInt(context, ParentInstanceIdName, out parentInstanceId) ??
+            // Stops at the first invalid parameter. depth is set first, since ?? may skip its call.
+            int? depth = null;
+            var error = OptionalQueryParameters.ParseInt(context, ParentInstanceIdName, out var parentInstanceId) ??
                         OptionalQueryParameters.ParseNonNegativeInt(context, DepthName, out depth);
             if (error != null)
             {
