@@ -508,7 +508,8 @@ namespace UniCortex.Editor.Infrastructures
                         }
                     }
 
-                    // The frame time is of the whole frame, the same in every thread.
+                    // The frame time is of the whole frame, so it is read from the main thread, as the CPU Usage
+                    // module shows it. Other threads report slightly different values.
                     Builder.AddFrame(frameIndex, mainThread.frameTimeMs, gcAllocBytes, _samples);
                 }
             }

@@ -1,7 +1,7 @@
 namespace UniCortex.Editor.Infrastructures
 {
     /// <summary>
-    /// One item of a frame's CPU hierarchy on the main thread.
+    /// One item of a frame's CPU hierarchy on a thread.
     /// </summary>
     internal readonly struct ProfilerMarkerSample
     {
