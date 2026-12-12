@@ -644,7 +644,8 @@ public class InputUseCaseTest
     // check.
     private async ValueTask RecreateEventSystemAsync()
     {
-        var findJson = await _fixture.GameObjectUseCase.FindAsync("t:EventSystem", CancellationToken.None);
+        var findJson = await _fixture.GameObjectUseCase.FindAsync("t:EventSystem",
+            cancellationToken: CancellationToken.None);
         var original = JsonSerializer.Deserialize<FindGameObjectsResponse>(findJson, s_jsonOptions)!.gameObjects
             .Single(g => g.name == "EventSystem");
 
@@ -658,7 +659,8 @@ public class InputUseCaseTest
 
     private async ValueTask CreateOverlayAsync(string name)
     {
-        var findJson = await _fixture.GameObjectUseCase.FindAsync("t:Canvas", CancellationToken.None);
+        var findJson = await _fixture.GameObjectUseCase.FindAsync("t:Canvas",
+            cancellationToken: CancellationToken.None);
         var canvas = JsonSerializer.Deserialize<FindGameObjectsResponse>(findJson, s_jsonOptions)!.gameObjects
             .Single(g => g.name == "Canvas");
 

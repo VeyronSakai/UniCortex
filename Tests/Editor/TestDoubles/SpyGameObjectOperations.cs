@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
@@ -8,7 +9,13 @@ namespace UniCortex.Editor.Tests.TestDoubles
     {
         public int GetCallCount { get; private set; }
         public string LastGetQuery { get; private set; }
-        public List<GameObjectSearchResult> GetResult { get; set; } = new List<GameObjectSearchResult>();
+        public int? LastGetParentInstanceId { get; private set; }
+        public int? LastGetMaxResults { get; private set; }
+        public bool LastGetIncludeComponents { get; private set; }
+        public Exception GetException { get; set; }
+
+        public FindGameObjectsResponse GetResult { get; set; } =
+            new FindGameObjectsResponse(0, new List<GameObjectSearchResult>());
 
         public int CreateCallCount { get; private set; }
         public string LastCreateName { get; private set; }
@@ -35,10 +42,19 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public string LastDuplicateName { get; private set; }
         public DuplicateGameObjectResponse DuplicateResult { get; set; } = new DuplicateGameObjectResponse("New (1)", 2);
 
-        public List<GameObjectSearchResult> Get(string query)
+        public FindGameObjectsResponse Get(string query, int? parentInstanceId, int? maxResults,
+            bool includeComponents)
         {
             GetCallCount++;
             LastGetQuery = query;
+            LastGetParentInstanceId = parentInstanceId;
+            LastGetMaxResults = maxResults;
+            LastGetIncludeComponents = includeComponents;
+            if (GetException != null)
+            {
+                throw GetException;
+            }
+
             return GetResult;
         }
 

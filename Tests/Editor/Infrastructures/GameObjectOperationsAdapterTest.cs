@@ -52,6 +52,76 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
+        public void Get_WithParentInstanceId_ReturnsOnlyDescendantsIncludingInactive()
+        {
+            // Arrange
+            const string matchName = "GameObjectOperationsAdapterTest_Match";
+            var inside = CreateChild(matchName, _childA);
+            inside.SetActive(false);
+            var outside = new GameObject(matchName);
+            try
+            {
+                // Act
+                var response = _adapter.Get("GameObjectOperationsAdapterTest", _root.GetInstanceID(), null, true);
+
+                // Assert
+                Assert.AreEqual(1, response.totalCount);
+                Assert.AreEqual(inside.GetInstanceID(), response.gameObjects[0].instanceId);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(outside);
+            }
+        }
+
+        [Test]
+        public void Get_WithMissingParent_ThrowsArgumentException()
+        {
+            // Act & Assert
+            Assert.Throws<ArgumentException>(() => _adapter.Get("A", -999999, null, true));
+        }
+
+        [TestCase(0, 0)]
+        [TestCase(2, 2)]
+        [TestCase(5, 3)]
+        public void Get_WithMaxResults_ReturnsFirstMatchesAndCountsEveryMatch(int maxResults, int expectedCount)
+        {
+            // Arrange
+            const string matchName = "GameObjectOperationsAdapterTest_Many";
+            var matches = new[] { CreateChild(matchName, _root), CreateChild(matchName, _root),
+                CreateChild(matchName, _root) };
+
+            // Act
+            var response = _adapter.Get(matchName, null, maxResults, true);
+
+            // Assert
+            Assert.AreEqual(3, response.totalCount);
+            Assert.AreEqual(expectedCount, response.gameObjects.Count);
+            for (var i = 0; i < expectedCount; i++)
+            {
+                Assert.AreEqual(matches[i].GetInstanceID(), response.gameObjects[i].instanceId);
+            }
+        }
+
+        [Test]
+        public void Get_ReturnsHierarchyPath_AndOmitsComponentsWhenAsked()
+        {
+            // Arrange
+            const string matchName = "GameObjectOperationsAdapterTest_Path";
+            CreateChild(matchName, _childB);
+
+            // Act
+            var withComponents = _adapter.Get(matchName, null, null, true).gameObjects[0];
+            var withoutComponents = _adapter.Get(matchName, null, null, false).gameObjects[0];
+
+            // Assert
+            Assert.AreEqual($"GameObjectOperationsAdapterTest/B/{matchName}", withComponents.path);
+            CollectionAssert.Contains(withComponents.components, "UnityEngine.Transform");
+            CollectionAssert.IsEmpty(withoutComponents.components);
+            Assert.AreEqual(withComponents.path, withoutComponents.path);
+        }
+
+        [Test]
         public void Create_WithParentAndSiblingIndex_PlacesObjectAtIndex()
         {
             // Act

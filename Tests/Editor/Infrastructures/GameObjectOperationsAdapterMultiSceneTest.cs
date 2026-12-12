@@ -47,7 +47,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         public void Get_ByName_FindsObjectsInEveryLoadedScene()
         {
             // Act
-            var results = _adapter.Get(TargetName);
+            var results = _adapter.Get(TargetName, null, null, true).gameObjects;
 
             // Assert
             var ids = results.Select(r => r.instanceId).ToList();
@@ -62,7 +62,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         public void Get_ByType_FindsObjectsInAdditiveScene()
         {
             // Act
-            var results = _adapter.Get("t:BoxCollider");
+            var results = _adapter.Get("t:BoxCollider", null, null, true).gameObjects;
 
             // Assert
             CollectionAssert.Contains(results.Select(r => r.instanceId).ToList(), _additiveRoot.GetInstanceID());
@@ -73,7 +73,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         public void Get_ByNameAndType_ReturnsObjectsMatchingBoth()
         {
             // Act
-            var results = _adapter.Get($"{TargetName} t:BoxCollider");
+            var results = _adapter.Get($"{TargetName} t:BoxCollider", null, null, true).gameObjects;
 
             // Assert
             Assert.AreEqual(1, results.Count);
@@ -84,7 +84,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         public void Get_ByName_FindsInactiveChild()
         {
             // Act
-            var results = _adapter.Get("GameObjectOperationsAdapterMultiSceneTest_Child");
+            var results = _adapter.Get("GameObjectOperationsAdapterMultiSceneTest_Child", null, null, true).gameObjects;
 
             // Assert
             Assert.AreEqual(1, results.Count);
@@ -97,7 +97,8 @@ namespace UniCortex.Editor.Tests.Infrastructures
         public void Get_WithNoMatch_ReturnsEmpty()
         {
             // Act
-            var results = _adapter.Get("GameObjectOperationsAdapterMultiSceneTest_NoSuchObject");
+            var results = _adapter.Get("GameObjectOperationsAdapterMultiSceneTest_NoSuchObject", null, null, true)
+                .gameObjects;
 
             // Assert
             Assert.AreEqual(0, results.Count);

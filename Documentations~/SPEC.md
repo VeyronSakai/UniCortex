@@ -324,6 +324,9 @@ Searches GameObjects in every loaded scene (including additively loaded scenes a
 
 Query parameters:
 - `query`: search query string (required)
+- `parentInstanceId`: search only the descendants of this GameObject, inactive ones included (optional). The GameObject itself is not included. 400 when it is not a GameObject
+- `maxResults`: return at most this many matches (optional, 0 or greater). Omitted returns every match; `0` returns only `totalCount`
+- `includeComponents`: `true` or `false` (optional, default `true`). `false` leaves `components` empty, which is the largest part of each result
 
 Uses `HierarchyProperty(HierarchyType.GameObjects)` with `SetSearchFilter(query, SearchMode.All)`, the same search that backs the Hierarchy window. It reads the live scene state on every call, so objects created or loaded at runtime are always included. In Prefab Mode, `SetCustomScenes` restricts the search to the Prefab stage's scene. Scene header rows returned by `HierarchyProperty` are skipped. Results are in Hierarchy order and include inactive objects.
 
@@ -337,11 +340,14 @@ Query tokens:
 | `t:` | `t:Camera` / `t:Graphic` | Component type, case-insensitive. Derived types match too. Multiple `t:` tokens match any of them (OR) |
 | `ref:` | `ref:12345:` | GameObjects that reference the object with that instanceId (including the object itself) |
 
-Wildcards (`*`) are not supported. To narrow results by tag, layer, active state or scene, use the corresponding fields of each result; use `get_hierarchy` for paths and parent-child structure.
+Wildcards (`*`) are not supported. To narrow results by tag, layer, active state or scene, use the corresponding fields of each result. `path` is the Hierarchy path from the scene root, which tells apart objects with the same name; use `get_hierarchy` for the whole parent-child structure.
+
+`totalCount` counts every match, including the ones left out by `maxResults`, so that a caller can tell whether the list is complete. Matches past `maxResults` are only counted: their components and paths are not built. In a large scene, a type query can match hundreds of objects, so narrow with `parentInstanceId` (for example, the root of one screen), `maxResults` or `includeComponents=false`.
 
 Response:
 ```json
 {
+  "totalCount": 1,
   "gameObjects": [
     {
       "name": "Player",
@@ -352,7 +358,8 @@ Response:
       "isStatic": false,
       "hideFlags": 0,
       "components": ["UnityEngine.Transform", "UnityEngine.CharacterController"],
-      "sceneName": "Menu"
+      "sceneName": "Menu",
+      "path": "World/Player"
     }
   ]
 }
@@ -1940,7 +1947,7 @@ Output of `get_editor_dialogs`:
 
 | Tool | API | Description |
 |------|-----|-------------|
-| `find_game_objects` | GET `/gameobjects` | Search every loaded scene with the Hierarchy window's query syntax (name, component type, references) |
+| `find_game_objects` | GET `/gameobjects` | Search every loaded scene with the Hierarchy window's query syntax (name, component type, references), optionally under a parent and up to a maximum count |
 | `create_gameobject` | POST `/gameobject/create` | Create a GameObject (parent, sibling index, and RectTransform specification supported) |
 | `delete_gameobject` | POST `/gameobject/delete` | Delete a GameObject |
 | `modify_gameobject` | POST `/gameobject/modify` | Rename, enable/disable, reparent, reorder siblings, change tag/layer |
@@ -2219,7 +2226,7 @@ export UNICORTEX_PROJECT_PATH=/path/to/your/unity/project
 
 dotnet run --project /path/to/UniCortex/Tools~/UniCortex.Cli/ -- editor ping
 dotnet run --project /path/to/UniCortex/Tools~/UniCortex.Cli/ -- scene hierarchy
-dotnet run --project /path/to/UniCortex/Tools~/UniCortex.Cli/ -- game-object find --query "t:Camera"
+dotnet run --project /path/to/UniCortex/Tools~/UniCortex.Cli/ -- game-object find "t:Camera" --max-results 10
 dotnet run --project /path/to/UniCortex/Tools~/UniCortex.Cli/ -- scene-view capture ./sceneview.png
 ```
 

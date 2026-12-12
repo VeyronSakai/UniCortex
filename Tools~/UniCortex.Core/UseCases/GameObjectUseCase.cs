@@ -7,9 +7,20 @@ namespace UniCortex.Core.UseCases;
 
 public class GameObjectUseCase(IUnityEditorClient client)
 {
-    public async ValueTask<string> FindAsync(string query, CancellationToken cancellationToken)
+    /// <summary>
+    /// Finds GameObjects with the Hierarchy search syntax, optionally only among the descendants of a parent, and
+    /// returns at most maxResults matches with the number of every match.
+    /// </summary>
+    public async ValueTask<string> FindAsync(string query, int? parentInstanceId = null, int? maxResults = null,
+        bool? includeComponents = null, CancellationToken cancellationToken = default)
     {
-        var request = new FindGameObjectsRequest { query = query };
+        var request = new FindGameObjectsRequest
+        {
+            query = query,
+            parentInstanceId = parentInstanceId,
+            maxResults = maxResults,
+            includeComponents = includeComponents
+        };
         var response = await client.GetAsync<FindGameObjectsRequest, FindGameObjectsResponse>(
             ApiRoutes.GameObjects, request, cancellationToken);
         return JsonSerializer.Serialize(response, JsonOptions.Default);

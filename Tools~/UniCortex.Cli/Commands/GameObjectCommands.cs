@@ -7,10 +7,15 @@ public class GameObjectCommands(GameObjectUseCase gameObjectUseCase)
 {
     /// <summary>Find GameObjects in every loaded scene.</summary>
     /// <param name="query">Search query string using the Hierarchy window's search syntax (e.g. "Main Camera", "t:Camera", "Button t:Image").</param>
+    /// <param name="parentInstanceId">Search only the descendants of this GameObject (inactive ones included).</param>
+    /// <param name="maxResults">Return at most this many matches; 0 prints only totalCount. totalCount always counts every match.</param>
+    /// <param name="noComponents">Leave out the component list of each match.</param>
     [Command("find")]
-    public async Task Find([Argument] string query, CancellationToken cancellationToken = default)
+    public async Task Find([Argument] string query, int? parentInstanceId = null, int? maxResults = null,
+        bool noComponents = false, CancellationToken cancellationToken = default)
     {
-        var json = await gameObjectUseCase.FindAsync(query, cancellationToken);
+        var json = await gameObjectUseCase.FindAsync(query, parentInstanceId, maxResults,
+            noComponents ? false : null, cancellationToken);
         Console.WriteLine(json);
     }
 
