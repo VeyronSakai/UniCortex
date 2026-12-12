@@ -57,14 +57,19 @@ public class ComponentUseCase(IUnityEditorClient client)
         return JsonSerializer.Serialize(response, JsonOptions.Default);
     }
 
+    /// <summary>
+    /// Sets the property of the component at componentIndex among the components of the same type on the
+    /// GameObject.
+    /// </summary>
     public async ValueTask<string> SetPropertyAsync(int instanceId, string componentType, string assemblyName,
-        string propertyPath, string value, CancellationToken cancellationToken = default)
+        string propertyPath, string value, int componentIndex = 0, CancellationToken cancellationToken = default)
     {
         var request = new SetComponentPropertyRequest
         {
             instanceId = instanceId,
             componentType = componentType,
             assemblyName = assemblyName,
+            componentIndex = componentIndex,
             propertyPath = propertyPath,
             value = value
         };

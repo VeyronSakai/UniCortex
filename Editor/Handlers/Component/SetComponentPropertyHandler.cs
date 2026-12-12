@@ -70,8 +70,9 @@ namespace UniCortex.Editor.Handlers.Component
                 return;
             }
 
+            // An out-of-range componentIndex throws ArgumentException, which the router answers with 400.
             await _useCase.ExecuteAsync(request.instanceId, request.componentType, request.assemblyName,
-                request.propertyPath, request.value, cancellationToken);
+                request.componentIndex, request.propertyPath, request.value, cancellationToken);
             var json = JsonUtility.ToJson(new SetComponentPropertyResponse(true));
             await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
         }

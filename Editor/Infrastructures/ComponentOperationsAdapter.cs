@@ -30,100 +30,25 @@ namespace UniCortex.Editor.Infrastructures
 
         public void RemoveComponent(int instanceId, string componentType, string assemblyName, int componentIndex)
         {
-            var go = EditorUtility.InstanceIDToObject(instanceId) as GameObject;
-            if (go == null)
-            {
-                throw new ArgumentException($"GameObject with instanceId {instanceId} not found.");
-            }
-
-            var type = UnityTypeResolver.Resolve<Component>(componentType, assemblyName);
-            if (type == null)
-            {
-                throw new ArgumentException(
-                    $"Component type '{componentType}' not found in assembly '{assemblyName}'.");
-            }
-
-            var components = go.GetComponents<Component>()
-                .Where(c => c != null && c.GetType() == type)
-                .ToArray();
-
-            if (components.Length == 0)
-            {
-                throw new ArgumentException(
-                    $"Component '{componentType}' not found on GameObject {instanceId}.");
-            }
-
-            if (componentIndex < 0 || componentIndex >= components.Length)
-            {
-                throw new ArgumentException(
-                    $"componentIndex {componentIndex} out of range. Found {components.Length} component(s) of type '{componentType}'.");
-            }
-
-            Undo.DestroyObjectImmediate(components[componentIndex]);
+            var component = FindComponent(instanceId, componentType, assemblyName, componentIndex);
+            Undo.DestroyObjectImmediate(component);
         }
 
         /// <inheritdoc />
         public GetComponentPropertiesResponse GetProperties(int instanceId, string componentType,
             string assemblyName, int componentIndex, int? depth)
         {
-            var go = EditorUtility.InstanceIDToObject(instanceId) as GameObject;
-            if (go == null)
-            {
-                throw new ArgumentException($"GameObject with instanceId {instanceId} not found.");
-            }
-
-            var type = UnityTypeResolver.Resolve<Component>(componentType, assemblyName);
-            if (type == null)
-            {
-                throw new ArgumentException(
-                    $"Component type '{componentType}' not found in assembly '{assemblyName}'.");
-            }
-
-            var components = go.GetComponents<Component>()
-                .Where(c => c != null && c.GetType() == type)
-                .ToArray();
-
-            if (components.Length == 0)
-            {
-                throw new ArgumentException(
-                    $"Component '{componentType}' not found on GameObject {instanceId}.");
-            }
-
-            if (componentIndex < 0 || componentIndex >= components.Length)
-            {
-                throw new ArgumentException(
-                    $"componentIndex {componentIndex} out of range. Found {components.Length} component(s) of type '{componentType}'.");
-            }
-
-            var serializedObject = new SerializedObject(components[componentIndex]);
+            var component = FindComponent(instanceId, componentType, assemblyName, componentIndex);
+            var serializedObject = new SerializedObject(component);
             var properties = SerializedPropertyEntryFactory.CreateAll(serializedObject, depth);
-            return new GetComponentPropertiesResponse(type.FullName, properties);
+            return new GetComponentPropertiesResponse(component.GetType().FullName, properties);
         }
 
-        public void SetProperty(int instanceId, string componentType, string assemblyName,
+        /// <inheritdoc />
+        public void SetProperty(int instanceId, string componentType, string assemblyName, int componentIndex,
             string propertyPath, string value)
         {
-            var go = EditorUtility.InstanceIDToObject(instanceId) as GameObject;
-            if (go == null)
-            {
-                throw new ArgumentException($"GameObject with instanceId {instanceId} not found.");
-            }
-
-            var type = UnityTypeResolver.Resolve<Component>(componentType, assemblyName);
-            if (type == null)
-            {
-                throw new ArgumentException(
-                    $"Component type '{componentType}' not found in assembly '{assemblyName}'.");
-            }
-
-            var component = go.GetComponents<Component>()
-                .FirstOrDefault(c => c != null && c.GetType() == type);
-
-            if (component == null)
-            {
-                throw new ArgumentException(
-                    $"Component '{componentType}' not found on GameObject {instanceId}.");
-            }
+            var component = FindComponent(instanceId, componentType, assemblyName, componentIndex);
 
             // Use SerializedObject/SerializedProperty to modify the component
             // so that the change is recorded by the Undo system.
@@ -138,6 +63,47 @@ namespace UniCortex.Editor.Infrastructures
 
             SerializedPropertyValueParser.ApplyValue(property, value);
             serializedObject.ApplyModifiedProperties();
+        }
+
+        /// <summary>
+        /// Finds the component at componentIndex among the components of the type on the GameObject.
+        /// </summary>
+        /// <exception cref="ArgumentException">
+        /// The GameObject, the type or the component is not found, or componentIndex is out of range.
+        /// </exception>
+        private static Component FindComponent(int instanceId, string componentType, string assemblyName,
+            int componentIndex)
+        {
+            var go = EditorUtility.InstanceIDToObject(instanceId) as GameObject;
+            if (go == null)
+            {
+                throw new ArgumentException($"GameObject with instanceId {instanceId} not found.");
+            }
+
+            var type = UnityTypeResolver.Resolve<Component>(componentType, assemblyName);
+            if (type == null)
+            {
+                throw new ArgumentException(
+                    $"Component type '{componentType}' not found in assembly '{assemblyName}'.");
+            }
+
+            var components = go.GetComponents<Component>()
+                .Where(c => c != null && c.GetType() == type)
+                .ToArray();
+
+            if (components.Length == 0)
+            {
+                throw new ArgumentException(
+                    $"Component '{componentType}' not found on GameObject {instanceId}.");
+            }
+
+            if (componentIndex < 0 || componentIndex >= components.Length)
+            {
+                throw new ArgumentException(
+                    $"componentIndex {componentIndex} out of range. Found {components.Length} component(s) of type '{componentType}'.");
+            }
+
+            return components[componentIndex];
         }
     }
 }

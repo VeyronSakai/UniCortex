@@ -12,6 +12,10 @@ namespace UniCortex.Editor.Domains.Interfaces
         /// </summary>
         GetComponentPropertiesResponse GetProperties(int instanceId, string componentType, string assemblyName,
             int componentIndex, int? depth);
-        void SetProperty(int instanceId, string componentType, string assemblyName, string propertyPath, string value);
+        /// <summary>
+        /// Sets the property of the component at componentIndex among the components of the same type.
+        /// </summary>
+        void SetProperty(int instanceId, string componentType, string assemblyName, int componentIndex,
+            string propertyPath, string value);
     }
 }
