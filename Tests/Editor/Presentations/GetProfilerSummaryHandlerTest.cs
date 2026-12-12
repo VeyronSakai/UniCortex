@@ -21,7 +21,7 @@ namespace UniCortex.Editor.Tests.Presentations
         }
 
         [Test]
-        public void HandleSummary_WithoutMarkerCount_UsesTen_And_ReturnsSummary()
+        public void HandleSummary_WithoutParameters_UsesDefaults_And_ReturnsSummary()
         {
             // Arrange
             var operations = new SpyProfilerOperations
@@ -43,16 +43,22 @@ namespace UniCortex.Editor.Tests.Presentations
             StringAssert.Contains("\"frameCount\":300", context.ResponseBody);
             StringAssert.Contains("\"name\":\"Camera.Render\"", context.ResponseBody);
             Assert.AreEqual(10, operations.LastMarkerCount);
+            Assert.AreEqual(GetProfilerSummaryRequest.MainThreadName, operations.LastThreadName);
+            CollectionAssert.IsEmpty(operations.LastCounterNames);
+            Assert.AreEqual(10, operations.LastCallStackCount);
         }
 
         [Test]
-        public void HandleSummary_PassesMarkerCount()
+        public void HandleSummary_PassesParameters()
         {
             // Arrange
             var operations = new SpyProfilerOperations();
             var router = CreateRouter(operations);
             var context = new FakeRequestContext(HttpMethodType.Get, ApiRoutes.ProfilerSummary);
             context.SetQueryParameter("markerCount", "3");
+            context.SetQueryParameter("threadName", "Job.Worker 0");
+            context.SetQueryParameter("counters", " Batches Count, GPU Frame Time,,Batches Count");
+            context.SetQueryParameter("callStackCount", "0");
 
             // Act
             router.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
@@ -60,18 +66,23 @@ namespace UniCortex.Editor.Tests.Presentations
             // Assert
             Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
             Assert.AreEqual(3, operations.LastMarkerCount);
+            Assert.AreEqual("Job.Worker 0", operations.LastThreadName);
+            CollectionAssert.AreEqual(new[] { "Batches Count", "GPU Frame Time" }, operations.LastCounterNames);
+            Assert.AreEqual(0, operations.LastCallStackCount);
         }
 
-        [TestCase("abc", "markerCount must be an integer")]
-        [TestCase("0", "markerCount must be 1 or more")]
-        public void HandleSummary_WithInvalidMarkerCount_Returns400_WithoutReading(string markerCount,
+        [TestCase("markerCount", "abc", "markerCount must be an integer")]
+        [TestCase("markerCount", "0", "markerCount must be 1 or more")]
+        [TestCase("callStackCount", "abc", "callStackCount must be an integer")]
+        [TestCase("callStackCount", "-1", "callStackCount must be 0 or more")]
+        public void HandleSummary_WithInvalidCount_Returns400_WithoutReading(string name, string value,
             string expectedMessage)
         {
             // Arrange
             var operations = new SpyProfilerOperations();
             var router = CreateRouter(operations);
             var context = new FakeRequestContext(HttpMethodType.Get, ApiRoutes.ProfilerSummary);
-            context.SetQueryParameter("markerCount", markerCount);
+            context.SetQueryParameter(name, value);
 
             // Act
             router.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
@@ -99,6 +110,26 @@ namespace UniCortex.Editor.Tests.Presentations
             // Assert
             Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
             StringAssert.Contains("No frames are recorded", context.ResponseBody);
+        }
+
+        [Test]
+        public void HandleSummary_WhenThreadIsNotRecorded_Returns400WithMessage()
+        {
+            // Arrange
+            var operations = new SpyProfilerOperations
+            {
+                SummaryException = new ArgumentException("Thread 'Foo' is not recorded. Recorded threads: Main Thread.")
+            };
+            var router = CreateRouter(operations);
+            var context = new FakeRequestContext(HttpMethodType.Get, ApiRoutes.ProfilerSummary);
+            context.SetQueryParameter("threadName", "Foo");
+
+            // Act
+            router.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
+            StringAssert.Contains("Recorded threads: Main Thread", context.ResponseBody);
         }
     }
 }

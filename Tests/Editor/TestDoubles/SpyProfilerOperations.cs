@@ -43,6 +43,21 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public int LastMarkerCount { get; private set; }
 
         /// <summary>
+        /// threadName passed to the last <see cref="GetSummary"/> call.
+        /// </summary>
+        public string LastThreadName { get; private set; }
+
+        /// <summary>
+        /// counterNames passed to the last <see cref="GetSummary"/> call.
+        /// </summary>
+        public IReadOnlyList<string> LastCounterNames { get; private set; }
+
+        /// <summary>
+        /// callStackCount passed to the last <see cref="GetSummary"/> call.
+        /// </summary>
+        public int LastCallStackCount { get; private set; }
+
+        /// <summary>
         /// Value returned by <see cref="GetSummary"/>.
         /// </summary>
         public GetProfilerSummaryResponse SummaryResult { get; set; } = new GetProfilerSummaryResponse();
@@ -51,6 +66,41 @@ namespace UniCortex.Editor.Tests.TestDoubles
         /// Exception thrown by <see cref="GetSummary"/> when set.
         /// </summary>
         public Exception SummaryException { get; set; }
+
+        /// <summary>
+        /// Value returned by <see cref="GetSettings"/>.
+        /// </summary>
+        public GetProfilerSettingsResponse SettingsResult { get; set; } = new GetProfilerSettingsResponse();
+
+        /// <summary>
+        /// deepProfiling passed to the last <see cref="ApplySettings"/> call.
+        /// </summary>
+        public bool? LastDeepProfiling { get; private set; }
+
+        /// <summary>
+        /// callStacks passed to the last <see cref="ApplySettings"/> call.
+        /// </summary>
+        public IReadOnlyList<string> LastCallStacks { get; private set; }
+
+        /// <summary>
+        /// activateModules passed to the last <see cref="ApplySettings"/> call.
+        /// </summary>
+        public IReadOnlyList<string> LastActivateModules { get; private set; }
+
+        /// <summary>
+        /// deactivateModules passed to the last <see cref="ApplySettings"/> call.
+        /// </summary>
+        public IReadOnlyList<string> LastDeactivateModules { get; private set; }
+
+        /// <summary>
+        /// Value returned by <see cref="ApplySettings"/>: whether scripts must be reloaded.
+        /// </summary>
+        public bool ApplyResult { get; set; }
+
+        /// <summary>
+        /// Exception thrown by <see cref="ApplySettings"/> when set.
+        /// </summary>
+        public Exception ApplyException { get; set; }
 
         /// <inheritdoc />
         public string StartRecording()
@@ -84,16 +134,44 @@ namespace UniCortex.Editor.Tests.TestDoubles
         }
 
         /// <inheritdoc />
-        public GetProfilerSummaryResponse GetSummary(int markerCount)
+        public GetProfilerSummaryResponse GetSummary(int markerCount, string threadName,
+            IReadOnlyList<string> counterNames, int callStackCount)
         {
             Calls.Add(nameof(GetSummary));
             LastMarkerCount = markerCount;
+            LastThreadName = threadName;
+            LastCounterNames = counterNames;
+            LastCallStackCount = callStackCount;
             if (SummaryException != null)
             {
                 throw SummaryException;
             }
 
             return SummaryResult;
+        }
+
+        /// <inheritdoc />
+        public GetProfilerSettingsResponse GetSettings()
+        {
+            Calls.Add(nameof(GetSettings));
+            return SettingsResult;
+        }
+
+        /// <inheritdoc />
+        public bool ApplySettings(bool? deepProfiling, IReadOnlyList<string> callStacks,
+            IReadOnlyList<string> activateModules, IReadOnlyList<string> deactivateModules)
+        {
+            Calls.Add(nameof(ApplySettings));
+            LastDeepProfiling = deepProfiling;
+            LastCallStacks = callStacks;
+            LastActivateModules = activateModules;
+            LastDeactivateModules = deactivateModules;
+            if (ApplyException != null)
+            {
+                throw ApplyException;
+            }
+
+            return ApplyResult;
         }
     }
 }

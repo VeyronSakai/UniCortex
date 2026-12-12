@@ -90,6 +90,7 @@ namespace UniCortex.Editor.Domains.Models
         public const string ProfilerRecordingStart = "/profiler/recording/start";
         public const string ProfilerRecordingStop = "/profiler/recording/stop";
         public const string ProfilerSummary = "/profiler/summary";
+        public const string ProfilerSettings = "/profiler/settings";
 
         public const string ExtensionList = "/extensions/list";
         public const string ExtensionExecute = "/extensions/execute";

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Editor.Infrastructures
@@ -24,6 +25,15 @@ namespace UniCortex.Editor.Infrastructures
         /// Self time of each marker in the frame being added. Reused across frames.
         /// </summary>
         private readonly Dictionary<string, float> _frameSelfTimes = new Dictionary<string, float>();
+
+        private readonly Dictionary<string, CounterTotals> _counters = new Dictionary<string, CounterTotals>();
+
+        /// <summary>
+        /// Call stacks keyed by their marker and methods, so that samples with the same call stack add up.
+        /// </summary>
+        private readonly Dictionary<string, CallStackTotals> _callStacks = new Dictionary<string, CallStackTotals>();
+
+        private readonly StringBuilder _keyBuilder = new StringBuilder();
 
         /// <summary>
         /// Adds a frame. samples can hold the same marker more than once (under different parents); their self
@@ -58,10 +68,70 @@ namespace UniCortex.Editor.Infrastructures
         }
 
         /// <summary>
-        /// Builds the summary of the frames added, listing up to markerCount markers with the most self time.
+        /// Adds the value a counter has in a frame. unit is kept from the first value added.
+        /// </summary>
+        public void AddCounterValue(string name, string unit, int frameIndex, double value)
+        {
+            if (!_counters.TryGetValue(name, out var totals))
+            {
+                totals = new CounterTotals(unit, frameIndex, value);
+                _counters.Add(name, totals);
+            }
+
+            totals.Sum += value;
+            totals.FrameCount++;
+            if (value > totals.Max)
+            {
+                totals.Max = value;
+                totals.MaxFrameIndex = frameIndex;
+            }
+
+            // Frames can be added in any order, so the last value is the one of the latest frame.
+            if (frameIndex >= totals.LastFrameIndex)
+            {
+                totals.Last = value;
+                totals.LastFrameIndex = frameIndex;
+            }
+        }
+
+        /// <summary>
+        /// Whether a value of the counter was added.
+        /// </summary>
+        public bool HasCounter(string name)
+        {
+            return _counters.ContainsKey(name);
+        }
+
+        /// <summary>
+        /// Adds a sample recorded with a call stack. bytes is what the sample allocated, or 0.
+        /// </summary>
+        public void AddCallStackSample(string marker, IReadOnlyList<ProfilerStackFrame> frames, long bytes)
+        {
+            _keyBuilder.Clear().Append(marker);
+            foreach (var frame in frames)
+            {
+                _keyBuilder.Append('\n').Append(frame.method).Append('\t').Append(frame.file).Append('\t')
+                    .Append(frame.line);
+            }
+
+            var key = _keyBuilder.ToString();
+            if (!_callStacks.TryGetValue(key, out var totals))
+            {
+                totals = new CallStackTotals(marker, frames.ToArray());
+                _callStacks.Add(key, totals);
+            }
+
+            totals.Count++;
+            totals.TotalBytes += bytes;
+        }
+
+        /// <summary>
+        /// Builds the summary of the frames added: up to markerCount markers with the most self time, the counters
+        /// named in counterNames that have values, and up to callStackCount call stacks recorded most often.
         /// </summary>
         /// <exception cref="InvalidOperationException">No frame was added.</exception>
-        public GetProfilerSummaryResponse Build(int markerCount, bool isRecording)
+        public GetProfilerSummaryResponse Build(int markerCount, IReadOnlyList<string> counterNames,
+            int callStackCount, string threadName, bool isRecording)
         {
             if (_frames.Count == 0)
             {
@@ -102,9 +172,29 @@ namespace UniCortex.Editor.Infrastructures
                 })
                 .ToArray();
 
+            var counters = counterNames
+                .Where(name => _counters.ContainsKey(name))
+                .Select(name => _counters[name].ToEntry(name))
+                .ToArray();
+
+            var callStacks = _callStacks
+                .OrderByDescending(pair => pair.Value.Count)
+                .ThenByDescending(pair => pair.Value.TotalBytes)
+                .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+                .Take(callStackCount)
+                .Select(pair => new ProfilerCallStackEntry
+                {
+                    marker = pair.Value.Marker,
+                    count = pair.Value.Count,
+                    totalBytes = pair.Value.TotalBytes,
+                    frames = pair.Value.Frames
+                })
+                .ToArray();
+
             return new GetProfilerSummaryResponse
             {
                 isRecording = isRecording,
+                threadName = threadName,
                 firstFrameIndex = _frames.Min(frame => frame.FrameIndex),
                 lastFrameIndex = _frames.Max(frame => frame.FrameIndex),
                 frameCount = frameCount,
@@ -115,7 +205,9 @@ namespace UniCortex.Editor.Infrastructures
                 gcAllocAverageBytes = gcAllocTotalBytes / frameCount,
                 gcAllocMaxBytes = largestGcAlloc.GcAllocBytes,
                 gcAllocMaxFrameIndex = largestGcAlloc.FrameIndex,
-                markers = markers
+                markers = markers,
+                counters = counters,
+                callStacks = callStacks
             };
         }
 
@@ -149,6 +241,54 @@ namespace UniCortex.Editor.Infrastructures
             public float SelfTimeTotalMs;
             public float SelfTimeMaxMs;
             public int Calls;
+        }
+
+        private sealed class CounterTotals
+        {
+            public readonly string Unit;
+            public double Sum;
+            public int FrameCount;
+            public double Max;
+            public int MaxFrameIndex;
+            public double Last;
+            public int LastFrameIndex;
+
+            public CounterTotals(string unit, int frameIndex, double value)
+            {
+                Unit = unit;
+                Max = value;
+                MaxFrameIndex = frameIndex;
+                Last = value;
+                LastFrameIndex = frameIndex;
+            }
+
+            public ProfilerCounterEntry ToEntry(string name)
+            {
+                return new ProfilerCounterEntry
+                {
+                    name = name,
+                    unit = Unit,
+                    frameCount = FrameCount,
+                    average = Sum / FrameCount,
+                    max = Max,
+                    maxFrameIndex = MaxFrameIndex,
+                    last = Last
+                };
+            }
+        }
+
+        private sealed class CallStackTotals
+        {
+            public readonly string Marker;
+            public readonly ProfilerStackFrame[] Frames;
+            public int Count;
+            public long TotalBytes;
+
+            public CallStackTotals(string marker, ProfilerStackFrame[] frames)
+            {
+                Marker = marker;
+                Frames = frames;
+            }
         }
     }
 }

@@ -5,7 +5,7 @@ using System;
 namespace UniCortex.Editor.Domains.Models
 {
     /// <summary>
-    /// Self time of one marker on the main thread, added up over the recorded frames.
+    /// Self time of one marker on a thread, added up over the recorded frames.
     /// </summary>
     [Serializable]
     public class ProfilerMarkerEntry

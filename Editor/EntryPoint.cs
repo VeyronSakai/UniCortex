@@ -350,6 +350,13 @@ namespace UniCortex.Editor
             var getProfilerSummaryUseCase = new GetProfilerSummaryUseCase(dispatcher, profilerOps);
             var getProfilerSummaryHandler = new GetProfilerSummaryHandler(getProfilerSummaryUseCase);
 
+            var getProfilerSettingsUseCase = new GetProfilerSettingsUseCase(dispatcher, profilerOps);
+            var getProfilerSettingsHandler = new GetProfilerSettingsHandler(getProfilerSettingsUseCase);
+
+            var setProfilerSettingsUseCase = new SetProfilerSettingsUseCase(dispatcher, profilerOps,
+                compilationPipeline);
+            var setProfilerSettingsHandler = new SetProfilerSettingsHandler(setProfilerSettingsUseCase);
+
 #if UNICORTEX_INPUT_SYSTEM
             var inputSimOps = new InputOperationsAdapter();
             EditorApplication.playModeStateChanged += inputSimOps.OnPlayModeStateChanged;
@@ -506,6 +513,8 @@ namespace UniCortex.Editor
             startProfilerRecordingHandler.Register(router);
             stopProfilerRecordingHandler.Register(router);
             getProfilerSummaryHandler.Register(router);
+            getProfilerSettingsHandler.Register(router);
+            setProfilerSettingsHandler.Register(router);
 
             pressKeyHandler.Register(router);
             typeTextHandler.Register(router);

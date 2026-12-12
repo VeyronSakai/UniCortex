@@ -241,7 +241,9 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 |------|-------------|
 | `start_profiler_recording` | Start recording with the Unity Profiler through the Profiler window (opened if closed), clearing the frames recorded before. The target selected in the window (Play Mode, Edit Mode or a connected Player) is kept |
 | `stop_profiler_recording` | Stop recording, optionally saving the recorded frames to a `.data` file that the Profiler window can load |
-| `get_profiler_summary` | Summarize the main thread of the recorded frames: CPU frame time (average, p95, max and the slowest frame), GC Alloc per frame, and the markers with the most self time |
+| `get_profiler_summary` | Summarize one thread of the recorded frames (the main thread by default): CPU frame time (average, p95, max and the slowest frame), GC Alloc per frame, the markers with the most self time, the counters asked for (e.g. `Batches Count`, `GPU Frame Time`), and the call stacks recorded with Call Stacks |
+| `get_profiler_settings` | Get what the Profiler records: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window |
+| `set_profiler_settings` | Turn Deep Profile on or off (reloads scripts; not in Play Mode), choose the kinds of samples recorded with call stacks, and activate or deactivate modules of the Profiler window |
 
 #### Input
 
@@ -497,7 +499,9 @@ Component commands accept the fully-qualified component type name plus the defin
 | --- | --- |
 | `profiler start` | Start recording with the Unity Profiler through the Profiler window, clearing the frames recorded before. |
 | `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file (absolute or relative to the project root). |
-| `profiler summary` | Print the summary of the main thread of the recorded frames as JSON. `--marker-count` sets how many markers to list (default 10). |
+| `profiler summary` | Print the summary of one thread of the recorded frames as JSON. `--marker-count` sets how many markers to list (default 10), `--thread-name` the thread (default `Main Thread`; e.g. `Job.Worker 0`), `--counters` the counters to summarize, and `--call-stack-count` how many recorded call stacks to list (default 10). |
+| `profiler settings get` | Print what the Profiler records as JSON: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window. |
+| `profiler settings set` | Change what the Profiler records: `--enable-deep-profile` / `--disable-deep-profile` (reloads scripts; not in Play Mode), `--call-stacks GCAlloc,JobHandleComplete` / `--no-call-stacks`, `--activate-modules` / `--deactivate-modules`. |
 
 #### `timeline`, `timeline track`, `timeline track property`, `timeline clip`, `timeline clip property`
 
