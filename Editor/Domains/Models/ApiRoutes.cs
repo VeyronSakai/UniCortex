@@ -48,7 +48,15 @@ namespace UniCortex.Editor.Domains.Models
         public const string AudioMixerCreate = "/audio-mixer/create";
         public const string AudioMixer = "/audio-mixer";
         public const string AudioMixerAddGroup = "/audio-mixer/group/add";
+        public const string AudioMixerRenameGroup = "/audio-mixer/group/rename";
+        public const string AudioMixerRemoveGroup = "/audio-mixer/group/remove";
+        public const string AudioMixerAddEffect = "/audio-mixer/effect/add";
+        public const string AudioMixerRemoveEffect = "/audio-mixer/effect/remove";
+        public const string AudioMixerParameterValue = "/audio-mixer/parameter/value";
         public const string AudioMixerExposeParameter = "/audio-mixer/parameter/expose";
+        public const string AudioMixerUnexposeParameter = "/audio-mixer/parameter/unexpose";
+        public const string AudioMixerAddSnapshot = "/audio-mixer/snapshot/add";
+        public const string AudioMixerRemoveSnapshot = "/audio-mixer/snapshot/remove";
         public const string AudioSourceSetOutput = "/audio-source/output/set";
         public const string AssetDatabaseRefresh = "/asset-database/refresh";
         public const string ProjectWindowSelect = "/project-window/select";

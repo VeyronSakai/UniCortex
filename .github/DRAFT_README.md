@@ -158,12 +158,20 @@ Object reference properties (e.g. `PlayableDirector.m_PlayableAsset` or a `[Seri
 | Tool | Description |
 |------|-------------|
 | `create_audio_mixer` | Create a new AudioMixer `.mixer` asset with a Master group and one snapshot |
-| `get_audio_mixer` | Get the groups (with paths like `Master/Music`), snapshots and exposed parameters of an AudioMixer |
+| `get_audio_mixer` | Get the groups (with paths like `Master/Music`, volume, pitch and effects per snapshot), snapshots and exposed parameters of an AudioMixer |
 | `add_audio_mixer_group` | Add a child group to an AudioMixer (supports Undo) |
-| `expose_audio_mixer_parameter` | Expose a group's volume or pitch under a given name for `AudioMixer.SetFloat` (supports Undo) |
+| `rename_audio_mixer_group` | Rename a group (supports Undo) |
+| `remove_audio_mixer_group` | Remove a group with its child groups (supports Undo) |
+| `add_audio_mixer_effect` | Add an effect (Lowpass, SFX Reverb, Compressor, ...) or a Send to another group's Receive / Duck Volume (supports Undo) |
+| `remove_audio_mixer_effect` | Remove an effect from a group (supports Undo) |
+| `set_audio_mixer_parameter_value` | Set a group's volume or pitch, or an effect parameter, in a snapshot (supports Undo) |
+| `expose_audio_mixer_parameter` | Expose a group's volume or pitch, or an effect parameter, under a given name for `AudioMixer.SetFloat` (supports Undo) |
+| `unexpose_audio_mixer_parameter` | Stop exposing a parameter (supports Undo) |
+| `add_audio_mixer_snapshot` | Add a snapshot copied from another one (supports Undo) |
+| `remove_audio_mixer_snapshot` | Remove a snapshot (supports Undo) |
 | `set_audio_source_output` | Route an AudioSource to an AudioMixer group (supports Undo) |
 
-Groups are given as a path from the master group (e.g. `Master/Music`) or as a group name. Unity has no public API for editing mixers, so these tools call Unity's internal AudioMixer editor API (checked on Unity 2022.3 and 6000.3).
+Groups are given as a path from the master group (e.g. `Master/Music`) or as a group name, and effects by their index as `get_audio_mixer` lists them. Values are the raw values `AudioMixer.SetFloat` takes (e.g. volume in dB). Unity has no public API for editing mixers, so these tools call Unity's internal AudioMixer editor API (checked on Unity 2022.3 and 6000.3).
 
 #### AnimationClip
 
@@ -440,7 +448,15 @@ Component commands accept the fully-qualified component type name plus the defin
 | `audio-mixer create` | Create a new AudioMixer `.mixer` asset with a Master group. |
 | `audio-mixer get` | Print the groups, snapshots and exposed parameters of an AudioMixer as JSON. |
 | `audio-mixer group add` | Add a child group. Use `--parent` to choose the parent group (default: Master). |
-| `audio-mixer parameter expose` | Expose a group's `volume` or `pitch` under a given name. |
+| `audio-mixer group rename` | Rename a group. |
+| `audio-mixer group remove` | Remove a group with its child groups. |
+| `audio-mixer effect add` | Add an effect to a group. Use `--index` to choose the position, and `--send-target-group` for a Send. |
+| `audio-mixer effect remove` | Remove the effect at an index from a group. |
+| `audio-mixer parameter set` | Set a group's `volume` / `pitch` or an effect parameter (`--effect-index`) in a snapshot (`--snapshot`, default: the start snapshot). |
+| `audio-mixer parameter expose` | Expose a group's `volume` or `pitch`, or an effect parameter (`--effect-index`), under a given name. |
+| `audio-mixer parameter unexpose` | Stop exposing a parameter. |
+| `audio-mixer snapshot add` | Add a snapshot. Use `--copy-from` to choose the snapshot to copy (default: the start snapshot). |
+| `audio-mixer snapshot remove` | Remove a snapshot. |
 | `audio-source set-output` | Route an AudioSource to a mixer group. Use `--component-index` when the GameObject has several AudioSources. |
 
 #### `prefab`

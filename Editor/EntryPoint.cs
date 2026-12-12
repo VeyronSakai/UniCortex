@@ -256,11 +256,26 @@ namespace UniCortex.Editor
             var audioMixerHandler = new AudioMixerHandler(new GetAudioMixerUseCase(dispatcher, audioMixerOps));
             var addAudioMixerGroupHandler =
                 new AddAudioMixerGroupHandler(new AddAudioMixerGroupUseCase(dispatcher, audioMixerOps));
+            var renameAudioMixerGroupHandler =
+                new RenameAudioMixerGroupHandler(new RenameAudioMixerGroupUseCase(dispatcher, audioMixerOps));
+            var removeAudioMixerGroupHandler =
+                new RemoveAudioMixerGroupHandler(new RemoveAudioMixerGroupUseCase(dispatcher, audioMixerOps));
+            var addAudioMixerEffectHandler =
+                new AddAudioMixerEffectHandler(new AddAudioMixerEffectUseCase(dispatcher, audioMixerOps));
+            var removeAudioMixerEffectHandler =
+                new RemoveAudioMixerEffectHandler(new RemoveAudioMixerEffectUseCase(dispatcher, audioMixerOps));
+            var setAudioMixerParameterValueHandler = new SetAudioMixerParameterValueHandler(
+                new SetAudioMixerParameterValueUseCase(dispatcher, audioMixerOps));
             var exposeAudioMixerParameterHandler =
                 new ExposeAudioMixerParameterHandler(new ExposeAudioMixerParameterUseCase(dispatcher, audioMixerOps));
+            var unexposeAudioMixerParameterHandler = new UnexposeAudioMixerParameterHandler(
+                new UnexposeAudioMixerParameterUseCase(dispatcher, audioMixerOps));
+            var addAudioMixerSnapshotHandler =
+                new AddAudioMixerSnapshotHandler(new AddAudioMixerSnapshotUseCase(dispatcher, audioMixerOps));
+            var removeAudioMixerSnapshotHandler =
+                new RemoveAudioMixerSnapshotHandler(new RemoveAudioMixerSnapshotUseCase(dispatcher, audioMixerOps));
             var setAudioSourceOutputHandler =
                 new SetAudioSourceOutputHandler(new SetAudioSourceOutputUseCase(dispatcher, audioMixerOps));
-
 
             var assetDbOps = new AssetDatabaseOperationsAdapter();
             var projectWindowOps = new ProjectWindowOperationsAdapter();
@@ -503,7 +518,15 @@ namespace UniCortex.Editor
             createAudioMixerHandler.Register(router);
             audioMixerHandler.Register(router);
             addAudioMixerGroupHandler.Register(router);
+            renameAudioMixerGroupHandler.Register(router);
+            removeAudioMixerGroupHandler.Register(router);
+            addAudioMixerEffectHandler.Register(router);
+            removeAudioMixerEffectHandler.Register(router);
+            setAudioMixerParameterValueHandler.Register(router);
             exposeAudioMixerParameterHandler.Register(router);
+            unexposeAudioMixerParameterHandler.Register(router);
+            addAudioMixerSnapshotHandler.Register(router);
+            removeAudioMixerSnapshotHandler.Register(router);
             setAudioSourceOutputHandler.Register(router);
             assetRefreshHandler.Register(router);
             selectProjectWindowAssetHandler.Register(router);

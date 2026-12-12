@@ -3,10 +3,13 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
+using Request = UniCortex.Editor.Domains.Models.SetAudioSourceOutputRequest;
 
 namespace UniCortex.Editor.Handlers.AudioMixer
 {
+    /// <summary>
+    /// Handles POST /audio-source/output/set.
+    /// </summary>
     internal sealed class SetAudioSourceOutputHandler
     {
         private readonly SetAudioSourceOutputUseCase _useCase;
@@ -16,6 +19,9 @@ namespace UniCortex.Editor.Handlers.AudioMixer
             _useCase = useCase;
         }
 
+        /// <summary>
+        /// Registers POST /audio-source/output/set.
+        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Post, ApiRoutes.AudioSourceSetOutput, HandleAsync);
@@ -23,46 +29,31 @@ namespace UniCortex.Editor.Handlers.AudioMixer
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var (request, _) = await AudioMixerRequests.ReadBodyAsync<Request>(context,
+                nameof(Request.instanceId), nameof(Request.assetPath), nameof(Request.group));
+            if (request == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(SetAudioSourceOutputRequest.instanceId)}, {nameof(SetAudioSourceOutputRequest.assetPath)}, and {nameof(SetAudioSourceOutputRequest.group)} are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
                 return;
             }
-
-            var request = JsonUtility.FromJson<SetAudioSourceOutputRequest>(body);
 
             if (request.instanceId == 0)
             {
-                await WriteRequiredErrorAsync(context, nameof(SetAudioSourceOutputRequest.instanceId));
+                await AudioMixerRequests.WriteRequiredErrorAsync(context, nameof(Request.instanceId));
                 return;
             }
 
-            if (string.IsNullOrEmpty(request.assetPath))
+            if (await AudioMixerRequests.RejectIfEmptyAsync(context, request.assetPath, nameof(Request.assetPath)) ||
+                await AudioMixerRequests.RejectIfEmptyAsync(context, request.group, nameof(Request.group)))
             {
-                await WriteRequiredErrorAsync(context, nameof(SetAudioSourceOutputRequest.assetPath));
                 return;
             }
 
-            if (string.IsNullOrEmpty(request.group))
+            await AudioMixerRequests.RespondAsync(context, async () =>
             {
-                await WriteRequiredErrorAsync(context, nameof(SetAudioSourceOutputRequest.group));
-                return;
-            }
-
-            await _useCase.ExecuteAsync(request.instanceId, request.componentIndex, request.assetPath, request.group,
-                cancellationToken);
-            var json = JsonUtility.ToJson(new SetAudioSourceOutputResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
-        }
-
-        private static Task WriteRequiredErrorAsync(IRequestContext context, string fieldName)
-        {
-            var errorJson = JsonUtility.ToJson(new ErrorResponse($"{fieldName} is required."));
-            return context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await _useCase.ExecuteAsync(request.instanceId, request.componentIndex, request.assetPath,
+                    request.group, cancellationToken);
+                return new SetAudioSourceOutputResponse(true);
+            });
         }
     }
 }

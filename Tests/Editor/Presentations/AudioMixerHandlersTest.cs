@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using NUnit.Framework;
 using UniCortex.Editor.Domains.Models;
@@ -28,6 +29,17 @@ namespace UniCortex.Editor.Tests.Presentations
             new ExposeAudioMixerParameterHandler(new ExposeAudioMixerParameterUseCase(dispatcher, _ops))
                 .Register(_router);
             new SetAudioSourceOutputHandler(new SetAudioSourceOutputUseCase(dispatcher, _ops)).Register(_router);
+            new RenameAudioMixerGroupHandler(new RenameAudioMixerGroupUseCase(dispatcher, _ops)).Register(_router);
+            new RemoveAudioMixerGroupHandler(new RemoveAudioMixerGroupUseCase(dispatcher, _ops)).Register(_router);
+            new AddAudioMixerEffectHandler(new AddAudioMixerEffectUseCase(dispatcher, _ops)).Register(_router);
+            new RemoveAudioMixerEffectHandler(new RemoveAudioMixerEffectUseCase(dispatcher, _ops)).Register(_router);
+            new SetAudioMixerParameterValueHandler(new SetAudioMixerParameterValueUseCase(dispatcher, _ops))
+                .Register(_router);
+            new UnexposeAudioMixerParameterHandler(new UnexposeAudioMixerParameterUseCase(dispatcher, _ops))
+                .Register(_router);
+            new AddAudioMixerSnapshotHandler(new AddAudioMixerSnapshotUseCase(dispatcher, _ops)).Register(_router);
+            new RemoveAudioMixerSnapshotHandler(new RemoveAudioMixerSnapshotUseCase(dispatcher, _ops))
+                .Register(_router);
         }
 
         private FakeRequestContext Post(string route, string body)
@@ -183,6 +195,176 @@ namespace UniCortex.Editor.Tests.Presentations
             Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
             StringAssert.Contains("instanceId", context.ResponseBody);
             Assert.AreEqual(0, _ops.SetOutputCallCount);
+        }
+
+        [Test]
+        public void Create_Returns400WithReason_WhenOperationIsUnsupported()
+        {
+            // Arrange
+            _ops.ExceptionToThrow = new InvalidOperationException("AudioMixer editing is not supported.");
+
+            // Act
+            var context = Post(ApiRoutes.AudioMixerCreate, "{\"assetPath\":\"" + AssetPath + "\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
+            StringAssert.Contains("not supported", context.ResponseBody);
+        }
+
+        [Test]
+        public void RenameGroup_Returns200WithPath_WhenValid()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerRenameGroup,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Music\",\"newName\":\"Songs\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            StringAssert.Contains("\"path\":\"Master/Songs\"", context.ResponseBody);
+            Assert.AreEqual(("Music", "Songs"), (_ops.LastRenameGroup, _ops.LastRenameNewName));
+        }
+
+        [Test]
+        public void RenameGroup_Returns400_WhenNewNameMissing()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerRenameGroup,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Music\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
+            StringAssert.Contains("newName", context.ResponseBody);
+            Assert.AreEqual(0, _ops.RenameGroupCallCount);
+        }
+
+        [Test]
+        public void RemoveGroup_Returns200WithRemovedPaths_WhenValid()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerRemoveGroup,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Music\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            StringAssert.Contains("\"removedPaths\":[\"Master/Music\",\"Master/Music/Child\"]", context.ResponseBody);
+        }
+
+        [Test]
+        public void AddEffect_Returns200WithEffectIndex_WhenValid()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerAddEffect,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Voice\",\"effect\":\"Send\"," +
+                "\"sendTargetGroup\":\"Music\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            StringAssert.Contains("\"effectIndex\":1", context.ResponseBody);
+            Assert.AreEqual(("Send", -1, "Music", -1),
+                (_ops.LastAddEffect, _ops.LastAddEffectIndex, _ops.LastAddEffectSendTargetGroup,
+                    _ops.LastAddEffectSendTargetEffectIndex));
+        }
+
+        [Test]
+        public void AddEffect_Returns400_WhenEffectMissing()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerAddEffect,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Voice\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
+            StringAssert.Contains("effect", context.ResponseBody);
+            Assert.AreEqual(0, _ops.AddEffectCallCount);
+        }
+
+        [Test]
+        public void RemoveEffect_Returns200WithEffectName_WhenValid()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerRemoveEffect,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Music\",\"effectIndex\":1}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            StringAssert.Contains("\"effect\":\"Lowpass\"", context.ResponseBody);
+            Assert.AreEqual(1, _ops.LastRemoveEffectIndex);
+        }
+
+        [Test]
+        public void SetParameterValue_Returns200_WhenValueIsZero()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerParameterValue,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Music\",\"parameter\":\"volume\",\"value\":0}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            Assert.AreEqual((-1, "volume", 0f), (_ops.LastSetValueEffectIndex, _ops.LastSetValueParameter,
+                _ops.LastSetValue));
+        }
+
+        [Test]
+        public void SetParameterValue_Returns400_WhenValueMissing()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerParameterValue,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Music\",\"parameter\":\"volume\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
+            StringAssert.Contains("value", context.ResponseBody);
+            Assert.AreEqual(0, _ops.SetParameterValueCallCount);
+        }
+
+        [Test]
+        public void ExposeParameter_PassesEffectIndex()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerExposeParameter,
+                "{\"assetPath\":\"" + AssetPath + "\",\"group\":\"Music\",\"effectIndex\":1," +
+                "\"parameter\":\"Cutoff freq\",\"exposedName\":\"Cutoff\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            Assert.AreEqual(1, _ops.LastExposeEffectIndex);
+        }
+
+        [Test]
+        public void UnexposeParameter_Returns200_WhenValid()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerUnexposeParameter,
+                "{\"assetPath\":\"" + AssetPath + "\",\"exposedName\":\"MusicVolume\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            Assert.AreEqual("MusicVolume", _ops.LastUnexposeName);
+        }
+
+        [Test]
+        public void AddSnapshot_Returns200WithCopiedFrom_WhenValid()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerAddSnapshot,
+                "{\"assetPath\":\"" + AssetPath + "\",\"name\":\"Paused\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Ok, context.ResponseStatusCode);
+            StringAssert.Contains("\"copiedFrom\":\"Snapshot\"", context.ResponseBody);
+            Assert.AreEqual("Paused", _ops.LastAddSnapshotName);
+        }
+
+        [Test]
+        public void RemoveSnapshot_Returns400_WhenSnapshotMissing()
+        {
+            // Act
+            var context = Post(ApiRoutes.AudioMixerRemoveSnapshot, "{\"assetPath\":\"" + AssetPath + "\"}");
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.BadRequest, context.ResponseStatusCode);
+            StringAssert.Contains("snapshot", context.ResponseBody);
+            Assert.AreEqual(0, _ops.RemoveSnapshotCallCount);
         }
     }
 }

@@ -3,10 +3,13 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
+using Request = UniCortex.Editor.Domains.Models.ExposeAudioMixerParameterRequest;
 
 namespace UniCortex.Editor.Handlers.AudioMixer
 {
+    /// <summary>
+    /// Handles POST /audio-mixer/parameter/expose.
+    /// </summary>
     internal sealed class ExposeAudioMixerParameterHandler
     {
         private readonly ExposeAudioMixerParameterUseCase _useCase;
@@ -16,6 +19,9 @@ namespace UniCortex.Editor.Handlers.AudioMixer
             _useCase = useCase;
         }
 
+        /// <summary>
+        /// Registers POST /audio-mixer/parameter/expose.
+        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Post, ApiRoutes.AudioMixerExposeParameter, HandleAsync);
@@ -23,52 +29,24 @@ namespace UniCortex.Editor.Handlers.AudioMixer
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var (request, _) = await AudioMixerRequests.ReadBodyAsync<Request>(context,
+                nameof(Request.assetPath), nameof(Request.group), nameof(Request.parameter),
+                nameof(Request.exposedName));
+            if (request == null ||
+                await AudioMixerRequests.RejectIfEmptyAsync(context, request.assetPath, nameof(Request.assetPath)) ||
+                await AudioMixerRequests.RejectIfEmptyAsync(context, request.group, nameof(Request.group)) ||
+                await AudioMixerRequests.RejectIfEmptyAsync(context, request.parameter, nameof(Request.parameter)) ||
+                await AudioMixerRequests.RejectIfEmptyAsync(context, request.exposedName, nameof(Request.exposedName)))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(ExposeAudioMixerParameterRequest.assetPath)}, {nameof(ExposeAudioMixerParameterRequest.group)}, {nameof(ExposeAudioMixerParameterRequest.parameter)}, and {nameof(ExposeAudioMixerParameterRequest.exposedName)} are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
                 return;
             }
 
-            var request = JsonUtility.FromJson<ExposeAudioMixerParameterRequest>(body);
-
-            if (string.IsNullOrEmpty(request.assetPath))
+            await AudioMixerRequests.RespondAsync(context, async () =>
             {
-                await WriteRequiredErrorAsync(context, nameof(ExposeAudioMixerParameterRequest.assetPath));
-                return;
-            }
-
-            if (string.IsNullOrEmpty(request.group))
-            {
-                await WriteRequiredErrorAsync(context, nameof(ExposeAudioMixerParameterRequest.group));
-                return;
-            }
-
-            if (string.IsNullOrEmpty(request.parameter))
-            {
-                await WriteRequiredErrorAsync(context, nameof(ExposeAudioMixerParameterRequest.parameter));
-                return;
-            }
-
-            if (string.IsNullOrEmpty(request.exposedName))
-            {
-                await WriteRequiredErrorAsync(context, nameof(ExposeAudioMixerParameterRequest.exposedName));
-                return;
-            }
-
-            await _useCase.ExecuteAsync(request.assetPath, request.group, request.parameter, request.exposedName,
-                cancellationToken);
-            var json = JsonUtility.ToJson(new ExposeAudioMixerParameterResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
-        }
-
-        private static Task WriteRequiredErrorAsync(IRequestContext context, string fieldName)
-        {
-            var errorJson = JsonUtility.ToJson(new ErrorResponse($"{fieldName} is required."));
-            return context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await _useCase.ExecuteAsync(request.assetPath, request.group, request.effectIndex, request.parameter,
+                    request.exposedName, cancellationToken);
+                return new ExposeAudioMixerParameterResponse(true);
+            });
         }
     }
 }

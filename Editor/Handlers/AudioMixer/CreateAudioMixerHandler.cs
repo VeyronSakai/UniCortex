@@ -3,10 +3,13 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
+using Request = UniCortex.Editor.Domains.Models.CreateAudioMixerRequest;
 
 namespace UniCortex.Editor.Handlers.AudioMixer
 {
+    /// <summary>
+    /// Handles POST /audio-mixer/create.
+    /// </summary>
     internal sealed class CreateAudioMixerHandler
     {
         private readonly CreateAudioMixerUseCase _useCase;
@@ -16,6 +19,9 @@ namespace UniCortex.Editor.Handlers.AudioMixer
             _useCase = useCase;
         }
 
+        /// <summary>
+        /// Registers POST /audio-mixer/create.
+        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Post, ApiRoutes.AudioMixerCreate, HandleAsync);
@@ -23,33 +29,16 @@ namespace UniCortex.Editor.Handlers.AudioMixer
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var (request, _) = await AudioMixerRequests.ReadBodyAsync<Request>(context,
+                nameof(Request.assetPath));
+            if (request == null ||
+                await AudioMixerRequests.RejectIfEmptyAsync(context, request.assetPath, nameof(Request.assetPath)))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(CreateAudioMixerRequest.assetPath)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
                 return;
             }
 
-            var request = JsonUtility.FromJson<CreateAudioMixerRequest>(body);
-
-            if (string.IsNullOrEmpty(request.assetPath))
-            {
-                await WriteRequiredErrorAsync(context, nameof(CreateAudioMixerRequest.assetPath));
-                return;
-            }
-
-            var response = await _useCase.ExecuteAsync(request.assetPath, cancellationToken);
-            var json = JsonUtility.ToJson(response);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
-        }
-
-        private static Task WriteRequiredErrorAsync(IRequestContext context, string fieldName)
-        {
-            var errorJson = JsonUtility.ToJson(new ErrorResponse($"{fieldName} is required."));
-            return context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+            await AudioMixerRequests.RespondAsync(context,
+                () => _useCase.ExecuteAsync(request.assetPath, cancellationToken));
         }
     }
 }

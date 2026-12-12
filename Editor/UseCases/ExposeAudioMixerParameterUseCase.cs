@@ -4,6 +4,9 @@ using UniCortex.Editor.Domains.Interfaces;
 
 namespace UniCortex.Editor.UseCases
 {
+    /// <summary>
+    /// Exposes a group or effect parameter of an AudioMixer on the main thread.
+    /// </summary>
     internal sealed class ExposeAudioMixerParameterUseCase
     {
         private readonly IMainThreadDispatcher _dispatcher;
@@ -15,11 +18,15 @@ namespace UniCortex.Editor.UseCases
             _operations = operations;
         }
 
-        public async Task ExecuteAsync(string assetPath, string group, string parameter, string exposedName,
-            CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Exposes the parameter under exposedName, or renames it when it is already exposed.
+        /// </summary>
+        public async Task ExecuteAsync(string assetPath, string group, int effectIndex, string parameter,
+            string exposedName, CancellationToken cancellationToken = default)
         {
             await _dispatcher.RunOnMainThreadAsync(
-                () => _operations.ExposeParameter(assetPath, group, parameter, exposedName), cancellationToken);
+                () => _operations.ExposeParameter(assetPath, group, effectIndex, parameter, exposedName),
+                cancellationToken);
         }
     }
 }

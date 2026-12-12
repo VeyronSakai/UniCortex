@@ -3,10 +3,12 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.AudioMixer
 {
+    /// <summary>
+    /// Handles GET /audio-mixer.
+    /// </summary>
     internal sealed class AudioMixerHandler
     {
         private readonly GetAudioMixerUseCase _useCase;
@@ -16,6 +18,9 @@ namespace UniCortex.Editor.Handlers.AudioMixer
             _useCase = useCase;
         }
 
+        /// <summary>
+        /// Registers GET /audio-mixer.
+        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Get, ApiRoutes.AudioMixer, HandleAsync);
@@ -24,17 +29,12 @@ namespace UniCortex.Editor.Handlers.AudioMixer
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
             var assetPath = context.GetQueryParameter(nameof(GetAudioMixerRequest.assetPath));
-            if (string.IsNullOrEmpty(assetPath))
+            if (await AudioMixerRequests.RejectIfEmptyAsync(context, assetPath, nameof(GetAudioMixerRequest.assetPath)))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(GetAudioMixerRequest.assetPath)} query parameter is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
                 return;
             }
 
-            var response = await _useCase.ExecuteAsync(assetPath, cancellationToken);
-            var json = JsonUtility.ToJson(response);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await AudioMixerRequests.RespondAsync(context, () => _useCase.ExecuteAsync(assetPath, cancellationToken));
         }
     }
 }

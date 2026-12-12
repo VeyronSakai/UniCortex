@@ -61,9 +61,10 @@ public class AudioMixerUseCaseTest
         // Act
         var addMusic = await _fixture.AudioMixerUseCase.AddGroupAsync(TestAssetPath, "Music", null, ct);
         await _fixture.AudioMixerUseCase.AddGroupAsync(TestAssetPath, "Effect", "Master", ct);
-        await _fixture.AudioMixerUseCase.ExposeParameterAsync(TestAssetPath, "Music", "volume", "MusicVolume", ct);
+        await _fixture.AudioMixerUseCase.ExposeParameterAsync(TestAssetPath, "Music", "volume", "MusicVolume",
+            cancellationToken: ct);
         await _fixture.AudioMixerUseCase.ExposeParameterAsync(TestAssetPath, "Master/Effect", "volume",
-            "EffectVolume", ct);
+            "EffectVolume", cancellationToken: ct);
 
         // Assert
         Assert.That(addMusic, Does.Contain("Master/Music"));
@@ -91,6 +92,107 @@ public class AudioMixerUseCaseTest
     }
 
     [Test]
+    public async ValueTask RenameGroup_ThenRemoveGroup_UpdatesGroups()
+    {
+        // Arrange
+        var ct = CancellationToken.None;
+        await _fixture.AudioMixerUseCase.CreateAsync(TestAssetPath, ct);
+        await _fixture.AudioMixerUseCase.AddGroupAsync(TestAssetPath, "Music", null, ct);
+        await _fixture.AudioMixerUseCase.AddGroupAsync(TestAssetPath, "BGM", "Music", ct);
+
+        // Act
+        var renamed = await _fixture.AudioMixerUseCase.RenameGroupAsync(TestAssetPath, "Music", "Songs", ct);
+        var afterRename = await GetMixerAsync(ct);
+        var removed = await _fixture.AudioMixerUseCase.RemoveGroupAsync(TestAssetPath, "Master/Songs", ct);
+
+        // Assert
+        Assert.That(renamed, Does.Contain("Master/Songs"));
+        Assert.That(afterRename.groups.Select(g => g.path),
+            Is.EqualTo(new[] { "Master", "Master/Songs", "Master/Songs/BGM" }));
+        Assert.That(removed, Does.Contain("Master/Songs/BGM"));
+        var mixer = await GetMixerAsync(ct);
+        Assert.That(mixer.groups.Select(g => g.path), Is.EqualTo(new[] { "Master" }));
+    }
+
+    [Test]
+    public async ValueTask AddEffect_ThenSetAndExposeParameters_ReturnsEffectsAndValues()
+    {
+        // Arrange
+        var ct = CancellationToken.None;
+        await _fixture.AudioMixerUseCase.CreateAsync(TestAssetPath, ct);
+        await _fixture.AudioMixerUseCase.AddGroupAsync(TestAssetPath, "Music", null, ct);
+        await _fixture.AudioMixerUseCase.AddGroupAsync(TestAssetPath, "Voice", null, ct);
+
+        // Act
+        await _fixture.AudioMixerUseCase.AddEffectAsync(TestAssetPath, "Music", "Lowpass", cancellationToken: ct);
+        await _fixture.AudioMixerUseCase.AddEffectAsync(TestAssetPath, "Music", "Duck Volume",
+            cancellationToken: ct);
+        await _fixture.AudioMixerUseCase.AddEffectAsync(TestAssetPath, "Voice", "Send", sendTargetGroup: "Music",
+            cancellationToken: ct);
+        await _fixture.AudioMixerUseCase.SetParameterValueAsync(TestAssetPath, "Music", "volume", -6f,
+            cancellationToken: ct);
+        await _fixture.AudioMixerUseCase.SetParameterValueAsync(TestAssetPath, "Music", "Cutoff freq", 800f,
+            effectIndex: 1, cancellationToken: ct);
+        await _fixture.AudioMixerUseCase.SetParameterValueAsync(TestAssetPath, "Voice", "mix", 0f, effectIndex: 1,
+            cancellationToken: ct);
+        await _fixture.AudioMixerUseCase.ExposeParameterAsync(TestAssetPath, "Music", "Cutoff freq", "MusicCutoff",
+            effectIndex: 1, cancellationToken: ct);
+
+        // Assert
+        var mixer = await GetMixerAsync(ct);
+        var music = mixer.groups.Single(g => g.path == "Master/Music");
+        Assert.That(music.volume, Is.EqualTo(new[] { -6f }));
+        Assert.That(music.effects.Select(e => e.name), Is.EqualTo(new[] { "Attenuation", "Lowpass", "Duck Volume" }));
+        Assert.That(music.effects[1].parameters.Single(p => p.name == "Cutoff freq").values,
+            Is.EqualTo(new[] { 800f }));
+        var send = mixer.groups.Single(g => g.path == "Master/Voice").effects[1];
+        Assert.That((send.name, send.sendTargetGroup, send.sendTargetEffectIndex),
+            Is.EqualTo(("Send", "Master/Music", 2)));
+        Assert.That(send.parameters.Single(p => p.name == AudioMixerParameters.Mix).values,
+            Is.EqualTo(new[] { 0f }));
+        Assert.That(mixer.exposedParameters.Select(p => (p.name, p.groupPath, p.effectIndex, p.parameter)),
+            Is.EqualTo(new[] { ("MusicCutoff", "Master/Music", 1, "Cutoff freq") }));
+    }
+
+    [Test]
+    public async ValueTask SetParameterValue_OutOfRange_ReturnsError()
+    {
+        // Arrange
+        var ct = CancellationToken.None;
+        await _fixture.AudioMixerUseCase.CreateAsync(TestAssetPath, ct);
+
+        // Act & Assert
+        var exception = Assert.ThrowsAsync<HttpRequestException>(async () =>
+            await _fixture.AudioMixerUseCase.SetParameterValueAsync(TestAssetPath, "Master", "volume", 100f,
+                cancellationToken: ct));
+        Assert.That(exception!.Message, Does.Contain("between -80 and"));
+    }
+
+    [Test]
+    public async ValueTask AddSnapshot_ThenRemoveStartSnapshot_KeepsValuesOfRemainingSnapshot()
+    {
+        // Arrange
+        var ct = CancellationToken.None;
+        await _fixture.AudioMixerUseCase.CreateAsync(TestAssetPath, ct);
+
+        // Act
+        await _fixture.AudioMixerUseCase.AddSnapshotAsync(TestAssetPath, "Paused", cancellationToken: ct);
+        await _fixture.AudioMixerUseCase.SetParameterValueAsync(TestAssetPath, "Master", "volume", -20f,
+            snapshot: "Paused", cancellationToken: ct);
+        var afterAdd = await GetMixerAsync(ct);
+        var startSnapshot = afterAdd.snapshots.Single(s => s.isStartSnapshot).name;
+        var removed = await _fixture.AudioMixerUseCase.RemoveSnapshotAsync(TestAssetPath, startSnapshot, ct);
+
+        // Assert
+        Assert.That(afterAdd.snapshots.Select(s => s.name), Is.EqualTo(new[] { startSnapshot, "Paused" }));
+        Assert.That(afterAdd.groups[0].volume, Is.EqualTo(new[] { 0f, -20f }));
+        Assert.That(removed, Does.Contain("The start snapshot is 'Paused'"));
+        var mixer = await GetMixerAsync(ct);
+        Assert.That(mixer.snapshots.Select(s => (s.name, s.isStartSnapshot)), Is.EqualTo(new[] { ("Paused", true) }));
+        Assert.That(mixer.groups[0].volume, Is.EqualTo(new[] { -20f }));
+    }
+
+    [Test]
     public async ValueTask SetAudioSourceOutput_RoutesAudioSourceToGroup()
     {
         // Arrange
@@ -114,9 +216,8 @@ public class AudioMixerUseCaseTest
             Assert.That(message, Does.Contain("Master/Music"));
             var properties = await _fixture.ComponentUseCase.GetPropertiesAsync(go.instanceId,
                 "UnityEngine.AudioSource", "UnityEngine.AudioModule", cancellationToken: ct);
-            // Sub-asset references (the mixer group) are reported with the path of the asset that holds them.
-            Assert.That(properties,
-                Does.Contain($"{{\"path\":\"OutputAudioMixerGroup\",\"type\":\"ObjectReference\",\"value\":\"{TestAssetPath}\"}}"));
+            // A sub-asset reference (the mixer group) names the asset that holds it and the sub-asset.
+            Assert.That(properties, Does.Contain($"\"reference\":\"{TestAssetPath}: Music ("));
         }
         finally
         {
