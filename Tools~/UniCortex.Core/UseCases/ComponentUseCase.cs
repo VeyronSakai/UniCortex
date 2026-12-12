@@ -1,6 +1,7 @@
 using System.Text.Json;
 using UniCortex.Core.Domains;
 using UniCortex.Core.Domains.Interfaces;
+using UniCortex.Core.Extensions;
 using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Core.UseCases;
@@ -34,18 +35,25 @@ public class ComponentUseCase(IUnityEditorClient client)
         return $"Component '{componentType}' removed successfully.";
     }
 
+    /// <summary>
+    /// Returns the properties of the component as JSON, expanding arrays and nested serializable values down to
+    /// depth levels (every level when depth is null). Entries that are not object references have no reference.
+    /// </summary>
     public async ValueTask<string> GetPropertiesAsync(int instanceId, string componentType, string assemblyName,
-        int componentIndex = 0, CancellationToken cancellationToken = default)
+        int componentIndex = 0, int? depth = null, CancellationToken cancellationToken = default)
     {
         var request = new GetComponentPropertiesRequest
         {
             instanceId = instanceId,
             componentType = componentType,
             assemblyName = assemblyName,
-            componentIndex = componentIndex
+            componentIndex = componentIndex,
+            // A null depth is left out of the query.
+            depth = depth
         };
         var response = await client.GetAsync<GetComponentPropertiesRequest, GetComponentPropertiesResponse>(
             ApiRoutes.ComponentProperties, request, cancellationToken);
+        response.properties.OmitEmptyReferences();
         return JsonSerializer.Serialize(response, JsonOptions.Default);
     }
 

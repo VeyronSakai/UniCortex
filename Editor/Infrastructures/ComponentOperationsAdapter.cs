@@ -62,8 +62,9 @@ namespace UniCortex.Editor.Infrastructures
             Undo.DestroyObjectImmediate(components[componentIndex]);
         }
 
+        /// <inheritdoc />
         public GetComponentPropertiesResponse GetProperties(int instanceId, string componentType,
-            string assemblyName, int componentIndex)
+            string assemblyName, int componentIndex, int? depth)
         {
             var go = EditorUtility.InstanceIDToObject(instanceId) as GameObject;
             if (go == null)
@@ -94,24 +95,8 @@ namespace UniCortex.Editor.Infrastructures
                     $"componentIndex {componentIndex} out of range. Found {components.Length} component(s) of type '{componentType}'.");
             }
 
-            var component = components[componentIndex];
-            var serializedObject = new SerializedObject(component);
-            var properties = new List<SerializedPropertyEntry>();
-
-            // Iterate over all visible serialized properties.
-            // enterChildren=true on the first call to enter the root,
-            // then false to stay at the top level (skip child properties of compound types).
-            var iterator = serializedObject.GetIterator();
-            var enterChildren = true;
-            while (iterator.NextVisible(enterChildren))
-            {
-                enterChildren = false;
-                properties.Add(new SerializedPropertyEntry(
-                    iterator.propertyPath,
-                    iterator.propertyType.ToString(),
-                    SerializedPropertyValueConverter.ToValueString(iterator)));
-            }
-
+            var serializedObject = new SerializedObject(components[componentIndex]);
+            var properties = SerializedPropertyEntryFactory.CreateAll(serializedObject, depth);
             return new GetComponentPropertiesResponse(type.FullName, properties);
         }
 
