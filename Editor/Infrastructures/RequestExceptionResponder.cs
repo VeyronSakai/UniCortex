@@ -8,6 +8,9 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal static class RequestExceptionResponder
     {
+        /// <summary>
+        /// Answers a request whose handling threw: 503 when the server is stopping, 500 otherwise.
+        /// </summary>
         public static Task RespondAsync(IRequestContext context, Exception exception)
         {
             // The server's only cancellation source is its stop token,
@@ -19,7 +22,16 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             return context.WriteResponseAsync(HttpStatusCodes.InternalServerError,
-                JsonUtility.ToJson(new ErrorResponse("Internal server error")));
+                JsonUtility.ToJson(new ErrorResponse(InternalErrorMessage(exception))));
+        }
+
+        /// <summary>
+        /// Names the exception and its message, so that the caller sees why the request failed without reading the
+        /// Unity Console.
+        /// </summary>
+        private static string InternalErrorMessage(Exception exception)
+        {
+            return $"Internal server error: {exception.GetType().Name}: {exception.Message}";
         }
     }
 }
