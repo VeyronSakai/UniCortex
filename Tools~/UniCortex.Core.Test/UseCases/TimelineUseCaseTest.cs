@@ -60,7 +60,7 @@ public class TimelineUseCaseTest
         // Assign the TimelineAsset to PlayableDirector via set_component_property
         await _fixture.ComponentUseCase.SetPropertyAsync(goResponse.instanceId,
             "UnityEngine.Playables.PlayableDirector", "UnityEngine.DirectorModule",
-            "m_PlayableAsset", TimelineAssetPath, cancellationToken);
+            "m_PlayableAsset", TimelineAssetPath, cancellationToken: cancellationToken);
 
         return goResponse.instanceId;
     }
@@ -82,7 +82,7 @@ public class TimelineUseCaseTest
             // Act
             await _fixture.ComponentUseCase.SetPropertyAsync(go.instanceId,
                 "UnityEngine.Playables.PlayableDirector", "UnityEngine.DirectorModule",
-                "m_PlayableAsset", guid, cancellationToken);
+                "m_PlayableAsset", guid, cancellationToken: cancellationToken);
 
             // Assert
             var json = await _fixture.ComponentUseCase.GetPropertiesAsync(go.instanceId,
@@ -121,7 +121,7 @@ public class TimelineUseCaseTest
             var json = await _fixture.ComponentUseCase.GetPropertiesAsync(goId, directorType, directorAssembly,
                 cancellationToken: cancellationToken);
             await _fixture.ComponentUseCase.SetPropertyAsync(goId, directorType, directorAssembly, bindingPath,
-                target.instanceId.ToString(), cancellationToken);
+                target.instanceId.ToString(), cancellationToken: cancellationToken);
             var updatedJson = await _fixture.ComponentUseCase.GetPropertiesAsync(goId, directorType,
                 directorAssembly, cancellationToken: cancellationToken);
 

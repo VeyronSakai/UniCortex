@@ -495,6 +495,7 @@ Request body:
 }
 ```
 
+- `componentIndex`: index used when multiple components of the same type exist (optional, default: 0). Out of range returns 400
 - `propertyPath`: Unity's `SerializedProperty.propertyPath` format
 - `value`: passed as a string. The type is inferred automatically from `SerializedProperty.propertyType`
 - `<array>.Array.size` (`ArraySize`) resizes the array. It must be 0 or greater

@@ -75,8 +75,11 @@ public class ComponentTools(ComponentUseCase componentUseCase, IAsyncOperationSe
         string propertyPath,
         [Description(PropertyValueDescriptions.Value)]
         string value,
+        [Description(ComponentIndexDescription)]
+        int componentIndex = 0,
         CancellationToken cancellationToken = default)
         => McpToolExecution.ExecuteTextAsync(sequencer,
-            ct => componentUseCase.SetPropertyAsync(instanceId, componentType, assemblyName, propertyPath, value, ct),
+            ct => componentUseCase.SetPropertyAsync(instanceId, componentType, assemblyName, propertyPath, value,
+                componentIndex, ct),
             cancellationToken);
 }

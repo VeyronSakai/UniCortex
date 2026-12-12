@@ -118,7 +118,7 @@ public class ComponentUseCaseTest
         {
             var message = await _fixture.ComponentUseCase.SetPropertyAsync(
                 createResponse.instanceId, "UnityEngine.Transform", "UnityEngine.CoreModule",
-                "m_LocalPosition.x", "1.5", ct);
+                "m_LocalPosition.x", "1.5", cancellationToken: ct);
 
             Assert.That(message, Does.Contain("Property 'm_LocalPosition.x' set to '1.5' successfully."));
         }
@@ -126,6 +126,45 @@ public class ComponentUseCaseTest
         {
             await _fixture.GameObjectUseCase.DeleteAsync(createResponse.instanceId, ct);
         }
+    }
+
+    [Test]
+    public async ValueTask SetProperty_WithComponentIndex_SetsThatComponentOnly()
+    {
+        var ct = CancellationToken.None;
+
+        // Arrange
+        var createJson = await _fixture.GameObjectUseCase.CreateAsync("TwoCollidersObj", cancellationToken: ct);
+        var go = JsonSerializer.Deserialize<CreateGameObjectResponse>(createJson, s_jsonOptions)!;
+        await _fixture.ComponentUseCase.AddAsync(go.instanceId, "UnityEngine.BoxCollider", "UnityEngine.PhysicsModule",
+            ct);
+        await _fixture.ComponentUseCase.AddAsync(go.instanceId, "UnityEngine.BoxCollider", "UnityEngine.PhysicsModule",
+            ct);
+
+        // Act
+        await _fixture.ComponentUseCase.SetPropertyAsync(go.instanceId, "UnityEngine.BoxCollider",
+            "UnityEngine.PhysicsModule", "m_IsTrigger", "true", componentIndex: 1, cancellationToken: ct);
+
+        // Assert
+        Assert.That(await GetColliderIsTriggerAsync(go.instanceId, 0), Is.EqualTo("false"));
+        Assert.That(await GetColliderIsTriggerAsync(go.instanceId, 1), Is.EqualTo("true"));
+    }
+
+    [Test]
+    public async ValueTask SetProperty_ComponentIndexOutOfRange_Throws()
+    {
+        var ct = CancellationToken.None;
+
+        // Arrange
+        var createJson = await _fixture.GameObjectUseCase.CreateAsync("OneColliderObj", cancellationToken: ct);
+        var go = JsonSerializer.Deserialize<CreateGameObjectResponse>(createJson, s_jsonOptions)!;
+        await _fixture.ComponentUseCase.AddAsync(go.instanceId, "UnityEngine.BoxCollider", "UnityEngine.PhysicsModule",
+            ct);
+
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(async () =>
+            await _fixture.ComponentUseCase.SetPropertyAsync(go.instanceId, "UnityEngine.BoxCollider",
+                "UnityEngine.PhysicsModule", "m_IsTrigger", "true", componentIndex: 1, cancellationToken: ct));
     }
 
     [Test]
@@ -149,7 +188,7 @@ public class ComponentUseCaseTest
             // Act
             await _fixture.ComponentUseCase.SetPropertyAsync(canvas.instanceId,
                 "UnityEngine.Canvas", "UnityEngine.UIModule",
-                "m_Camera", camera.instanceId.ToString(), ct);
+                "m_Camera", camera.instanceId.ToString(), cancellationToken: ct);
 
             // Assert
             var json = await _fixture.ComponentUseCase.GetPropertiesAsync(canvas.instanceId,
@@ -184,11 +223,19 @@ public class ComponentUseCaseTest
             Assert.ThrowsAsync<HttpRequestException>(async () =>
                 await _fixture.ComponentUseCase.SetPropertyAsync(canvas.instanceId,
                     "UnityEngine.Canvas", "UnityEngine.UIModule",
-                    "m_Camera", TestScenePath, ct));
+                    "m_Camera", TestScenePath, cancellationToken: ct));
         }
         finally
         {
             await _fixture.GameObjectUseCase.DeleteAsync(canvas.instanceId, ct);
         }
+    }
+
+    private async ValueTask<string> GetColliderIsTriggerAsync(int instanceId, int componentIndex)
+    {
+        var json = await _fixture.ComponentUseCase.GetPropertiesAsync(instanceId, "UnityEngine.BoxCollider",
+            "UnityEngine.PhysicsModule", componentIndex, depth: 0, cancellationToken: CancellationToken.None);
+        var response = JsonSerializer.Deserialize<GetComponentPropertiesResponse>(json, s_jsonOptions)!;
+        return response.properties.Single(p => p.path == "m_IsTrigger").value;
     }
 }

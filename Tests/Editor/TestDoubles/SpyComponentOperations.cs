@@ -28,6 +28,7 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public int LastSetPropertyInstanceId { get; private set; }
         public string LastSetPropertyComponentType { get; private set; }
         public string LastSetPropertyAssembly { get; private set; }
+        public int LastSetPropertyComponentIndex { get; private set; }
         public string LastSetPropertyPath { get; private set; }
         public string LastSetPropertyValue { get; private set; }
 
@@ -60,13 +61,14 @@ namespace UniCortex.Editor.Tests.TestDoubles
             return GetPropertiesResult;
         }
 
-        public void SetProperty(int instanceId, string componentType, string assemblyName, string propertyPath,
-            string value)
+        public void SetProperty(int instanceId, string componentType, string assemblyName, int componentIndex,
+            string propertyPath, string value)
         {
             SetPropertyCallCount++;
             LastSetPropertyInstanceId = instanceId;
             LastSetPropertyComponentType = componentType;
             LastSetPropertyAssembly = assemblyName;
+            LastSetPropertyComponentIndex = componentIndex;
             LastSetPropertyPath = propertyPath;
             LastSetPropertyValue = value;
         }

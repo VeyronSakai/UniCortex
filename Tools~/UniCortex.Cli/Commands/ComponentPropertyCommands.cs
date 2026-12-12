@@ -27,13 +27,14 @@ public class ComponentPropertyCommands(ComponentUseCase componentUseCase)
     /// <param name="assemblyName">Name of the assembly that defines the type (e.g. "UnityEngine.CoreModule").</param>
     /// <param name="propertyPath">Serialized property path (e.g. "m_LocalPosition.x").</param>
     /// <param name="value">Value to set as a string. Type is auto-detected from the property. Object references accept an asset path, an asset GUID, an instanceId, or "null".</param>
+    /// <param name="componentIndex">Index when multiple components of the same type exist.</param>
     [Command("set")]
     public async Task Set([Argument] int instanceId, [Argument] string componentType,
         [Argument] string assemblyName, [Argument] string propertyPath, [Argument] string value,
-        CancellationToken cancellationToken = default)
+        int componentIndex = 0, CancellationToken cancellationToken = default)
     {
         var message = await componentUseCase.SetPropertyAsync(instanceId, componentType, assemblyName,
-            propertyPath, value, cancellationToken);
+            propertyPath, value, componentIndex, cancellationToken);
         Console.WriteLine(message);
     }
 }
