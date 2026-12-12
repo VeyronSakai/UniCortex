@@ -73,7 +73,7 @@ public class PrefabUseCaseTest
 
     private async ValueTask<int> FindSingleInstanceIdAsync(string name, CancellationToken ct)
     {
-        var findJson = await _fixture.GameObjectUseCase.FindAsync(name, ct);
+        var findJson = await _fixture.GameObjectUseCase.FindAsync(name, cancellationToken: ct);
         var found = JsonSerializer.Deserialize<FindGameObjectsResponse>(findJson, s_jsonOptions)!;
         return found.gameObjects.Single(g => g.name == name).instanceId;
     }
@@ -340,7 +340,7 @@ public class PrefabUseCaseTest
                 cancellationToken: ct);
             await _fixture.PrefabUseCase.CreateAsync(host.instanceId, hostPath, cancellationToken: ct);
             await _fixture.PrefabUseCase.OpenAsync(hostPath, ct);
-            var findJson = await _fixture.GameObjectUseCase.FindAsync("UnpackInner", ct);
+            var findJson = await _fixture.GameObjectUseCase.FindAsync("UnpackInner", cancellationToken: ct);
             var found = JsonSerializer.Deserialize<FindGameObjectsResponse>(findJson, s_jsonOptions)!;
             var nestedId = found.gameObjects.Single(g => g.name == "UnpackInner").instanceId;
 
@@ -430,7 +430,7 @@ public class PrefabUseCaseTest
 
             await _fixture.PrefabUseCase.OpenAsync("Assets/FindPrefabTest.prefab", ct);
 
-            var findJson = await _fixture.GameObjectUseCase.FindAsync("FindPrefabTest", ct);
+            var findJson = await _fixture.GameObjectUseCase.FindAsync("FindPrefabTest", cancellationToken: ct);
 
             Assert.That(findJson, Does.Contain("FindPrefabTest"));
 
@@ -458,7 +458,7 @@ public class PrefabUseCaseTest
 
             await _fixture.PrefabUseCase.OpenAsync("Assets/FindQueryPrefabTest.prefab", ct);
 
-            var findJson = await _fixture.GameObjectUseCase.FindAsync("t:Transform", ct);
+            var findJson = await _fixture.GameObjectUseCase.FindAsync("t:Transform", cancellationToken: ct);
 
             // Only the Prefab contents are searched, so the source object in the scene is excluded.
             var response = JsonSerializer.Deserialize<FindGameObjectsResponse>(findJson, s_jsonOptions)!;

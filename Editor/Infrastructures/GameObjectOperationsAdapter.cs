@@ -17,8 +17,22 @@ namespace UniCortex.Editor.Infrastructures
         // which covers every loaded scene, including the DontDestroyOnLoad scene in Play Mode.
         private const int HierarchySearchModeAll = 0;
 
-        public List<GameObjectSearchResult> Get(string query)
+        public FindGameObjectsResponse Get(string query, int? parentInstanceId, int? maxResults,
+            bool includeComponents)
         {
+            Transform parent = null;
+            if (parentInstanceId.HasValue)
+            {
+                var parentObject = EditorUtility.InstanceIDToObject(parentInstanceId.Value) as GameObject;
+                if (parentObject == null)
+                {
+                    throw new ArgumentException(
+                        $"Parent GameObject with instanceId {parentInstanceId.Value} not found.");
+                }
+
+                parent = parentObject.transform;
+            }
+
             var property = new HierarchyProperty(HierarchyType.GameObjects);
 
             // In Prefab Mode, search only the Prefab contents, as the Hierarchy window does.
@@ -31,24 +45,40 @@ namespace UniCortex.Editor.Infrastructures
             property.SetSearchFilter(query, HierarchySearchModeAll);
 
             var results = new List<GameObjectSearchResult>();
+            var totalCount = 0;
             while (property.Next(null))
             {
                 // Scene header rows are also returned; they have no GameObject.
-                if (property.pptrValue is GameObject go)
+                if (!(property.pptrValue is GameObject go))
                 {
-                    results.Add(BuildSearchResult(go));
+                    continue;
+                }
+
+                // IsChildOf is also true for the parent itself, which is not one of its descendants.
+                if (parent != null && (go.transform == parent || !go.transform.IsChildOf(parent)))
+                {
+                    continue;
+                }
+
+                // Matches past maxResults are only counted, so that totalCount tells how many were left out.
+                totalCount++;
+                if (maxResults == null || results.Count < maxResults.Value)
+                {
+                    results.Add(BuildSearchResult(go, includeComponents));
                 }
             }
 
-            return results;
+            return new FindGameObjectsResponse(totalCount, results);
         }
 
-        private static GameObjectSearchResult BuildSearchResult(GameObject go)
+        private static GameObjectSearchResult BuildSearchResult(GameObject go, bool includeComponents)
         {
-            var components = go.GetComponents<Component>()
-                .Where(c => c != null)
-                .Select(c => c.GetType().FullName)
-                .ToList();
+            var components = includeComponents
+                ? go.GetComponents<Component>()
+                    .Where(c => c != null)
+                    .Select(c => c.GetType().FullName)
+                    .ToList()
+                : new List<string>();
 
             return new GameObjectSearchResult(
                 go.name,
@@ -59,7 +89,8 @@ namespace UniCortex.Editor.Infrastructures
                 go.isStatic,
                 (int)go.hideFlags,
                 components,
-                go.scene.name);
+                go.scene.name,
+                HierarchyPath.Of(go.transform));
         }
 
         public CreateGameObjectResponse Create(string name, int parentInstanceId, int? siblingIndex,

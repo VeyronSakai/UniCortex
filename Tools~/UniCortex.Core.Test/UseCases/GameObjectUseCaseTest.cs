@@ -41,20 +41,20 @@ public class GameObjectUseCaseTest
     public void Find_WithNullQuery_ThrowsException()
     {
         Assert.ThrowsAsync<HttpRequestException>(async () =>
-            await _fixture.GameObjectUseCase.FindAsync(null!, CancellationToken.None));
+            await _fixture.GameObjectUseCase.FindAsync(null!, cancellationToken: CancellationToken.None));
     }
 
     [Test]
     public void Find_WithEmptyQuery_ThrowsException()
     {
         Assert.ThrowsAsync<HttpRequestException>(async () =>
-            await _fixture.GameObjectUseCase.FindAsync("", CancellationToken.None));
+            await _fixture.GameObjectUseCase.FindAsync("", cancellationToken: CancellationToken.None));
     }
 
     [Test]
     public async ValueTask Find_WithQuery_ReturnsFilteredResults()
     {
-        var result = await _fixture.GameObjectUseCase.FindAsync("t:Camera", CancellationToken.None);
+        var result = await _fixture.GameObjectUseCase.FindAsync("t:Camera", cancellationToken: CancellationToken.None);
 
         Assert.That(result, Does.Contain("gameObjects"));
     }
@@ -67,12 +67,44 @@ public class GameObjectUseCaseTest
         var created = await CreateAsync("FindSceneNameTarget", ct);
 
         // Act
-        var json = await _fixture.GameObjectUseCase.FindAsync("FindSceneNameTarget", ct);
+        var json = await _fixture.GameObjectUseCase.FindAsync("FindSceneNameTarget", cancellationToken: ct);
 
         // Assert
         var response = JsonSerializer.Deserialize<FindGameObjectsResponse>(json, s_jsonOptions)!;
         Assert.That(response.gameObjects, Has.Count.EqualTo(1));
         Assert.That(response.gameObjects[0].sceneName, Is.EqualTo("GameObjectToolsTestScene"));
+    }
+
+    [Test]
+    public async ValueTask Find_WithParentAndMaxResults_ReturnsFirstDescendantsAndCountsEveryMatch()
+    {
+        // Arrange
+        var ct = CancellationToken.None;
+        var parent = await CreateAsync("FindScopeParent", ct);
+        var first = await CreateAsync("FindScopeChild", ct, parent.instanceId);
+        await CreateAsync("FindScopeChild", ct, parent.instanceId);
+        await CreateAsync("FindScopeChild", ct, parent.instanceId);
+        await CreateAsync("FindScopeChild", ct);
+
+        // Act
+        var json = await _fixture.GameObjectUseCase.FindAsync("FindScopeChild", parent.instanceId, 1, false, ct);
+
+        // Assert
+        var response = JsonSerializer.Deserialize<FindGameObjectsResponse>(json, s_jsonOptions)!;
+        Assert.That(response.totalCount, Is.EqualTo(3));
+        Assert.That(response.gameObjects, Has.Count.EqualTo(1));
+        Assert.That(response.gameObjects[0].instanceId, Is.EqualTo(first.instanceId));
+        Assert.That(response.gameObjects[0].path, Is.EqualTo("FindScopeParent/FindScopeChild"));
+        Assert.That(response.gameObjects[0].components, Is.Empty);
+    }
+
+    [Test]
+    public void Find_WithMissingParent_ThrowsException()
+    {
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(async () =>
+            await _fixture.GameObjectUseCase.FindAsync("Main Camera", -999999,
+                cancellationToken: CancellationToken.None));
     }
 
     [Test]
@@ -318,7 +350,7 @@ public class GameObjectUseCaseTest
             var child = await CreateAsync("RectChild", ct, parent.instanceId, useRectTransform: true);
 
             // Assert
-            var json = await _fixture.GameObjectUseCase.FindAsync("RectChild", ct);
+            var json = await _fixture.GameObjectUseCase.FindAsync("RectChild", cancellationToken: ct);
             var response = JsonSerializer.Deserialize<FindGameObjectsResponse>(json, s_jsonOptions)!;
             var found = response.gameObjects.Single(g => g.instanceId == child.instanceId);
             Assert.That(found.components, Does.Contain("UnityEngine.RectTransform"));

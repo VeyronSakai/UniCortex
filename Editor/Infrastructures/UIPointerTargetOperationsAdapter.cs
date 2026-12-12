@@ -87,8 +87,8 @@ namespace UniCortex.Editor.Infrastructures
             if (!(gameObject.transform is RectTransform rectTransform) || GetCanvas(rectTransform) == null)
             {
                 throw new ArgumentException(
-                    $"'{GetPath(gameObject.transform)}' is not a uGUI element (a RectTransform under a Canvas). " +
-                    "Only uGUI elements are supported for now.");
+                    $"'{HierarchyPath.Of(gameObject.transform)}' is not a uGUI element " +
+                    "(a RectTransform under a Canvas). Only uGUI elements are supported for now.");
             }
 
             var center = GetScreenCenter(rectTransform);
@@ -112,8 +112,8 @@ namespace UniCortex.Editor.Infrastructures
                 var center = GetScreenCenter(rectTransform);
                 if (ReceivesPointer(transform.gameObject, center, eventSystem))
                 {
-                    targets.Add(new UIPointerTargetEntry(GetPath(transform), transform.gameObject.GetInstanceID(),
-                        GetScreenRect(rectTransform)));
+                    targets.Add(new UIPointerTargetEntry(HierarchyPath.Of(transform),
+                        transform.gameObject.GetInstanceID(), GetScreenRect(rectTransform)));
                 }
             }
 
@@ -227,18 +227,6 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             return gameObject;
-        }
-
-        private static string GetPath(Transform transform)
-        {
-            var names = new List<string>();
-            for (var current = transform; current != null; current = current.parent)
-            {
-                names.Add(current.name);
-            }
-
-            names.Reverse();
-            return string.Join("/", names);
         }
 
         private static EventSystem GetEventSystem()

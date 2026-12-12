@@ -124,7 +124,7 @@ UniCortex never saves scenes on its own. `create_scene`, `open_scene`, and `run_
 
 | Tool | Description |
 |------|-------------|
-| `find_game_objects` | Search GameObjects in every loaded scene by name or component type, using the Hierarchy window's search syntax |
+| `find_game_objects` | Search GameObjects in every loaded scene by name or component type, using the Hierarchy window's search syntax, optionally under a parent and up to a maximum count |
 | `create_game_object` | Create a new empty GameObject, optionally under a parent at a given sibling index (with RectTransform support for UI) |
 | `delete_game_object` | Delete a GameObject (supports Undo) |
 | `modify_game_object` | Modify name, active state, tag, layer, parent, or sibling order |
@@ -405,7 +405,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 
 | Command | Description |
 | --- | --- |
-| `game-object find` | Search GameObjects with the Hierarchy window's search syntax. |
+| `game-object find` | Search GameObjects with the Hierarchy window's search syntax. Narrow with `--parent-instance-id`, `--max-results` and `--no-components`. |
 | `game-object create` | Create a new empty GameObject, optionally under a parent at a given sibling index. |
 | `game-object delete` | Delete a GameObject by `instanceId`. |
 | `game-object modify` | Rename, reparent, reorder, or change active state, tag, or layer. |

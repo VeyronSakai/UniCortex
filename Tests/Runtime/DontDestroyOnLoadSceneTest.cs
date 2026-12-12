@@ -49,7 +49,7 @@ namespace UniCortex.Tests
             var adapter = new GameObjectOperationsAdapter();
 
             // Act
-            var results = adapter.Get(TargetName);
+            var results = adapter.Get(TargetName, null, null, true).gameObjects;
 
             // Assert
             Assert.AreEqual(1, results.Count);

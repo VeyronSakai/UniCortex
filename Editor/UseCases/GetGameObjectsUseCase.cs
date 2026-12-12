@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
@@ -17,11 +16,14 @@ namespace UniCortex.Editor.UseCases
             _operations = operations;
         }
 
-        public async Task<List<GameObjectSearchResult>> ExecuteAsync(string query,
-            CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Finds GameObjects with the Hierarchy search syntax on the main thread.
+        /// </summary>
+        public async Task<FindGameObjectsResponse> ExecuteAsync(string query, int? parentInstanceId, int? maxResults,
+            bool includeComponents, CancellationToken cancellationToken = default)
         {
             return await _dispatcher.RunOnMainThreadAsync(
-                () => _operations.Get(query), cancellationToken);
+                () => _operations.Get(query, parentInstanceId, maxResults, includeComponents), cancellationToken);
         }
     }
 }

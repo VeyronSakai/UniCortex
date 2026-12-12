@@ -16,8 +16,13 @@ namespace UniCortex.Editor.Domains.Models
         public List<string> components;
         public string sceneName;
 
+        /// <summary>
+        /// The Hierarchy path from the scene root, such as "Canvas/Panel/Button".
+        /// </summary>
+        public string path;
+
         public GameObjectSearchResult(string name, int instanceId, bool activeSelf, string tag, int layer,
-            bool isStatic, int hideFlags, List<string> components, string sceneName)
+            bool isStatic, int hideFlags, List<string> components, string sceneName, string path)
         {
             this.name = name;
             this.instanceId = instanceId;
@@ -28,6 +33,7 @@ namespace UniCortex.Editor.Domains.Models
             this.hideFlags = hideFlags;
             this.components = components;
             this.sceneName = sceneName;
+            this.path = path;
         }
     }
 }

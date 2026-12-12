@@ -108,7 +108,7 @@ namespace UniCortex.Editor.Infrastructures
 
             // A GameObject or a component is named by its hierarchy path, anything else (e.g. a sub-asset) by its name.
             var gameObject = GetGameObject(target);
-            var pathOrName = gameObject != null ? GetHierarchyPath(gameObject) : target.name;
+            var pathOrName = gameObject != null ? HierarchyPath.Of(gameObject.transform) : target.name;
             return string.IsNullOrEmpty(assetPath)
                 ? $"{pathOrName} ({typeName})"
                 : $"{assetPath}: {pathOrName} ({typeName})";
@@ -125,18 +125,6 @@ namespace UniCortex.Editor.Infrastructures
                 default:
                     return null;
             }
-        }
-
-        private static string GetHierarchyPath(GameObject gameObject)
-        {
-            var names = new List<string>();
-            for (var transform = gameObject.transform; transform != null; transform = transform.parent)
-            {
-                names.Add(transform.name);
-            }
-
-            names.Reverse();
-            return string.Join("/", names);
         }
     }
 }

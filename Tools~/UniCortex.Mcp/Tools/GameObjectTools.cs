@@ -16,11 +16,18 @@ public class GameObjectTools(GameObjectUseCase gameObjectUseCase, IAsyncOperatio
          "in Prefab Mode) with the Hierarchy search syntax: words match names (partial, case-insensitive, all must " +
          "match), t:Type matches a component type (derived included; multiple t: are OR), and ref:<instanceId>: " +
          "finds objects referencing it. No wildcards. " +
-         "Results include activeSelf, tag, layer, components and sceneName."),
+         "Results include path, activeSelf, tag, layer, components and sceneName, and totalCount counts every " +
+         "match. In large scenes, narrow with parentInstanceId, maxResults or includeComponents=false."),
      UsedImplicitly]
     public ValueTask<CallToolResult> FindGameObjectsAsync(
         [Description("Search query, e.g. 'Main Camera', 't:Camera', 'Button t:Image', 'ref:12345:'.")]
         string query,
+        [Description("Search only the descendants of this GameObject (inactive ones included).")]
+        int? parentInstanceId = null,
+        [Description("Return at most this many matches; 0 returns only totalCount. Defaults to every match.")]
+        int? maxResults = null,
+        [Description("Include each match's component list. Defaults to true.")]
+        bool? includeComponents = null,
         CancellationToken cancellationToken = default)
         => McpToolExecution.ExecuteAsync(sequencer, async ct =>
         {
@@ -29,7 +36,8 @@ public class GameObjectTools(GameObjectUseCase gameObjectUseCase, IAsyncOperatio
                 throw new ArgumentException("query is required. Use get_hierarchy to list all GameObjects.");
             }
 
-            return McpToolExecution.CreateTextResult(await gameObjectUseCase.FindAsync(query, ct));
+            return McpToolExecution.CreateTextResult(await gameObjectUseCase.FindAsync(query, parentInstanceId,
+                maxResults, includeComponents, ct));
         }, cancellationToken);
 
     [McpServerTool(Name = "create_game_object", ReadOnly = false),
