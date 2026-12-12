@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
+using UnityEditor;
 using UnityEditor.Compilation;
 
 namespace UniCortex.Editor.Infrastructures
@@ -9,6 +10,11 @@ namespace UniCortex.Editor.Infrastructures
         // All members run on the main thread: RequestScriptCompilationAsync is called through the dispatcher,
         // the compilation events are raised there, and NotifyBeforeAssemblyReload is called from beforeAssemblyReload.
         private TaskCompletionSource<bool> _pendingCompilationSource;
+
+        /// <summary>
+        /// Completed when the domain reload requested by <see cref="RequestScriptReloadAsync"/> is about to start.
+        /// </summary>
+        private TaskCompletionSource<bool> _pendingReloadSource;
         private bool _hasCompileErrors;
 
         public CompilationPipelineAdapter()
@@ -33,11 +39,23 @@ namespace UniCortex.Editor.Infrastructures
             return _pendingCompilationSource.Task;
         }
 
+        /// <inheritdoc />
+        public Task RequestScriptReloadAsync()
+        {
+            // RunContinuationsAsynchronously for the same reason as in RequestScriptCompilationAsync.
+            _pendingReloadSource ??=
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EditorUtility.RequestScriptReload();
+            return _pendingReloadSource.Task;
+        }
+
         // Called before the server stops for a domain reload, so that a pending request learns that the
         // compilation succeeded and can respond before the server closes.
         public void NotifyBeforeAssemblyReload()
         {
             CompletePendingCompilation(true);
+            _pendingReloadSource?.TrySetResult(true);
+            _pendingReloadSource = null;
         }
 
         private void OnCompilationStarted(object context)

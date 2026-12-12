@@ -1100,6 +1100,139 @@ Stops recording and writes the file out.
 
 Response: `{"outputPath": "/path/to/output.mp4"}`
 
+### Profiler
+
+Records with the Unity Profiler, summarizes what it recorded, and changes what it records, so that agents can measure performance without reading the Profiler window. No additional package is needed.
+
+- Recording is switched through the Profiler window, the same way as its Record button (the internal `ProfilerWindow.SetRecordingEnabled`, called through reflection, in every open Profiler window). The window keeps its own recording state: it writes the state back to `ProfilerDriver.enabled` when it gets focus, restores the saved state when it opens, and stops recording when it closes. Setting `ProfilerDriver.enabled` alone would be undone and leave the Record button out of step
+- The target (Play Mode, Edit Mode, or a connected Player) is the one selected in the Profiler window and is not changed. With the Play Mode target, frames are recorded only in Play Mode
+- The Profiler keeps only the last frames (Preferences > Analysis > Profiler > Frame count, 300 by default); older frames are dropped. In a light scene 300 frames last well under a second
+
+#### POST `/profiler/recording/start`
+Opens the Profiler window if it is not open (without focusing it), clears the recorded frames, and starts recording.
+
+- Returns 400 if `ProfilerWindow.SetRecordingEnabled` is missing (an unsupported Unity version)
+
+Response: `{"target": "PlayMode"}`
+- `target`: `"PlayMode"`, `"EditMode"`, or `"Player"` (a Player connected to the Profiler)
+
+#### POST `/profiler/recording/stop`
+Stops recording, then saves the recorded frames when `savePath` is given. Stopping when not recording does nothing.
+
+Request body: `{"savePath": "Temp/capture.data"}`
+- `savePath`: optional. A `.data` file (the format the Profiler window loads), absolute or relative to the project root. Missing folders are created and an existing file is overwritten
+- Returns 400 without stopping if `savePath` does not end with `.data`
+- Returns 400 if there are no frames to save (recording has been stopped by then)
+
+Response: `{"savedPath": "/path/to/project/Temp/capture.data"}` (empty when the frames were not saved)
+
+#### GET `/profiler/summary?markerCount=10&threadName=Main%20Thread&counters=Batches%20Count,GPU%20Frame%20Time&callStackCount=10`
+Summarizes one thread of the frames the Profiler keeps, including frames a person recorded in the Profiler window. It can be called while recording.
+
+- `markerCount`: optional. How many markers to list. Default 10. Returns 400 if it is not an integer or is less than 1
+- `threadName`: optional. The thread to summarize: its name, prefixed with its group and a dot when it has one (`Main Thread`, `Render Thread`, `Job.Worker 0`, `Background Job.Worker 0`). Names alone repeat across groups, so the group is part of the name. Threads with the same full name (e.g. several `Scripting Threads.Thread Pool Worker`) are added up. Default `Main Thread`. Thread indices change from frame to frame, so the threads are looked up by name in every frame. Returns 400 listing the threads of the last frame if no frame has the thread
+- `counters`: optional. Names of Profiler counters, separated by commas (e.g. `Batches Count`, `SetPass Calls Count`, `GPU Frame Time`, `Total Used Memory`, `GC Allocated In Frame`). Counters are read from the main thread with `FrameDataView.GetCounterValueAsDouble`, whatever their type. Returns 400 listing the counters with a value in the last frame if a counter has no value in any frame
+- `callStackCount`: optional. How many recorded call stacks to list. Default 10; 0 lists none and skips reading them. Returns 400 if it is not an integer or is negative
+- Returns 400 if no frames are recorded
+- Each frame of the thread is read with `ProfilerDriver.GetHierarchyFrameDataView` (samples with the same name under the same parent merged)
+- The CPU frame time is `frameTimeMs` of the frame, the same whatever the thread. The p95 is by the nearest-rank method
+- The GC Alloc of a frame is the sum of the GC Alloc column over the top-level items of the thread, because the column of an item includes its children
+- Markers are added up by name over the whole hierarchy and all the frames, and sorted by total self time (then by name). `selfTimeMaxMs` is the largest self time in one frame, adding up a marker that appears under several parents. In Play Mode, `EditorLoop` is the Editor's own work outside the game. With Deep Profile, C# methods are markers too (e.g. `Assembly-CSharp.dll!::Enemy.Update()`)
+- Counters: `average` is over the frames that have a value, `last` is the value in the latest frame that has one (for memory counters, the memory at the end), and `unit` is the unit of the counter's metadata (`Count`, `Bytes`, `TimeNanoseconds`, `Percent`, `FrequencyHz` or `Undefined`)
+- Call stacks are read from every sample of the thread with `RawFrameDataView.GetSampleCallstack`, so they appear only for samples recorded while Call Stacks was on (see `/profiler/settings`). Samples with the same marker and the same resolved methods are added up and sorted by count (then by bytes). Methods are resolved with `FrameDataView.ResolveMethodInfo`; addresses that do not resolve are left out. `totalBytes` is the sum of the first metadata of `GC.Alloc` samples (the size allocated), and 0 for other markers. With `NativeAlloc`, the methods are native functions (e.g. `MemoryManager::Allocate(...)`)
+
+Response:
+```json
+{
+  "isRecording": false,
+  "threadName": "Main Thread",
+  "firstFrameIndex": 374,
+  "lastFrameIndex": 673,
+  "frameCount": 300,
+  "cpuFrameTimeAverageMs": 1.19,
+  "cpuFrameTimeP95Ms": 2.06,
+  "cpuFrameTimeMaxMs": 22.36,
+  "slowestFrameIndex": 672,
+  "gcAllocAverageBytes": 1056,
+  "gcAllocMaxBytes": 1056,
+  "gcAllocMaxFrameIndex": 374,
+  "markers": [
+    {
+      "name": "EditorLoop",
+      "selfTimeTotalMs": 284.66,
+      "selfTimePerFrameMs": 0.95,
+      "selfTimeMaxMs": 22.09,
+      "calls": 900
+    }
+  ],
+  "counters": [
+    {
+      "name": "Batches Count",
+      "unit": "Count",
+      "frameCount": 300,
+      "average": 4,
+      "max": 4,
+      "maxFrameIndex": 374,
+      "last": 4
+    }
+  ],
+  "callStacks": [
+    {
+      "marker": "GC.Alloc",
+      "count": 300,
+      "totalBytes": 316800,
+      "frames": [
+        {
+          "method": "Assembly-CSharp.dll!::Enemy.Update()",
+          "file": "/path/to/project/Assets/Enemy.cs",
+          "line": 8
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### GET `/profiler/settings`
+Opens the Profiler window if it is not open (without focusing it), and returns what the Profiler records. Modules belong to a window, so the window is needed to list them.
+
+- Returns 400 if the internal members used for modules are missing (an unsupported Unity version)
+
+Response:
+```json
+{
+  "isRecording": false,
+  "target": "PlayMode",
+  "deepProfiling": false,
+  "callStacks": ["GCAlloc"],
+  "modules": [
+    {"name": "CPU Usage", "active": true},
+    {"name": "GPU Usage", "active": false}
+  ]
+}
+```
+- `callStacks`: the kinds of samples recorded with call stacks (`ProfilerDriver.memoryRecordMode`): `GCAlloc`, `UnsafeUtilityMalloc`, `JobHandleComplete`, `NativeAlloc`. Empty when Call Stacks is off
+- `modules`: the modules of the Profiler window in the order it lists them, by the names it shows. Custom modules are included
+
+#### POST `/profiler/settings`
+Changes what the Profiler records, for the frames recorded afterwards. Only the fields given are changed, and all of them are checked before any is changed.
+
+Request body:
+```json
+{
+  "deepProfiling": true,
+  "callStacks": ["GCAlloc", "JobHandleComplete"],
+  "activateModules": ["GPU Usage"],
+  "deactivateModules": ["Audio"]
+}
+```
+- `deepProfiling`: optional. Sets `ProfilerDriver.deepProfiling`. When the Editor is recorded, scripts are instrumented only when they are loaded, so a change requests a domain reload (`EditorUtility.RequestScriptReload`, as the Profiler window does) and the response is sent right before the reload starts. A change in Play Mode returns 400, because reloading scripts there interrupts the game (the window asks with a dialog first). A connected Player applies it without a reload
+- `callStacks`: optional. Replaces the kinds recorded with call stacks; an empty array turns Call Stacks off. Sets `ProfilerDriver.memoryRecordMode`, and in every open Profiler window also the private `SetCallstackRecordMode` and `m_CallstackRecordMode`, because the window shows its own copy of the mode, read from the driver only when it opens. Returns 400 for an unknown kind
+- `activateModules` / `deactivateModules`: optional. Module names, as listed by `GET /profiler/settings`. Opens the Profiler window if it is not open, and switches each module in every open Profiler window with the internal `ProfilerWindow.SetProfilerModuleActiveState` (what the module's checkbox in the Profiler Modules menu does: collects its data or stops, and saves the state in the preferences). Returns 400 listing the modules for an unknown name, or for a name in both
+- Returns 400 if no field is given
+
+Response: `{"domainReloading": true}` (`true` when scripts are being reloaded for Deep Profile; the server is unavailable until the reload ends)
+
 ### Input
 
 Device-level input dispatch via the Unity Input System package (`com.unity.inputsystem`). Queues device-level events using `InputSystem.QueueEvent()`. Requires Play mode. Only available when the Input System package is installed.
@@ -1559,7 +1692,7 @@ The MCP server and CLI share their common HTTP communication logic and service l
 
 The use case layer and HTTP infrastructure shared between the MCP server and CLI.
 
-- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
+- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
 - **Infrastructure**: `HttpRequestHandler`, `UnityServerUrlProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
@@ -1745,6 +1878,16 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 | `set_simulator_device` | POST `/game-view/simulator/device` | Select the simulated device and/or its rotation |
 | `get_screen_safe_area` | GET `/game-view/safe-area` | Get the screen size, safe area and cutouts of the Game view or the Simulator view |
 
+#### Profiler (5)
+
+| Tool | API | Description |
+|------|-----|-------------|
+| `start_profiler_recording` | POST `/profiler/recording/start` | Start recording with the Profiler through the Profiler window, clearing the frames recorded before |
+| `stop_profiler_recording` | POST `/profiler/recording/stop` | Stop recording, optionally saving the recorded frames to a `.data` file |
+| `get_profiler_summary` | GET `/profiler/summary` | Summarize one thread of the recorded frames (CPU frame time, GC Alloc, markers with the most self time, counters, recorded call stacks) |
+| `get_profiler_settings` | GET `/profiler/settings` | Get what the Profiler records (recording state, target, Deep Profile, Call Stacks, modules) |
+| `set_profiler_settings` | POST `/profiler/settings` | Change Deep Profile, Call Stacks and the active modules; changing Deep Profile reloads scripts |
+
 #### Input (6)
 
 | Tool | API | Description |
@@ -1790,6 +1933,8 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - `execute_menu_item` — A general escape hatch for edge cases that dedicated tools don't cover
 - `capture_game_view` / `capture_scene_view` — Required for multimodal AI agents to inspect state visually. Split by view so that the captured view is explicit: the Game View only in Play Mode, and the Scene View (including Prefab Mode) in any mode
 - `focus_scene_view` / `focus_game_view` — Switch the view the user sees in the Editor
+- `get_profiler_summary` — Returns a summary of the recorded frames instead of the frame data, which is too large to return. For details, `stop_profiler_recording` saves the frames to a `.data` file that a person can open in the Profiler window. One tool summarizes markers, counters and call stacks, so that agents read what Deep Profile, Profiler Modules and Call Stacks recorded without the Profiler window
+- `get_profiler_settings` / `set_profiler_settings` — Kept apart from `start_profiler_recording`, so that settings can be read, changed and put back without recording again. Changing Deep Profile reloads scripts, which would be unexpected as a side effect of starting to record
 - Dedicated ScriptableObject tools — Edits `.asset` files with the same `SerializedProperty`-based vocabulary as components, providing a consistent API for agents. Editing files directly on the filesystem easily breaks format and loses Undo / Inspector reflection
 
 **Excluded:**
@@ -1871,6 +2016,8 @@ game-view size get|list|set|add
 game-view scale get|set
 game-view view-type get|set
 game-view simulator device list|set
+profiler start|stop|summary
+profiler settings get|set
 input key press
 input text type
 input mouse click|drag|move

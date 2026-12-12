@@ -11,10 +11,22 @@ namespace UniCortex.Editor.Tests.TestDoubles
         // false when the compilation failed.
         public bool CompilationSucceeds { get; set; } = true;
 
+        /// <summary>
+        /// Number of calls to <see cref="RequestScriptReloadAsync"/>.
+        /// </summary>
+        public int RequestScriptReloadCallCount { get; private set; }
+
         public Task<bool> RequestScriptCompilationAsync()
         {
             RequestScriptCompilationCallCount++;
             return Task.FromResult(CompilationSucceeds);
+        }
+
+        /// <inheritdoc />
+        public Task RequestScriptReloadAsync()
+        {
+            RequestScriptReloadCallCount++;
+            return Task.CompletedTask;
         }
     }
 }
