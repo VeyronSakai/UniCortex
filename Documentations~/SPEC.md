@@ -123,7 +123,7 @@ All scene-mutating operations support Undo.
 Scenes are never saved implicitly. Endpoints that would close the loaded scenes or start the Test Runner (`/scene/create`, `/scene/open`, `/tests/run`) return `400 Bad Request` while a loaded scene has unsaved changes (`Scene.isDirty`): closing the scenes would drop the changes, and the Test Runner would ask to save them in a dialog that blocks the Editor. The error lists the scenes (an untitled one as `Untitled`) and tells the caller to save them with `save` or discard them with `discard_scene_changes`. An untitled scene can be neither saved with `save` (File/Save opens the save panel, which also blocks the Editor) nor discarded (it has no saved state), so when an untitled scene has changes, the error tells the caller to save it to an asset path with `save_scene_as` instead.
 
 The same applies to the Prefab open in Prefab Mode. With Auto Save off (a toggle in the Prefab Mode header), its changes stay unsaved (`PrefabStage.scene.isDirty`), and leaving Prefab Mode makes Unity ask whether to save them in the "Prefab Has Been Modified" dialog (Save / Discard Changes / Cancel), which blocks the Editor. Cancelling it does not cancel the operation: `/scene/create` still replaced the main scenes behind Prefab Mode. So the endpoints that leave Prefab Mode (`/prefab/close`, `/prefab/open`, even for the Prefab already open, `/scene/create`, `/scene/open`, `/tests/run`) return `400 Bad Request` while it has unsaved changes, checked before the loaded scenes, and the error tells the caller to save them with `save` (File/Save saves the Prefab in Prefab Mode) or to discard them with `/prefab/close` with `discardChanges`. With Auto Save on, the changes are saved as they are made, so the Prefab has none. Entering play mode keeps Prefab Mode and does not ask.
-Endpoints that save a new asset at a given path (`/scene/create`, `/scriptable-object/create`, `/animation-clip/create`, `/prefab/create`, `/timeline/create`) create any missing parent folders under `Assets/` first. A path outside `Assets/` or an asset that still cannot be saved returns `400 Bad Request` with the reason.
+Endpoints that save a new asset at a given path (`/scene/create`, `/scriptable-object/create`, `/animation-clip/create`, `/audio-mixer/create`, `/prefab/create`, `/timeline/create`) create any missing parent folders under `Assets/` first. A path outside `Assets/` or an asset that still cannot be saved returns `400 Bad Request` with the reason.
 
 ### Editor Control
 
@@ -675,6 +675,152 @@ Request body:
 ```json
 {"assetPath": "Assets/Animations/FadeIn.anim", "animatorRelativePath": "Root/Child", "componentType": "UnityEngine.UI.Image", "assemblyName": "UnityEngine.UI", "propertyName": "m_Color.a"}
 ```
+
+Response: `{"success": true}`
+
+### AudioMixer
+
+Create AudioMixer (`.mixer`) assets, edit their groups, effects, parameter values, exposed parameters and snapshots, and route AudioSources to groups. Unity has no public Editor API for editing mixers (`AudioMixerController`, `AudioMixerGroupController`, `AudioMixerEffectController`, `MixerEffectDefinitions` and their members are `internal`), so `AudioMixerControllerReflection` calls the same internal members the Audio Mixer window uses through reflection. The members were checked on Unity 2022.3 and 6000.3; if one is missing, the request fails with `400 Bad Request` and a "not supported" reason.
+
+Groups are identified by `group`: either a path from the master group (e.g. `Master/Music`) or a group name (e.g. `Music`). A path match is tried first; a name that matches several groups is rejected with the list of their paths. Effects are identified by `effectIndex`, the index in the group's effect list as `GET /audio-mixer` returns it (the group's Attenuation effect counts too). Snapshots are identified by name.
+
+Parameter values are the raw values `AudioMixer.SetFloat` takes, in the units `GET /audio-mixer` reports (volume in dB, pitch as a ratio where 1 is normal speed, effect parameters as `MixerEffectDefinitions` defines them). The Audio Mixer window multiplies some of them by `displayScale` (e.g. 1000 to show seconds as ms).
+
+Edits to the mixer are Undo-supported (one Undo step per request), followed by `EditorUtility.SetDirty` + `AssetDatabase.SaveAssets`.
+
+#### POST `/audio-mixer/create`
+Creates a mixer with a `Master` group and one snapshot (`AudioMixerController.CreateMixerControllerAtPath`, the same as Assets > Create > Audio Mixer). Missing parent folders are created. Returns 400 when the path does not end with `.mixer` or an asset already exists there.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer"}`
+
+Response: `{"success": true, "assetPath": "Assets/Audio/Main.mixer"}`
+
+#### GET `/audio-mixer?assetPath=Assets/Audio/Main.mixer`
+Returns the groups (depth-first from the master group) with their values and effects, the snapshots and the exposed parameters. Every `volume`, `pitch` and `values` array has one value per snapshot, in the order of `snapshots`.
+
+Response:
+```json
+{
+  "groups": [
+    {
+      "name": "Music", "path": "Master/Music", "volume": [-6.0], "pitch": [1.0],
+      "effects": [
+        {"index": 0, "name": "Attenuation", "sendTargetGroup": "", "sendTargetEffectIndex": -1, "parameters": []},
+        {
+          "index": 1, "name": "Lowpass", "sendTargetGroup": "", "sendTargetEffectIndex": -1,
+          "parameters": [
+            {"name": "Cutoff freq", "values": [800.0], "min": 10.0, "max": 22000.0, "units": "Hz", "displayScale": 1.0},
+            {"name": "Resonance", "values": [1.0], "min": 1.0, "max": 10.0, "units": "", "displayScale": 1.0}
+          ]
+        }
+      ]
+    }
+  ],
+  "snapshots": [{"name": "Snapshot", "isStartSnapshot": true}],
+  "exposedParameters": [{"name": "MusicCutoff", "groupPath": "Master/Music", "effectIndex": 1, "parameter": "Cutoff freq"}]
+}
+```
+
+- `effects[].parameters`: the parameters of the effect, plus `mix` for the send level of a Send effect, or the wet mix level of an effect with "Allow Wet Mixing" on. The Attenuation effect has none: its level is the group's `volume`
+- `effects[].sendTargetGroup` / `sendTargetEffectIndex`: for a Send effect, the group and the index of the Receive or Duck Volume effect it sends to (empty and -1 otherwise)
+- `exposedParameters[].effectIndex`: -1 for a group parameter
+- `exposedParameters[].parameter`: `volume`, `pitch`, `mix`, an effect parameter name, or `other` when the GUID matches none of them (`groupPath` is empty then)
+
+#### POST `/audio-mixer/group/add`
+Adds a child group with an Attenuation effect (`CreateNewGroup` + `AddChildToParent`). When the mixer has been opened in the Audio Mixer window, the group is also added to the current view; a mixer that has never been opened has no views yet, and the window shows every group when it creates them.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "groupName": "Music", "parentGroup": "Master"}`
+
+- `groupName`: required. Must not contain `/` and must be unique among its siblings (so paths stay unique)
+- `parentGroup`: optional, default is the master group
+
+Response: `{"success": true, "path": "Master/Music"}`
+
+#### POST `/audio-mixer/group/rename`
+Renames a group. The master group can be renamed too. Returns 400 when a sibling already has the name.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "group": "Master/Music", "newName": "Songs"}`
+
+Response: `{"success": true, "path": "Master/Songs"}`
+
+#### POST `/audio-mixer/group/remove`
+Removes a group with its child groups (`DeleteGroups`, the same as Delete in the Audio Mixer window): Send effects that send to the removed groups lose their target and stop exposing their send levels, and the parameters of the removed groups stop being exposed. Returns 400 for the master group.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "group": "Master/Music"}`
+
+Response: `{"success": true, "removedPaths": ["Master/Music", "Master/Music/BGM"]}`
+
+#### POST `/audio-mixer/effect/add`
+Adds an effect to a group, as Add Effect in the Audio Mixer window does (`InsertEffect` + `AssetDatabase.AddObjectToAsset` + `PreallocateGUIDs`).
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "group": "Master/Voice", "effect": "Send", "index": -1, "sendTargetGroup": "Master/Music", "sendTargetEffectIndex": -1}`
+
+- `effect`: required. An effect of `MixerEffectDefinitions.GetEffectList()` (built-in effects and audio plugins), case-insensitive. Attenuation cannot be added. An unknown name returns 400 with the list of effects that can be added
+- `index`: where to insert the effect (0 = first). Default -1: the end. Effects before the Attenuation effect are applied before the group's volume
+- `sendTargetGroup`: only for a Send effect; the group to send to. Default: no target
+- `sendTargetEffectIndex`: only for a Send effect; the index of a Receive or Duck Volume effect in `sendTargetGroup`. Default -1: the only such effect of that group (400 when it has none or several)
+
+A Send that would make a feedback loop (`AudioMixerController.WillChangeOfEffectTargetCauseFeedback`) returns 400 and leaves the group unchanged. A new Send's send level (`mix`) is -80 dB, which is silent.
+
+Response: `{"success": true, "effectIndex": 1}`
+
+#### POST `/audio-mixer/effect/remove`
+Removes an effect from a group (`AudioMixerController.RemoveEffect`, the same as Remove in the Audio Mixer window). Its exposed parameters stop being exposed. Removing a Receive or Duck Volume effect also clears the target of the Send effects that send to it and stops exposing their send levels. Returns 400 for the Attenuation effect.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "group": "Master/Music", "effectIndex": 1}`
+
+Response: `{"success": true, "effect": "Lowpass"}`
+
+#### POST `/audio-mixer/parameter/value`
+Sets the value of a parameter in one snapshot.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "group": "Master/Music", "effectIndex": -1, "parameter": "volume", "value": -6, "snapshot": "Paused"}`
+
+- `effectIndex`: -1 (default) for a group parameter, otherwise the index of the effect
+- `parameter`: for a group, `volume` (-80 dB to the Audio Mixer window's maximum, 20 dB) or `pitch` (0.01 to 10). For an effect, a parameter name of the effect (case-insensitive), or `mix` for its send or wet mix level (-80 to 0 dB)
+- `value`: required (the key must be present, since 0 is a valid value). A value out of the parameter's range returns 400
+- `snapshot`: default is the start snapshot
+
+Response: `{"success": true, "snapshot": "Paused", "value": -6.0}`
+
+#### POST `/audio-mixer/parameter/expose`
+Exposes a group's volume or pitch (`AddExposedParameter`), or an effect parameter, and names it, so runtime code can use `AudioMixer.SetFloat` / `GetFloat`. If the parameter is already exposed, it is renamed. Exposing and renaming are one Undo step. Returns 400 when another parameter already uses the name.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "group": "Master/Music", "effectIndex": -1, "parameter": "volume", "exposedName": "MusicVolume"}`
+
+- `effectIndex` and `parameter`: the same as for `/audio-mixer/parameter/value`
+
+Response: `{"success": true}`
+
+#### POST `/audio-mixer/parameter/unexpose`
+Stops exposing a parameter (`RemoveExposedParameter`). The parameter keeps its values. Returns 400 when no parameter is exposed under the name.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "exposedName": "MusicVolume"}`
+
+Response: `{"success": true}`
+
+#### POST `/audio-mixer/snapshot/add`
+Adds a snapshot copied from another one (`CloneNewSnapshotFromTarget`, as Duplicate in the Audio Mixer window does) and names it. The snapshot being edited in the Audio Mixer window stays as it was. Returns 400 when a snapshot already has the name.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "name": "Paused", "copyFrom": "Snapshot"}`
+
+- `copyFrom`: default is the start snapshot
+
+Response: `{"success": true, "copiedFrom": "Snapshot"}`
+
+#### POST `/audio-mixer/snapshot/remove`
+Removes a snapshot (`AudioMixerController.RemoveSnapshot`). When it is the start snapshot, the first remaining snapshot becomes the start snapshot first, since Unity would otherwise leave the start snapshot pointing at the removed one. Returns 400 for the last snapshot.
+
+Request body: `{"assetPath": "Assets/Audio/Main.mixer", "snapshot": "Paused"}`
+
+Response: `{"success": true, "startSnapshot": "Snapshot"}`
+
+#### POST `/audio-source/output/set`
+Sets `AudioSource.outputAudioMixerGroup` (Undo-supported via `Undo.RecordObject`; recorded as a prefab override for prefab instances). Works for objects in scenes and in Prefab Mode.
+
+Request body: `{"instanceId": 12345, "componentIndex": 0, "assetPath": "Assets/Audio/Main.mixer", "group": "Master/Music"}`
+
+- `componentIndex`: index used when the GameObject has several AudioSources (default: 0)
 
 Response: `{"success": true}`
 
@@ -1723,7 +1869,7 @@ A thin wrapper that is only responsible for MCP tool definitions. Each tool clas
   3. Exits with an error if neither is set
 - Logs go to stderr (stdout is reserved for the MCP protocol)
 
-### MCP Tools (57 tools total)
+### MCP Tools (106 tools total)
 
 To prevent AI agents from getting confused, each tool maps to a clearly distinct operation and overlap is eliminated.
 Each tool is defined as an `[McpServerTool]` method inside a `[McpServerToolType]` class.
@@ -1818,6 +1964,24 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 | `create_scriptable_object` | POST `/scriptable-object/create` | Create a new `.asset` from `typeName` + `assemblyName` |
 | `get_scriptable_object_properties` | GET `/scriptable-object/properties` | Get the top-level property list of an `.asset` file |
 | `set_scriptable_object_property` | POST `/scriptable-object/property` | Modify a specific property on an `.asset` file |
+
+#### AudioMixer (13)
+
+| Tool | API | Description |
+|------|-----|-------------|
+| `create_audio_mixer` | POST `/audio-mixer/create` | Create a `.mixer` asset with a Master group and one snapshot |
+| `get_audio_mixer` | GET `/audio-mixer` | Get the groups (with values and effects), snapshots and exposed parameters of a mixer |
+| `add_audio_mixer_group` | POST `/audio-mixer/group/add` | Add a child group to a mixer |
+| `rename_audio_mixer_group` | POST `/audio-mixer/group/rename` | Rename a group |
+| `remove_audio_mixer_group` | POST `/audio-mixer/group/remove` | Remove a group with its child groups |
+| `add_audio_mixer_effect` | POST `/audio-mixer/effect/add` | Add an effect (or a Send to another group) to a group |
+| `remove_audio_mixer_effect` | POST `/audio-mixer/effect/remove` | Remove an effect from a group |
+| `set_audio_mixer_parameter_value` | POST `/audio-mixer/parameter/value` | Set a group's volume or pitch, or an effect parameter, in a snapshot |
+| `expose_audio_mixer_parameter` | POST `/audio-mixer/parameter/expose` | Expose a group or effect parameter under a given name |
+| `unexpose_audio_mixer_parameter` | POST `/audio-mixer/parameter/unexpose` | Stop exposing a parameter |
+| `add_audio_mixer_snapshot` | POST `/audio-mixer/snapshot/add` | Add a snapshot copied from another one |
+| `remove_audio_mixer_snapshot` | POST `/audio-mixer/snapshot/remove` | Remove a snapshot |
+| `set_audio_source_output` | POST `/audio-source/output/set` | Route an AudioSource to a mixer group |
 
 #### Prefab (5)
 
@@ -2005,6 +2169,12 @@ component property list|set
 prefab create|instantiate|open|close|unpack
 scriptable-object create
 scriptable-object property list|set
+audio-mixer create|get
+audio-mixer group add|rename|remove
+audio-mixer effect add|remove
+audio-mixer parameter set|expose|unexpose
+audio-mixer snapshot add|remove
+audio-source set-output
 test run
 console logs|clear
 asset refresh

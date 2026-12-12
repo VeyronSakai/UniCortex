@@ -1,6 +1,7 @@
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.Handlers.AnimationClip;
+using UniCortex.Editor.Handlers.AudioMixer;
 using UniCortex.Editor.Handlers.Asset;
 using UniCortex.Editor.Handlers.Component;
 using UniCortex.Editor.Handlers.Console;
@@ -248,6 +249,33 @@ namespace UniCortex.Editor
             var removeAnimationCurveUseCase = new RemoveAnimationCurveUseCase(dispatcher, animationClipOps);
             var removeAnimationCurveHandler = new RemoveAnimationCurveHandler(removeAnimationCurveUseCase);
 
+            var audioMixerOps = new AudioMixerOperationsAdapter();
+
+            var createAudioMixerHandler =
+                new CreateAudioMixerHandler(new CreateAudioMixerUseCase(dispatcher, audioMixerOps));
+            var audioMixerHandler = new AudioMixerHandler(new GetAudioMixerUseCase(dispatcher, audioMixerOps));
+            var addAudioMixerGroupHandler =
+                new AddAudioMixerGroupHandler(new AddAudioMixerGroupUseCase(dispatcher, audioMixerOps));
+            var renameAudioMixerGroupHandler =
+                new RenameAudioMixerGroupHandler(new RenameAudioMixerGroupUseCase(dispatcher, audioMixerOps));
+            var removeAudioMixerGroupHandler =
+                new RemoveAudioMixerGroupHandler(new RemoveAudioMixerGroupUseCase(dispatcher, audioMixerOps));
+            var addAudioMixerEffectHandler =
+                new AddAudioMixerEffectHandler(new AddAudioMixerEffectUseCase(dispatcher, audioMixerOps));
+            var removeAudioMixerEffectHandler =
+                new RemoveAudioMixerEffectHandler(new RemoveAudioMixerEffectUseCase(dispatcher, audioMixerOps));
+            var setAudioMixerParameterValueHandler = new SetAudioMixerParameterValueHandler(
+                new SetAudioMixerParameterValueUseCase(dispatcher, audioMixerOps));
+            var exposeAudioMixerParameterHandler =
+                new ExposeAudioMixerParameterHandler(new ExposeAudioMixerParameterUseCase(dispatcher, audioMixerOps));
+            var unexposeAudioMixerParameterHandler = new UnexposeAudioMixerParameterHandler(
+                new UnexposeAudioMixerParameterUseCase(dispatcher, audioMixerOps));
+            var addAudioMixerSnapshotHandler =
+                new AddAudioMixerSnapshotHandler(new AddAudioMixerSnapshotUseCase(dispatcher, audioMixerOps));
+            var removeAudioMixerSnapshotHandler =
+                new RemoveAudioMixerSnapshotHandler(new RemoveAudioMixerSnapshotUseCase(dispatcher, audioMixerOps));
+            var setAudioSourceOutputHandler =
+                new SetAudioSourceOutputHandler(new SetAudioSourceOutputUseCase(dispatcher, audioMixerOps));
 
             var assetDbOps = new AssetDatabaseOperationsAdapter();
             var projectWindowOps = new ProjectWindowOperationsAdapter();
@@ -487,6 +515,19 @@ namespace UniCortex.Editor
             animationCurvesHandler.Register(router);
             setAnimationCurveHandler.Register(router);
             removeAnimationCurveHandler.Register(router);
+            createAudioMixerHandler.Register(router);
+            audioMixerHandler.Register(router);
+            addAudioMixerGroupHandler.Register(router);
+            renameAudioMixerGroupHandler.Register(router);
+            removeAudioMixerGroupHandler.Register(router);
+            addAudioMixerEffectHandler.Register(router);
+            removeAudioMixerEffectHandler.Register(router);
+            setAudioMixerParameterValueHandler.Register(router);
+            exposeAudioMixerParameterHandler.Register(router);
+            unexposeAudioMixerParameterHandler.Register(router);
+            addAudioMixerSnapshotHandler.Register(router);
+            removeAudioMixerSnapshotHandler.Register(router);
+            setAudioSourceOutputHandler.Register(router);
             assetRefreshHandler.Register(router);
             selectProjectWindowAssetHandler.Register(router);
             executeMenuItemHandler.Register(router);
