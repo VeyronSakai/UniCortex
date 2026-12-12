@@ -42,6 +42,7 @@ app.Add<GameViewViewTypeCommands>("game-view view-type");
 app.Add<SimulatorDeviceCommands>("game-view simulator device");
 app.Add<RecorderAllCommands>("recorder all");
 app.Add<MovieRecorderCommands>("recorder movie");
+app.Add<ProfilerCommands>("profiler");
 app.Add<InputKeyCommands>("input key");
 app.Add<InputTextCommands>("input text");
 app.Add<InputMouseCommands>("input mouse");

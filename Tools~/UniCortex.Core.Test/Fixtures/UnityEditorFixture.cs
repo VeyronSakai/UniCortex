@@ -23,6 +23,7 @@ public sealed class UnityEditorFixture
     public ProjectWindowUseCase ProjectWindowUseCase { get; }
     public MenuItemUseCase MenuItemUseCase { get; }
     public MovieRecordingUseCase MovieRecordingUseCase { get; }
+    public ProfilerUseCase ProfilerUseCase { get; }
     public SceneViewUseCase SceneViewUseCase { get; }
     public GameViewUseCase GameViewUseCase { get; }
 
@@ -46,6 +47,7 @@ public sealed class UnityEditorFixture
         ProjectWindowUseCase = provider.GetRequiredService<ProjectWindowUseCase>();
         MenuItemUseCase = provider.GetRequiredService<MenuItemUseCase>();
         MovieRecordingUseCase = provider.GetRequiredService<MovieRecordingUseCase>();
+        ProfilerUseCase = provider.GetRequiredService<ProfilerUseCase>();
         SceneViewUseCase = provider.GetRequiredService<SceneViewUseCase>();
         GameViewUseCase = provider.GetRequiredService<GameViewUseCase>();
 

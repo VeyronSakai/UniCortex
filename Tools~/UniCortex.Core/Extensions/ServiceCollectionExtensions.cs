@@ -46,6 +46,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ProjectWindowUseCase>();
         services.AddTransient<MenuItemUseCase>();
         services.AddTransient<MovieRecordingUseCase>();
+        services.AddTransient<ProfilerUseCase>();
 
         services.AddTransient<SceneViewUseCase>();
         services.AddTransient<GameViewUseCase>();

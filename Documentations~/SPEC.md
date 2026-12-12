@@ -1100,6 +1100,68 @@ Stops recording and writes the file out.
 
 Response: `{"outputPath": "/path/to/output.mp4"}`
 
+### Profiler
+
+Records with the Unity Profiler and summarizes what it recorded, so that agents can measure performance without reading the Profiler window. No additional package is needed.
+
+- Recording is switched through the Profiler window, the same way as its Record button (the internal `ProfilerWindow.SetRecordingEnabled`, called through reflection, in every open Profiler window). The window keeps its own recording state: it writes the state back to `ProfilerDriver.enabled` when it gets focus, restores the saved state when it opens, and stops recording when it closes. Setting `ProfilerDriver.enabled` alone would be undone and leave the Record button out of step
+- The target (Play Mode, Edit Mode, or a connected Player) is the one selected in the Profiler window and is not changed. With the Play Mode target, frames are recorded only in Play Mode
+- The Profiler keeps only the last frames (Preferences > Analysis > Profiler > Frame count, 300 by default); older frames are dropped
+
+#### POST `/profiler/recording/start`
+Opens the Profiler window if it is not open (without focusing it), clears the recorded frames, and starts recording.
+
+- Returns 400 if `ProfilerWindow.SetRecordingEnabled` is missing (an unsupported Unity version)
+
+Response: `{"target": "PlayMode"}`
+- `target`: `"PlayMode"`, `"EditMode"`, or `"Player"` (a Player connected to the Profiler)
+
+#### POST `/profiler/recording/stop`
+Stops recording, then saves the recorded frames when `savePath` is given. Stopping when not recording does nothing.
+
+Request body: `{"savePath": "Temp/capture.data"}`
+- `savePath`: optional. A `.data` file (the format the Profiler window loads), absolute or relative to the project root. Missing folders are created and an existing file is overwritten
+- Returns 400 without stopping if `savePath` does not end with `.data`
+- Returns 400 if there are no frames to save (recording has been stopped by then)
+
+Response: `{"savedPath": "/path/to/project/Temp/capture.data"}` (empty when the frames were not saved)
+
+#### GET `/profiler/summary?markerCount=10`
+Summarizes the main thread of the frames the Profiler keeps, including frames a person recorded in the Profiler window. It can be called while recording.
+
+- `markerCount`: optional. How many markers to list. Default 10. Returns 400 if it is not an integer or is less than 1
+- Returns 400 if no frames are recorded
+- Each frame is read with `ProfilerDriver.GetHierarchyFrameDataView` (main thread, samples with the same name under the same parent merged)
+- The CPU frame time is `frameTimeMs` of the frame. The p95 is by the nearest-rank method
+- The GC Alloc of a frame is the sum of the GC Alloc column over the top-level items, because the column of an item includes its children
+- Markers are added up by name over the whole hierarchy and all the frames, and sorted by total self time (then by name). `selfTimeMaxMs` is the largest self time in one frame, adding up a marker that appears under several parents. In Play Mode, `EditorLoop` is the Editor's own work outside the game
+
+Response:
+```json
+{
+  "isRecording": false,
+  "firstFrameIndex": 374,
+  "lastFrameIndex": 673,
+  "frameCount": 300,
+  "cpuFrameTimeAverageMs": 1.19,
+  "cpuFrameTimeP95Ms": 2.06,
+  "cpuFrameTimeMaxMs": 22.36,
+  "slowestFrameIndex": 672,
+  "gcAllocAverageBytes": 1056,
+  "gcAllocMaxBytes": 1056,
+  "gcAllocMaxFrameIndex": 374,
+  "markers": [
+    {
+      "name": "EditorLoop",
+      "selfTimeTotalMs": 284.66,
+      "selfTimePerFrameMs": 0.95,
+      "selfTimeMaxMs": 22.09,
+      "calls": 900
+    }
+  ]
+}
+```
+
 ### Input
 
 Device-level input dispatch via the Unity Input System package (`com.unity.inputsystem`). Queues device-level events using `InputSystem.QueueEvent()`. Requires Play mode. Only available when the Input System package is installed.
@@ -1559,7 +1621,7 @@ The MCP server and CLI share their common HTTP communication logic and service l
 
 The use case layer and HTTP infrastructure shared between the MCP server and CLI.
 
-- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
+- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
 - **Infrastructure**: `HttpRequestHandler`, `UnityServerUrlProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
@@ -1745,6 +1807,14 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 | `set_simulator_device` | POST `/game-view/simulator/device` | Select the simulated device and/or its rotation |
 | `get_screen_safe_area` | GET `/game-view/safe-area` | Get the screen size, safe area and cutouts of the Game view or the Simulator view |
 
+#### Profiler (3)
+
+| Tool | API | Description |
+|------|-----|-------------|
+| `start_profiler_recording` | POST `/profiler/recording/start` | Start recording with the Profiler through the Profiler window, clearing the frames recorded before |
+| `stop_profiler_recording` | POST `/profiler/recording/stop` | Stop recording, optionally saving the recorded frames to a `.data` file |
+| `get_profiler_summary` | GET `/profiler/summary` | Summarize the main thread of the recorded frames (CPU frame time, GC Alloc, markers with the most self time) |
+
 #### Input (6)
 
 | Tool | API | Description |
@@ -1790,6 +1860,7 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - `execute_menu_item` — A general escape hatch for edge cases that dedicated tools don't cover
 - `capture_game_view` / `capture_scene_view` — Required for multimodal AI agents to inspect state visually. Split by view so that the captured view is explicit: the Game View only in Play Mode, and the Scene View (including Prefab Mode) in any mode
 - `focus_scene_view` / `focus_game_view` — Switch the view the user sees in the Editor
+- `get_profiler_summary` — Returns a summary of the recorded frames instead of the frame data, which is too large to return. For details, `stop_profiler_recording` saves the frames to a `.data` file that a person can open in the Profiler window
 - Dedicated ScriptableObject tools — Edits `.asset` files with the same `SerializedProperty`-based vocabulary as components, providing a consistent API for agents. Editing files directly on the filesystem easily breaks format and loses Undo / Inspector reflection
 
 **Excluded:**
@@ -1871,6 +1942,7 @@ game-view size get|list|set|add
 game-view scale get|set
 game-view view-type get|set
 game-view simulator device list|set
+profiler start|stop|summary
 input key press
 input text type
 input mouse click|drag|move

@@ -17,6 +17,7 @@ using UniCortex.Editor.Handlers.SceneView;
 using UniCortex.Editor.Handlers.GameView;
 using UniCortex.Editor.Handlers.ProjectWindow;
 using UniCortex.Editor.Handlers.MovieRecorder;
+using UniCortex.Editor.Handlers.Profiler;
 using UniCortex.Editor.Handlers.Timeline;
 using UniCortex.Editor.Infrastructures;
 using UniCortex.Editor.Settings;
@@ -338,6 +339,17 @@ namespace UniCortex.Editor
             var stopMovieRecordingUseCase = new StopMovieRecordingUseCase(dispatcher, movieRecordingOps);
             var stopMovieRecorderHandler = new StopMovieRecorderHandler(stopMovieRecordingUseCase);
 
+            var profilerOps = new ProfilerOperationsAdapter();
+
+            var startProfilerRecordingUseCase = new StartProfilerRecordingUseCase(dispatcher, profilerOps);
+            var startProfilerRecordingHandler = new StartProfilerRecordingHandler(startProfilerRecordingUseCase);
+
+            var stopProfilerRecordingUseCase = new StopProfilerRecordingUseCase(dispatcher, profilerOps);
+            var stopProfilerRecordingHandler = new StopProfilerRecordingHandler(stopProfilerRecordingUseCase);
+
+            var getProfilerSummaryUseCase = new GetProfilerSummaryUseCase(dispatcher, profilerOps);
+            var getProfilerSummaryHandler = new GetProfilerSummaryHandler(getProfilerSummaryUseCase);
+
 #if UNICORTEX_INPUT_SYSTEM
             var inputSimOps = new InputOperationsAdapter();
             EditorApplication.playModeStateChanged += inputSimOps.OnPlayModeStateChanged;
@@ -491,6 +503,9 @@ namespace UniCortex.Editor
             removeMovieRecorderHandler.Register(router);
             startMovieRecorderHandler.Register(router);
             stopMovieRecorderHandler.Register(router);
+            startProfilerRecordingHandler.Register(router);
+            stopProfilerRecordingHandler.Register(router);
+            getProfilerSummaryHandler.Register(router);
 
             pressKeyHandler.Register(router);
             typeTextHandler.Register(router);

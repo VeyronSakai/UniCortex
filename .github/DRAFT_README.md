@@ -235,6 +235,14 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 | `start_movie_recorder` | Start recording with the specified Movie recorder (Play Mode only, requires com.unity.recorder) |
 | `stop_movie_recorder` | Stop recording and save the video file (requires com.unity.recorder) |
 
+#### Profiler
+
+| Tool | Description |
+|------|-------------|
+| `start_profiler_recording` | Start recording with the Unity Profiler through the Profiler window (opened if closed), clearing the frames recorded before. The target selected in the window (Play Mode, Edit Mode or a connected Player) is kept |
+| `stop_profiler_recording` | Stop recording, optionally saving the recorded frames to a `.data` file that the Profiler window can load |
+| `get_profiler_summary` | Summarize the main thread of the recorded frames: CPU frame time (average, p95, max and the slowest frame), GC Alloc per frame, and the markers with the most self time |
+
 #### Input
 
 | Tool | Description |
@@ -482,6 +490,14 @@ Component commands accept the fully-qualified component type name plus the defin
 | `recorder movie remove` | Remove a Movie recorder by index. Requires `com.unity.recorder`. |
 | `recorder movie start` | Start movie recording. Play Mode only; requires `com.unity.recorder`. |
 | `recorder movie stop` | Stop movie recording and save the output file. |
+
+#### `profiler`
+
+| Command | Description |
+| --- | --- |
+| `profiler start` | Start recording with the Unity Profiler through the Profiler window, clearing the frames recorded before. |
+| `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file (absolute or relative to the project root). |
+| `profiler summary` | Print the summary of the main thread of the recorded frames as JSON. `--marker-count` sets how many markers to list (default 10). |
 
 #### `timeline`, `timeline track`, `timeline track property`, `timeline clip`, `timeline clip property`
 
