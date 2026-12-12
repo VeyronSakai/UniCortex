@@ -35,10 +35,10 @@ namespace UniCortex.Editor.Handlers.GameObject
                 return;
             }
 
-            // Stops at the first invalid parameter. The variables are set first, since ?? may skip the later calls.
-            int? parentInstanceId = null, maxResults = null;
+            // Stops at the first invalid parameter. The later variables are set first, since ?? may skip their calls.
+            int? maxResults = null;
             bool? includeComponents = null;
-            var error = OptionalQueryParameters.ParseInt(context, ParentInstanceIdName, out parentInstanceId) ??
+            var error = OptionalQueryParameters.ParseInt(context, ParentInstanceIdName, out var parentInstanceId) ??
                         OptionalQueryParameters.ParseNonNegativeInt(context, MaxResultsName, out maxResults) ??
                         OptionalQueryParameters.ParseBool(context, IncludeComponentsName, out includeComponents);
             if (error != null)

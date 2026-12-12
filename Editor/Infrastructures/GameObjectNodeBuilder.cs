@@ -15,7 +15,7 @@ namespace UniCortex.Editor.Infrastructures
             var go = transform.gameObject;
 
             var children = new List<GameObjectNode>();
-            if (depth == null || depth.Value > 0)
+            if (depth is null or > 0)
             {
                 for (var i = 0; i < transform.childCount; i++)
                 {
