@@ -5,4 +5,10 @@
 
 .vscode/
 
+# Claude Code
+.claude/
 .mcp.json
+CLAUDE.md
+CLAUDE.md.meta
+CLAUDE.local.md
+CLAUDE.local.md.meta
