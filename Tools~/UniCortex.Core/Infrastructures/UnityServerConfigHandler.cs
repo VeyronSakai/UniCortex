@@ -21,9 +21,11 @@ public sealed class UnityServerConfigHandler(IUnityServerConfigProvider configPr
         "the Editor's server starts.";
 
     /// <summary>
-    /// The Editor creates a new token every time its server starts, which includes every domain reload, and it may
-    /// move to another port: when the Editor restarts, or when its port was taken while the domain reloaded.
-    /// HttpRequestHandler resends the same request until the server answers, so each attempt reads the file again.
+    /// The Editor's server gets a new token and a new port every time it starts, which includes every domain reload.
+    /// HttpRequestHandler resends the same request until the server answers, and this handler sits inside it, so it
+    /// runs for every attempt and each attempt reads the file again: while the domain reloads, attempts still go to
+    /// the old port and fail, and once the Editor has written the file, the next attempt goes to the new port, signed
+    /// with the new token.
     /// The address and the token come from one read, so that a request signed with a token is never sent to a port
     /// that the token was not issued for. A 401 is resent once if the file changed meanwhile, since the attempt may
     /// have read it just before the Editor replaced it.
