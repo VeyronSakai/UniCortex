@@ -34,6 +34,7 @@ namespace UniCortex.Editor
     internal static class EntryPoint
     {
         private const string PortKey = "UniCortex.Port";
+        private const string TokenKey = "UniCortex.Token";
 
         private const string TestResultJsonKey = "UniCortex.TestResultJson";
         private const string TestPendingResultsJsonKey = "UniCortex.TestPendingResultsJson";
@@ -71,15 +72,24 @@ namespace UniCortex.Editor
                 SessionState.SetInt(PortKey, port);
             }
 
+            // Kept across domain reloads like the port, so that clients keep working. A new Editor session gets a
+            // new one.
+            var token = SessionState.GetString(TokenKey, string.Empty);
+            if (string.IsNullOrEmpty(token))
+            {
+                token = CreateToken();
+                SessionState.SetString(TokenKey, token);
+            }
+
             var router = new RequestRouter();
 
             RegisterHandlers(router, dispatcher, playerLoopDispatcher, compilationPipeline);
 
-            var server = new HttpListenerServer(router, port);
+            var server = new HttpListenerServer(new RequestAccessGuard(router, token), port);
             try
             {
                 server.Start();
-                ServerUrlFile.Write(port);
+                ServerConfigFile.Write(ServerConfigFile.DefaultPath, port, token);
             }
             catch (System.Exception ex)
             {
@@ -604,9 +614,23 @@ namespace UniCortex.Editor
             return port;
         }
 
+        /// <summary>
+        /// 256 random bits as hex, from a cryptographic random number generator.
+        /// </summary>
+        private static string CreateToken()
+        {
+            var bytes = new byte[32];
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create())
+            {
+                random.GetBytes(bytes);
+            }
+
+            return System.BitConverter.ToString(bytes).Replace("-", string.Empty).ToLowerInvariant();
+        }
+
         private static void OnQuit()
         {
-            ServerUrlFile.Delete();
+            ServerConfigFile.Delete(ServerConfigFile.DefaultPath);
         }
 
         // Registers the callbacks that record the results of runs started through POST /tests/run.

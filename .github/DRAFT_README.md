@@ -55,11 +55,11 @@ Add the following MCP server configuration to your MCP client's settings file (e
 
 Replace `/path/to/your/unity/project` with the absolute path of your Unity project. After saving the configuration, restart the client to apply the changes.
 
-The MCP server reads the port number from `Library/UniCortex/config.json` (written automatically when Unity Editor starts) and connects to the HTTP server.
+The MCP server reads the URL and the session's token from `Library/UniCortex/config.json` (written automatically when Unity Editor starts) and connects to the HTTP server.
 
 No pre-build or tool installation is required. The MCP server is built and started automatically via `dotnet run`.
 
-Alternatively, you can specify the URL directly via the `UNICORTEX_URL` environment variable (takes priority over `UNICORTEX_PROJECT_PATH`):
+Alternatively, you can specify the URL directly via the `UNICORTEX_URL` environment variable (takes priority over `UNICORTEX_PROJECT_PATH`). The token is still read from `config.json` under `UNICORTEX_PROJECT_PATH`; without `UNICORTEX_PROJECT_PATH`, set the `UNICORTEX_TOKEN` environment variable too (the token changes when the Editor restarts):
 
 ```json
 {
@@ -319,6 +319,8 @@ The CLI resolves the Unity Editor endpoint in the following order:
 1. If `UNICORTEX_URL` is set, the CLI connects directly to that URL.
 2. Otherwise, it uses `UNICORTEX_PROJECT_PATH` to read `Library/UniCortex/config.json`, which is written when the Unity Editor starts.
 3. If neither is set, the CLI exits with an error.
+
+The CLI sends the session's token with each request: from `UNICORTEX_TOKEN` if it is set, otherwise from `config.json` under `UNICORTEX_PROJECT_PATH`.
 
 ### Choose how to run the CLI
 
@@ -677,6 +679,21 @@ public class CountGameObjects : ExtensionHandler
 
 > [!NOTE]
 > After adding or removing extensions, restart the MCP client (e.g., Claude Code) to refresh the tool list.
+
+## Security
+
+The HTTP server in the Unity Editor can run any code (`execute_csharp`), so it accepts requests only from the local clients of the user who runs the Editor:
+
+- It listens on `localhost` only, and rejects requests for another host (DNS rebinding) and requests from web pages (with an `Origin` header).
+- Every request must send the session's token in the `X-UniCortex-Token` header. The token is written to `Library/UniCortex/config.json` at Editor startup; on macOS and Linux, the file is readable by you only. The MCP server and the CLI send it for you. To call the REST API directly:
+
+  ```bash
+  URL=$(grep -o '"server_url":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
+  TOKEN=$(grep -o '"token":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
+  curl -H "X-UniCortex-Token: ${TOKEN}" "${URL}/editor/ping"
+  ```
+
+- On Windows, `config.json` keeps the permissions of the project folder. On a machine that other people use, keep the project in a folder that only you can write to.
 
 ## Architecture
 

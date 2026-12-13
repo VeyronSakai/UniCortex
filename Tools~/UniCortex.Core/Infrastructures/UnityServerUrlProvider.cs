@@ -1,13 +1,9 @@
-using System.Text.Json;
 using UniCortex.Core.Domains.Interfaces;
-using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Core.Infrastructures;
 
 public sealed class UnityServerUrlProvider : IUnityServerUrlProvider
 {
-    private static readonly JsonSerializerOptions s_jsonOptions = new() { IncludeFields = true };
-
     public string GetUrl()
     {
         // Priority 1: UNICORTEX_URL environment variable
@@ -27,7 +23,7 @@ public sealed class UnityServerUrlProvider : IUnityServerUrlProvider
                 "or set UNICORTEX_URL to the server URL directly.");
         }
 
-        var path = Path.Combine(projectPath, "Library", "UniCortex", "config.json");
+        var path = UnityServerConfigFile.GetPath(projectPath);
         if (!File.Exists(path))
         {
             throw new InvalidOperationException(
@@ -36,7 +32,7 @@ public sealed class UnityServerUrlProvider : IUnityServerUrlProvider
                 "or set UNICORTEX_URL to the server URL directly.");
         }
 
-        var config = JsonSerializer.Deserialize<UnityServerConfig>(File.ReadAllText(path), s_jsonOptions);
+        var config = UnityServerConfigFile.Read(path);
         if (string.IsNullOrEmpty(config?.server_url))
         {
             throw new InvalidOperationException(
