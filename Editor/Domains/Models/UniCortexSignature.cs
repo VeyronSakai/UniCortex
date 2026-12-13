@@ -19,11 +19,8 @@ namespace UniCortex.Editor.Domains.Models
         public static string CreateNonce()
         {
             var bytes = new byte[16];
-            using (var random = RandomNumberGenerator.Create())
-            {
-                random.GetBytes(bytes);
-            }
-
+            using var random = RandomNumberGenerator.Create();
+            random.GetBytes(bytes);
             return ToHex(bytes);
         }
 
@@ -67,18 +64,14 @@ namespace UniCortex.Editor.Domains.Models
 
         private static string Sign(string token, string message)
         {
-            using (var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(token)))
-            {
-                return ToHex(hmac.ComputeHash(Encoding.UTF8.GetBytes(message)));
-            }
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(token));
+            return ToHex(hmac.ComputeHash(Encoding.UTF8.GetBytes(message)));
         }
 
         private static string Hash(byte[] body)
         {
-            using (var sha256 = SHA256.Create())
-            {
-                return ToHex(sha256.ComputeHash(body ?? Array.Empty<byte>()));
-            }
+            using var sha256 = SHA256.Create();
+            return ToHex(sha256.ComputeHash(body ?? Array.Empty<byte>()));
         }
 
         private static string ToHex(byte[] bytes)
