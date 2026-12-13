@@ -84,12 +84,6 @@ UniCortex/
 - On macOS and Linux, the file is readable by its owner only (`600`), in a folder that only its owner can open (`700`), both set with `chmod` (libc, since Mono in Unity has no `File.SetUnixFileMode`). Permissions are checked only when a file is opened, so the folder is restricted first, and the token is written to a new temporary file that then replaces the old file with `rename`: the token is never in a file that someone else could have opened, and a client never reads a half-written file
 - On Windows, the file keeps the ACL that it inherits from the project folder. Whoever can write to the project can run code in the Editor anyway, by adding a script, so the token needs no stricter protection than the project; on a shared machine, keep the project in a folder that only you can write to
 
-### Settings (ScriptableSingleton)
-
-| Item | Default | Description |
-|------|---------|-------------|
-| AutoStart | true | Start the server automatically |
-
 ### Main-thread Dispatch
 
 Unity APIs can only be called from the main thread. Since `HttpListener` callbacks run on the thread pool, they are bridged like so:
