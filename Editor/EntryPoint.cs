@@ -32,16 +32,18 @@ namespace UniCortex.Editor
     [InitializeOnLoad]
     internal static class EntryPoint
     {
-        private const string PortKey = "UniCortex.Port";
+        // How many free ports the server tries before it gives up: another process can take a port between
+        // FindFreePort() and the start of the server.
+        private const int MaxStartAttempts = 3;
 
         private const string TestResultJsonKey = "UniCortex.TestResultJson";
         private const string TestPendingResultsJsonKey = "UniCortex.TestPendingResultsJson";
 
         static EntryPoint()
         {
-            // AssetImportWorkerProcess runs in a separate process with its own SessionState,
-            // so it would pick a new port via FindFreePort() and overwrite Library/UniCortex/config.json,
-            // causing the MCP server to connect to a port that doesn't belong to the main Editor.
+            // AssetImportWorkerProcess runs in a separate process, so it would start a server of its own and
+            // overwrite Library/UniCortex/config.json, causing the MCP server to connect to a port that doesn't
+            // belong to the main Editor.
             if (AssetDatabase.IsAssetImportWorkerProcess())
             {
                 return;
@@ -63,29 +65,45 @@ namespace UniCortex.Editor
         private static HttpListenerServer StartServer(IMainThreadDispatcher dispatcher,
             IPlayerLoopDispatcher playerLoopDispatcher, ICompilationPipeline compilationPipeline)
         {
-            var port = SessionState.GetInt(PortKey, 0);
-            if (port == 0)
-            {
-                port = FindFreePort();
-                SessionState.SetInt(PortKey, port);
-            }
-
-            // A new token every time the server starts, unlike the port: the port is free while the domain reloads,
-            // so a process of another OS account can listen on it and receive the token from clients that resend
-            // their requests. That token is then no longer valid. Clients read the token again for every attempt.
-            var token = CreateToken();
-
             var router = new RequestRouter();
 
             RegisterHandlers(router, dispatcher, playerLoopDispatcher, compilationPipeline);
 
-            var server = new HttpListenerServer(new RequestAccessGuard(router, token), port);
+            // A new free port every time the server starts, which includes every domain reload, rather than the port
+            // of the previous domain: clients read the address again for every attempt of a request, so they follow
+            // it, and a process that took the previous port while the domain reloaded cannot keep the server down.
+            HttpListenerServer server = null;
+            for (var attempt = 0; attempt < MaxStartAttempts; attempt++)
+            {
+                if (TryStartServer(router, FindFreePort(), out server))
+                {
+                    return server;
+                }
+            }
+
+            return server;
+        }
+
+        /// <summary>
+        /// Starts a server on the port, and returns false when it could not; the server returned then is not
+        /// running, so that stopping it is a no-op.
+        /// </summary>
+        private static bool TryStartServer(IRequestRouter router, int port, out HttpListenerServer server)
+        {
+            // A new token for every attempt to start the server. The port is free while the domain reloads, so a
+            // process of another OS account can listen on it and receive the token from clients that resend their
+            // requests; that token is then no longer valid. Likewise the token written for a port that turns out to
+            // be taken (and may have been sent there) must not be the one that the server on the next port accepts. Clients read the address and
+            // the token again for every attempt.
+            var token = CreateToken();
+            server = new HttpListenerServer(new RequestAccessGuard(router, token), port);
             try
             {
                 // Written before the server starts, so that the server never answers while the file still holds the
                 // previous token; a client that reads the new token early only finds the port closed, and resends.
                 ServerConfigFile.Write(ServerConfigFile.DefaultPath, port, token);
                 server.Start();
+                return true;
             }
             catch (System.Exception ex)
             {
@@ -93,9 +111,8 @@ namespace UniCortex.Editor
                 // whatever else holds the port.
                 ServerConfigFile.Delete(ServerConfigFile.DefaultPath);
                 Debug.LogError($"[UniCortex] Failed to start server on port {port}: {ex.Message}");
+                return false;
             }
-
-            return server;
         }
 
         private static void RegisterHandlers(RequestRouter router, IMainThreadDispatcher dispatcher,

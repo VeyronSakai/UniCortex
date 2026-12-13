@@ -4,7 +4,7 @@ using UniCortex.Core.Infrastructures;
 namespace UniCortex.Core.Test.Infrastructures;
 
 [TestFixture]
-public class UnityServerTokenProviderTest
+public class UnityServerConfigProviderTest
 {
     private string _projectPath = "";
 
@@ -22,33 +22,34 @@ public class UnityServerTokenProviderTest
     }
 
     [Test]
-    public void GetToken_ReturnsTokenInConfigFile()
+    public void GetConfig_ReturnsServerUrlAndTokenInConfigFile()
     {
         // Arrange
-        WriteConfig("{\"serverUrl\":\"http://localhost:54321\",\"token\":\"file-token\"}");
+        WriteConfig("{\"serverUrl\":\"http://127.0.0.1:54321\",\"token\":\"file-token\"}");
 
         // Act
-        var result = UnityServerTokenProvider.GetToken(_projectPath);
+        var result = UnityServerConfigProvider.GetConfig(_projectPath);
 
         // Assert
-        Assert.That(result, Is.EqualTo("file-token"));
+        Assert.That(result?.serverUrl, Is.EqualTo("http://127.0.0.1:54321"));
+        Assert.That(result?.token, Is.EqualTo("file-token"));
     }
 
     [Test]
-    public void GetToken_ReturnsNull_WhenConfigFileDoesNotExist()
+    public void GetConfig_ReturnsNull_WhenConfigFileDoesNotExist()
     {
         // Act
-        var result = UnityServerTokenProvider.GetToken(_projectPath);
+        var result = UnityServerConfigProvider.GetConfig(_projectPath);
 
         // Assert
         Assert.That(result, Is.Null);
     }
 
     [Test]
-    public void GetToken_ReturnsNull_WhenProjectPathIsNotSet()
+    public void GetConfig_ReturnsNull_WhenProjectPathIsNotSet()
     {
         // Act
-        var result = UnityServerTokenProvider.GetToken(null);
+        var result = UnityServerConfigProvider.GetConfig(null);
 
         // Assert
         Assert.That(result, Is.Null);
