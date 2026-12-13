@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using NUnit.Framework;
 using UniCortex.Editor.Domains.Models;
-using UniCortex.Editor.Settings;
+using UniCortex.Editor.Infrastructures;
 using UnityEngine;
 
 namespace UniCortex.Editor.Tests.Infrastructures

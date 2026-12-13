@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using UniCortex.Editor.Domains.Models;
 using UnityEngine;
 
-namespace UniCortex.Editor.Settings
+namespace UniCortex.Editor.Infrastructures
 {
     /// <summary>
     /// Writes Library/UniCortex/config.json (UnityServerConfig), from which the MCP server and the CLI read the

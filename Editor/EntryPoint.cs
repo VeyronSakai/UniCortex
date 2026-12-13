@@ -22,7 +22,6 @@ using UniCortex.Editor.Handlers.MovieRecorder;
 using UniCortex.Editor.Handlers.Profiler;
 using UniCortex.Editor.Handlers.Timeline;
 using UniCortex.Editor.Infrastructures;
-using UniCortex.Editor.Settings;
 using UniCortex.Editor.UseCases;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
