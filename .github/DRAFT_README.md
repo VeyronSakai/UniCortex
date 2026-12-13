@@ -669,7 +669,7 @@ The HTTP server in the Unity Editor can run any code (`execute_csharp`), so it a
   curl -H "X-UniCortex-Token: ${TOKEN}" "${URL}/editor/ping"
   ```
 
-- The MCP server and the CLI send requests only to a loopback address, whatever `serverUrl` the file names.
+- The MCP server and the CLI send requests only to `127.0.0.1`, whatever `serverUrl` the file names.
 
 ## Architecture
 
