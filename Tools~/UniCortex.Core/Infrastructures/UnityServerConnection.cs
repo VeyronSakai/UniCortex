@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 
@@ -16,10 +17,14 @@ internal static class UnityServerConnection
     /// </summary>
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
 
-    // SIO_TCP_INITIAL_RTO with TCP_INITIAL_RTO_UNSPECIFIED_RTT and TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS, as curl,
-    // libuv and Chromium set it.
+    // The names and values of mstcpip.h in the Windows SDK, which .NET does not define (neither IOControlCode nor
+    // SocketOptionName has them). curl, libuv and Chromium set the same values.
     private const int SioTcpInitialRto = unchecked((int)0x98000011);
-    private static readonly byte[] s_noSynRetransmissions = [0xFF, 0xFF, 0xFE, 0x00];
+    private const ushort TcpInitialRtoUnspecifiedRtt = ushort.MaxValue;
+    private const byte TcpInitialRtoNoSynRetransmissions = 0xFE;
+
+    private static readonly byte[] s_noSynRetransmissions =
+        CreateTcpInitialRtoParameters(TcpInitialRtoUnspecifiedRtt, TcpInitialRtoNoSynRetransmissions);
 
     /// <summary>
     /// The time limit is in the callback rather than in SocketsHttpHandler.ConnectTimeout: that one fails with
@@ -74,6 +79,18 @@ internal static class UnityServerConnection
             socket.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// The bytes of TCP_INITIAL_RTO_PARAMETERS, the input of SIO_TCP_INITIAL_RTO: USHORT Rtt, UCHAR
+    /// MaxSynRetransmissions, then one byte of padding, in the byte order of Windows (little-endian).
+    /// </summary>
+    internal static byte[] CreateTcpInitialRtoParameters(ushort rtt, byte maxSynRetransmissions)
+    {
+        var parameters = new byte[4];
+        BinaryPrimitives.WriteUInt16LittleEndian(parameters, rtt);
+        parameters[2] = maxSynRetransmissions;
+        return parameters;
     }
 
     private static void DisableSynRetransmissions(Socket socket)

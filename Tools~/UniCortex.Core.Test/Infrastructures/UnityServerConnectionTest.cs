@@ -49,6 +49,17 @@ public class UnityServerConnectionTest
     }
 
     [Test]
+    public void CreateTcpInitialRtoParameters_LaysOutTheStructOfWindows()
+    {
+        // Act
+        var parameters = UnityServerConnection.CreateTcpInitialRtoParameters(0xFFFF, 0xFE);
+
+        // Assert
+        // The bytes that curl passes for TCP_INITIAL_RTO_UNSPECIFIED_RTT and TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS.
+        Assert.That(parameters, Is.EqualTo(new byte[] { 0xFF, 0xFF, 0xFE, 0x00 }));
+    }
+
+    [Test]
     public void ConnectAsync_FailsWithTimedOut_WhenConnectionHangs()
     {
         // Arrange
