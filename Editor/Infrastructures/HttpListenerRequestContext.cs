@@ -27,6 +27,11 @@ namespace UniCortex.Editor.Infrastructures
             return _context.Request.QueryString[name];
         }
 
+        public string GetHeader(string name)
+        {
+            return _context.Request.Headers[name];
+        }
+
         public async Task<string> ReadBodyAsync()
         {
             using var reader = new StreamReader(_context.Request.InputStream, Encoding.UTF8);

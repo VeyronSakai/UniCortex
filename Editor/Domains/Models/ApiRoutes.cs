@@ -105,6 +105,9 @@ namespace UniCortex.Editor.Domains.Models
         public const string ProfilerSummary = "/profiler/summary";
         public const string ProfilerSettings = "/profiler/settings";
 
+        public const string CSharpReferences = "/csharp/references";
+        public const string CSharpExecute = "/csharp/execute";
+
         public const string ExtensionList = "/extensions/list";
         public const string ExtensionExecute = "/extensions/execute";
     }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
@@ -42,6 +43,19 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public string GetQueryParameter(string name)
         {
             _queryParameters.TryGetValue(name, out var value);
+            return value;
+        }
+
+        private readonly Dictionary<string, string> _headers = new(StringComparer.OrdinalIgnoreCase);
+
+        public void SetHeader(string name, string value)
+        {
+            _headers[name] = value;
+        }
+
+        public string GetHeader(string name)
+        {
+            _headers.TryGetValue(name, out var value);
             return value;
         }
 

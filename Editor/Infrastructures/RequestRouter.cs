@@ -10,6 +10,11 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class RequestRouter : IRequestRouter
     {
+        private const string OriginHeader = "Origin";
+
+        private const string WebPageRequestMessage =
+            "Requests with an Origin header are not accepted: web pages must not drive the Editor.";
+
         private readonly Dictionary<(HttpMethodType method, string path),
             Func<IRequestContext, CancellationToken, Task>> _handlers = new();
 
@@ -27,7 +32,16 @@ namespace UniCortex.Editor.Infrastructures
 
             try
             {
-                if (_handlers.TryGetValue((method, path), out var handler))
+                // Browsers add an Origin header to the requests that a web page sends, and other clients do not.
+                // A web page can send a simple POST to localhost without a CORS preflight, so it could otherwise
+                // drive the Editor (and run any code through /csharp/execute) while the user browses the web.
+                if (!string.IsNullOrEmpty(context.GetHeader(OriginHeader)))
+                {
+                    Debug.LogWarning($"[UniCortex] {method} {path} rejected: the request came from a web page.");
+                    await context.WriteResponseAsync(HttpStatusCodes.Forbidden,
+                        JsonUtility.ToJson(new ErrorResponse(WebPageRequestMessage)));
+                }
+                else if (_handlers.TryGetValue((method, path), out var handler))
                 {
                     await handler(context, cancellationToken);
                 }

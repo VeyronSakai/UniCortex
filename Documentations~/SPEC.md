@@ -64,6 +64,7 @@ UniCortex/
 ### Technical Elements
 
 - Listens on `http://localhost:<port>/` via `System.Net.HttpListener`
+- Rejects requests for a host other than `localhost:<port>` with `400` (`HttpListener` matches the `Host` header against its prefix), which blocks DNS rebinding, and requests from web pages with `403` (see API Endpoints)
 - The port is auto-assigned to a random free port at Editor startup (obtained with `TcpListener` port 0)
 - The port number is preserved across domain reloads via `SessionState` (it only changes when the Editor restarts)
 - Starts automatically at Editor startup using `[InitializeOnLoad]`
@@ -116,6 +117,7 @@ Request/response JSON serialization uses DTO classes.
 
 Responses are always `application/json; charset=utf-8`.
 On error: an HTTP status code plus `{"error": "message"}`.
+Requests with an `Origin` header get `403 Forbidden` before they are routed. Browsers add the header to the requests that a web page sends, and other clients (the MCP server, the CLI, `curl`) do not. A web page can send a simple `POST` to `localhost` without a CORS preflight, so it could otherwise drive the Editor, and run any code through `/csharp/execute`, while the user browses the web. The server needs no token: any process of the user can already run code in the Editor by writing a script into the project (see #332 for other OS users on a shared machine).
 An exception that a handler does not answer itself is answered by the router: an `ArgumentException` with `400 Bad Request` and `Invalid request: <message>`, any other exception with `500 Internal Server Error` and `Internal server error: <exception type>: <message>` (e.g. `Internal server error: InvalidOperationException: Failed to duplicate GameObject 'Cube'.`). The message is included so that the caller can tell why the request failed without reading the Unity Console; the full exception, with its stack trace, is also logged to the Console.
 If the server is stopped while handling a request (e.g. by a domain reload), it answers `503 Service Unavailable`. The request has not been run in that case: requests and the server stop both run on the main thread, and the server waits (up to 10 seconds) for the response of a request that has run to be written before it closes.
 The client resends a request until the server answers: on a refused connection, a 503, a dropped connection, an empty response, or a response that is not JSON (every response written by a request handler is JSON; a non-JSON one, such as a `400` written by the listener itself while it is closing, means the request never reached a handler). It stops resending after an hour, e.g. when the Editor is not running.
@@ -1805,6 +1807,53 @@ Request body:
 
 Response: `{"success": true}`
 
+### C# Execution
+
+Runs C# code in the Editor, for what the dedicated endpoints do not cover. The code is compiled on the client side (UniCortex.Core) with Roslyn, so that the Unity package needs no compiler, writes no files and causes no domain reload. A client compiles code in three steps:
+
+1. `GET /csharp/references` lists the assembly files loaded in the Editor.
+2. The client compiles the code against them into an assembly in memory. The assembly defines `public static string UniCortexScript.Run()` (in the global namespace, `CSharpScriptEntryPoint`), which runs the code and returns the string it returns.
+3. `POST /csharp/execute` sends the assembly, which the Editor loads and runs.
+
+The code runs like any other request: once at a time, on the main thread, in Edit Mode and Play Mode. Code that blocks the main thread cannot be stopped, as with any request: the Editor does not respond until the code returns, and the client waits until the caller cancels the request (see API Endpoints). A loaded assembly cannot be unloaded on Mono, so it stays in memory until the next domain reload. A compilation or domain reload that the code starts (e.g. by writing a script and calling `AssetDatabase.Refresh()`) runs after the response.
+
+#### GET `/csharp/references`
+
+Returns the files of the assemblies loaded in the Editor (`AppDomain.GetAssemblies()`), one per assembly name, without dynamic assemblies and assemblies loaded from bytes (e.g. by earlier `/csharp/execute` requests).
+
+Response: `{"assemblyPaths": ["/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents/Managed/UnityEngine/UnityEngine.CoreModule.dll", "..."]}`
+
+#### POST `/csharp/execute`
+
+Loads an assembly with `Assembly.Load(byte[])` and runs its `UniCortexScript.Run()`.
+
+Request body: `{"assembly": "<the assembly, Base64-encoded>"}`
+
+Response:
+```json
+{
+  "result": "Main Camera (10500)",
+  "logs": [{"type": "Log", "message": "Found 1 camera"}],
+  "exception": ""
+}
+```
+
+- The code runs in its own Undo group (`Undo.IncrementCurrentGroup` / `Undo.CollapseUndoOperations`), so that one Undo reverts what it recorded through the Undo API. The group is not named (`Undo.SetCurrentGroupName` would add an Undo step even for code that records nothing, which a later Undo would revert instead of the change before it); Unity names the step after the last operation recorded
+- `result`: the string that the code returned. The code returns a string, so that it decides the format and the size of what comes back (e.g. names and `GetInstanceID()` to pass to other endpoints). Empty when the code returned nothing or `null`, or threw
+- `logs`: the logs emitted on the main thread while the code ran (`Application.logMessageReceived`), with their type (`Log`, `Warning`, `Error`, `Assert`, `Exception`) and message
+- `exception`: the exception that the code threw, with its stack trace (`Exception.ToString()`). The stack trace has no line numbers: Mono reads no debug symbols for an assembly loaded from bytes. Empty when the code returned. It is part of a `200` response, so that the logs emitted before it are returned with it
+- Returns 400 if `assembly` is missing, is not Base64 or not an assembly, or has no `public static string UniCortexScript.Run()`
+
+#### Compiling in UniCortex.Core
+
+`CSharpScriptCompiler` compiles the code with Roslyn (`Microsoft.CodeAnalysis.CSharp`) as C# 9, the version of Unity 2022.3, with `unsafe` allowed:
+
+- The code is C# statements, which become the body of `Run()`. It may start with `using` directives, which are placed outside the method, and may `return` a string (`return null;` is added after it). Returning any other type is a compile error (`CS0029`), so the code converts the value itself
+- Implicit `using` directives: `System`, `System.Collections.Generic`, `System.Linq`, `UnityEngine`, `UnityEngine.SceneManagement`, `UnityEditor`, `UnityEditor.SceneManagement`, plus the aliases `Object = UnityEngine.Object` and `Random = UnityEngine.Random`, which would otherwise be ambiguous between `System` and `UnityEngine`. An alias that the code declares itself replaces the implicit one
+- `#line` directives map compile errors back to the code as it was sent, as `(line,column): error CSxxxx: message`. Errors outside the code (e.g. after an unbalanced brace) have no position
+- The assembly gets a new name each time, since the loaded assemblies stay in the Editor
+- `CSharpUseCase` returns the returned string as it is, followed by the logs (`Logs:` and one `[type] message` line per log) if there are any. When the code returned nothing and logged nothing, it returns `The code ran and returned nothing.` It throws with the compile errors, or with the exception and the logs emitted before it
+
 ### Extension
 
 List and execute user-defined Extensions. Implementing a class derived from `ExtensionHandler` on the Unity Editor side automatically registers it for discovery.
@@ -1868,8 +1917,8 @@ The MCP server and CLI share their common HTTP communication logic and service l
 
 The use case layer and HTTP infrastructure shared between the MCP server and CLI.
 
-- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
-- **Infrastructure**: `HttpRequestHandler`, `UnityServerUrlProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
+- **Use case layer**: `CSharpUseCase`, `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
+- **Infrastructure**: `CSharpScriptCompiler` (Roslyn, `Microsoft.CodeAnalysis.CSharp`), `HttpRequestHandler`, `UnityServerUrlProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
 Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
@@ -1899,7 +1948,7 @@ A thin wrapper that is only responsible for MCP tool definitions. Each tool clas
   3. Exits with an error if neither is set
 - Logs go to stderr (stdout is reserved for the MCP protocol)
 
-### MCP Tools (106 tools total)
+### MCP Tools (107 tools total)
 
 To prevent AI agents from getting confused, each tool maps to a clearly distinct operation and overlap is eliminated.
 Each tool is defined as an `[McpServerTool]` method inside a `[McpServerToolType]` class.
@@ -2113,6 +2162,14 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 | `stop_timeline` | POST `/timeline/stop` | Stop Timeline playback (requires com.unity.timeline) |
 | `evaluate_timeline` | POST `/timeline/evaluate` | Evaluate a Timeline at the specified time without playing it (requires com.unity.timeline) |
 
+#### C# Execution (1)
+
+| Tool | API | Description |
+|------|-----|-------------|
+| `execute_csharp` | GET `/csharp/references` + POST `/csharp/execute` | Compile C# statements against the assemblies loaded in the Editor and run them on the main thread; returns the string that the code returned and the logs, or the compile errors or the exception |
+
+`execute_csharp` is annotated `ReadOnly = false` and `Destructive = true`, so that clients can keep auto-approving the read-only tools while asking before each call. Its description tells agents to prefer the dedicated tools for prefab, serialized property and Timeline edits, which go through `SerializedObject` / `Undo` and record prefab overrides and dirty state correctly.
+
 #### Extension (dynamic)
 
 Extensions are discovered dynamically from the Unity Editor's `GET /extensions/list` when the MCP server starts. They are integrated with the existing static tools via `WithListToolsHandler` / `WithCallToolHandler`.
@@ -2125,6 +2182,7 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - `remove_component` — Symmetric with `add_component`. Undo-supported, so it's safe to remove
 - Separation of `find_game_objects` and `get_component_properties` — The former returns GameObject summaries (type list only); the latter returns details for a specific component. This avoids returning a flood of properties at once
 - `execute_menu_item` — A general escape hatch for edge cases that dedicated tools don't cover
+- `execute_csharp` — Covers the operations that have no dedicated tool (materials, lighting, build settings, …). Without it, an agent writes a temporary Editor script, waits for the domain reload, runs it and deletes it. It is always available, with no setting to turn it on: an agent can already run any code by writing an Editor script or a shell command, so a switch would only add setup work (the official Unity CLI's `eval` cannot be disabled either, for the same reason). What it does add is a way for other parties to run code through the HTTP server, which the server blocks: requests from web pages and DNS rebinding are rejected (see API Endpoints)
 - `capture_game_view` / `capture_scene_view` — Required for multimodal AI agents to inspect state visually. Split by view so that the captured view is explicit: the Game View only in Play Mode, and the Scene View (including Prefab Mode) in any mode
 - `focus_scene_view` / `focus_game_view` — Switch the view the user sees in the Editor
 - `get_profiler_summary` — Returns a summary of the recorded frames instead of the frame data, which is too large to return. For details, `stop_profiler_recording` saves the frames to a `.data` file that a person can open in the Profiler window. One tool summarizes markers, counters and call stacks, so that agents read what Deep Profile, Profiler Modules and Call Stacks recorded without the Profiler window
@@ -2132,7 +2190,6 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - Dedicated ScriptableObject tools — Edits `.asset` files with the same `SerializedProperty`-based vocabulary as components, providing a consistent API for agents. Editing files directly on the filesystem easily breaks format and loses Undo / Inspector reflection
 
 **Excluded:**
-- `execute_csharp` (arbitrary C# execution) — High security risk. Most edge cases are covered by `execute_menu_item`
 - `get_editor_status` — Not needed as an MCP tool. Exists as a REST API (`GET /editor/status`) for internal polling
 - Dedicated Material / shader tools — Shader files can be edited directly through the filesystem by agents
 - `find_assets` — Agents can search the filesystem directly
@@ -2227,6 +2284,7 @@ timeline track list|add|remove|bind
 timeline track property list|set
 timeline clip add|remove|modify
 timeline clip property list|set
+csharp execute
 extension list|execute
 ```
 

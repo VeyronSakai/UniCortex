@@ -59,5 +59,6 @@ app.Add<TimelineTrackCommands>("timeline track");
 app.Add<TimelineTrackPropertyCommands>("timeline track property");
 app.Add<TimelineClipCommands>("timeline clip");
 app.Add<TimelineClipPropertyCommands>("timeline clip property");
+app.Add<CSharpCommands>("csharp");
 app.Add<ExtensionCommands>("extension");
 app.Run(args);

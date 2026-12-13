@@ -14,6 +14,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
     internal sealed class HttpListenerServerTest
     {
         private const string SlowRoute = "/test/slow";
+        private const string PingRoute = "/test/ping";
 
         private HttpListenerServer _server;
         private HttpClient _client;
@@ -68,6 +69,54 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Assert
             using var response = responseTask.GetAwaiter().GetResult();
             Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        }
+
+        [Test]
+        public void Start_RejectsRequestsForAnotherHost()
+        {
+            // Arrange
+            // DNS rebinding makes a web page send requests to localhost with the page's own host in Host.
+            var called = false;
+            _server = StartServerWithPingRoute(() => called = true);
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+            request.Headers.Host = $"example.com:{_port}";
+
+            // Act
+            using var response = Task.Run(() => _client.SendAsync(request)).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.IsFalse(called);
+        }
+
+        [Test]
+        public void Start_RejectsRequestsWithOriginHeader()
+        {
+            // Arrange
+            var called = false;
+            _server = StartServerWithPingRoute(() => called = true);
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+            request.Headers.Add("Origin", "https://example.com");
+
+            // Act
+            using var response = Task.Run(() => _client.SendAsync(request)).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.IsFalse(called);
+        }
+
+        private HttpListenerServer StartServerWithPingRoute(Action onRequest)
+        {
+            var router = new RequestRouter();
+            router.Register(HttpMethodType.Get, PingRoute, (context, _) =>
+            {
+                onRequest();
+                return context.WriteResponseAsync(HttpStatusCodes.Ok, "{}");
+            });
+            var server = new HttpListenerServer(router, _port);
+            server.Start();
+            return server;
         }
 
         private static int FindFreePort()
