@@ -17,6 +17,9 @@ namespace UniCortex.Editor.Handlers.CSharp
             _useCase = useCase;
         }
 
+        /// <summary>
+        /// Registers POST /csharp/execute.
+        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Post, ApiRoutes.CSharpExecute, HandleAsync);

@@ -10,6 +10,9 @@ namespace UniCortex.Editor.Domains.Models
         /// </summary>
         public string type;
 
+        /// <summary>
+        /// The logged message, without its stack trace.
+        /// </summary>
         public string message;
 
         public CSharpLogEntry(string type, string message)

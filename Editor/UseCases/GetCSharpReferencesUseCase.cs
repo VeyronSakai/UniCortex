@@ -16,6 +16,9 @@ namespace UniCortex.Editor.UseCases
             _operations = operations;
         }
 
+        /// <summary>
+        /// Returns the paths of the assembly files loaded in the Editor, to compile code against.
+        /// </summary>
         public async Task<List<string>> ExecuteAsync(CancellationToken cancellationToken = default)
         {
             return await _dispatcher.RunOnMainThreadAsync(() => _operations.GetReferencePaths(), cancellationToken);

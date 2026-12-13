@@ -47,8 +47,14 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         private sealed class LogRecorder
         {
+            /// <summary>
+            /// The logs collected so far, in the order they were emitted.
+            /// </summary>
             public List<CSharpLogEntry> Logs { get; } = new();
 
+            /// <summary>
+            /// Subscribed to Application.logMessageReceived while the code runs.
+            /// </summary>
             public void OnLogMessageReceived(string message, string stackTrace, LogType type)
             {
                 Logs.Add(new CSharpLogEntry(type.ToString(), message));

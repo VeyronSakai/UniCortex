@@ -20,7 +20,9 @@ public static class CSharpScriptCompiler
     /// </summary>
     public const string CodeFileName = "code";
 
-    // The C# version of Unity 2022.3, so that code accepted here also compiles in the user's own scripts.
+    /// <summary>
+    /// The C# version of Unity 2022.3, so that code accepted here also compiles in the user's own scripts.
+    /// </summary>
     private static readonly CSharpParseOptions s_parseOptions = new(LanguageVersion.CSharp9);
 
     private static readonly CSharpCompilationOptions s_compilationOptions = new(

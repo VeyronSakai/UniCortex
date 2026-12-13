@@ -9,6 +9,7 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class CSharpScriptOperationsAdapter : ICSharpScriptOperations
     {
+        /// <inheritdoc />
         public List<string> GetReferencePaths()
         {
             var names = new HashSet<string>();
@@ -31,6 +32,7 @@ namespace UniCortex.Editor.Infrastructures
             return paths;
         }
 
+        /// <inheritdoc />
         public ExecuteCSharpResponse Execute(byte[] assembly)
         {
             Assembly loaded;

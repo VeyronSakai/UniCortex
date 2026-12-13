@@ -16,6 +16,9 @@ namespace UniCortex.Editor.Handlers.CSharp
             _useCase = useCase;
         }
 
+        /// <summary>
+        /// Registers GET /csharp/references.
+        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Get, ApiRoutes.CSharpReferences, HandleAsync);

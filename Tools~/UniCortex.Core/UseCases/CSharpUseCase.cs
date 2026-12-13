@@ -27,8 +27,10 @@ public class CSharpUseCase(IUnityEditorClient client)
         "Random = UnityEngine.Random"
     ];
 
-    // Writes null values, so that a code returning null shows "result": null, and leaves quotes and non-ASCII
-    // characters unescaped, so that names stay readable.
+    /// <summary>
+    /// Writes null values, so that a code returning null shows "result": null, and leaves quotes and non-ASCII
+    /// characters unescaped, so that names stay readable.
+    /// </summary>
     private static readonly JsonSerializerOptions s_resultJsonOptions = new()
     {
         IncludeFields = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -72,8 +74,10 @@ public class CSharpUseCase(IUnityEditorClient client)
         }, s_resultJsonOptions);
     }
 
-    // The Editor sends a returned string as it is and any other value as JSON, which is embedded as JSON rather than
-    // as a string full of escaped quotes.
+    /// <summary>
+    /// The Editor sends a returned string as it is and any other value as JSON, which is embedded as JSON rather than
+    /// as a string full of escaped quotes.
+    /// </summary>
     private static object? ParseResult(string result, string resultType)
     {
         if (resultType == typeof(string).FullName)

@@ -16,6 +16,9 @@ namespace UniCortex.Editor.UseCases
             _operations = operations;
         }
 
+        /// <summary>
+        /// Loads the compiled assembly and runs its code on the main thread.
+        /// </summary>
         public async Task<ExecuteCSharpResponse> ExecuteAsync(byte[] assembly,
             CancellationToken cancellationToken = default)
         {
