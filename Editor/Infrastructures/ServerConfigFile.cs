@@ -40,6 +40,9 @@ namespace UniCortex.Editor.Infrastructures
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var json = JsonUtility.ToJson(new UnityServerConfig(HttpListenerServer.GetUrl(port), token));
+            // Windows too: keeping the ACL inherited from the project would be enough only against accounts that can
+            // write to the project, which can run code by adding a script anyway. An account that can only read the
+            // project could still read the token, and the token alone lets it run code.
             if (Application.platform == RuntimePlatform.WindowsEditor)
             {
                 WriteReadableByOwnerOnlyOnWindows(path, json);
