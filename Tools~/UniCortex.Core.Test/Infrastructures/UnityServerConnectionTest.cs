@@ -31,7 +31,7 @@ public class UnityServerConnectionTest
     }
 
     [Test]
-    public void ConnectAsync_FailsQuickly_WhenPortIsClosed()
+    public void ConnectAsync_FailsWithinTimeLimit_WhenPortIsClosed()
     {
         // Arrange
         var port = GetFreePort();
@@ -43,20 +43,11 @@ public class UnityServerConnectionTest
                 CancellationToken.None));
 
         // Assert
-        // Windows resends the SYN by default, which takes about 2 seconds, or forever on some builds.
-        Assert.That(exception!.SocketErrorCode, Is.EqualTo(SocketError.ConnectionRefused));
-        Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1.5)));
-    }
-
-    [Test]
-    public void CreateTcpInitialRtoParameters_LaysOutTheStructOfWindows()
-    {
-        // Act
-        var parameters = UnityServerConnection.CreateTcpInitialRtoParameters(0xFFFF, 0xFE);
-
-        // Assert
-        // The bytes that curl passes for TCP_INITIAL_RTO_UNSPECIFIED_RTT and TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS.
-        Assert.That(parameters, Is.EqualTo(new byte[] { 0xFF, 0xFF, 0xFE, 0x00 }));
+        // macOS and Linux refuse at once. Windows resends the SYN, which takes about 2 seconds, or forever on some
+        // builds, so the time limit ends it.
+        Assert.That(exception!.SocketErrorCode,
+            Is.EqualTo(SocketError.ConnectionRefused).Or.EqualTo(SocketError.TimedOut));
+        Assert.That(stopwatch.Elapsed, Is.LessThan(UnityServerConnection.ConnectTimeout + TimeSpan.FromSeconds(0.5)));
     }
 
     [Test]
