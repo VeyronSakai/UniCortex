@@ -14,8 +14,8 @@ public static class ServiceCollectionExtensions
         services.AddTransient<EditorDialogWatchHandler>();
         services.AddTransient<HttpRequestHandler>();
         services.AddTransient<IUnityServerUrlProvider, UnityServerUrlProvider>();
-        services.AddTransient<IUnityServerTokenProvider, UnityServerTokenProvider>();
-        services.AddTransient<UnityServerTokenHandler>();
+        services.AddTransient<IUnityServerConfigProvider, UnityServerConfigProvider>();
+        services.AddTransient<UnityServerConfigHandler>();
         var httpClientBuilder = services.AddHttpClient(HttpClientNames.UniCortex, client =>
         {
             // How long a request takes cannot be known in advance (e.g. a platform switch or a menu item in a large
@@ -30,7 +30,7 @@ public static class ServiceCollectionExtensions
         }
 
         httpClientBuilder.AddHttpMessageHandler<HttpRequestHandler>();
-        httpClientBuilder.AddHttpMessageHandler<UnityServerTokenHandler>();
+        httpClientBuilder.AddHttpMessageHandler<UnityServerConfigHandler>();
 
         services.AddTransient<IUnityEditorClient, UnityEditorClient>();
         services.AddTransient<IUnityEditorProcessProvider, UnityEditorProcessProvider>();
