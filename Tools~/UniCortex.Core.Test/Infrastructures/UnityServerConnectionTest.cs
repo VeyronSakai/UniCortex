@@ -48,22 +48,6 @@ public class UnityServerConnectionTest
         Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1.5)));
     }
 
-    [TestCase("127.0.0.1", true)]
-    [TestCase("127.1.2.3", true)]
-    [TestCase("::1", true)]
-    [TestCase("localhost", true)]
-    [TestCase("LOCALHOST", true)]
-    [TestCase("192.168.0.1", false)]
-    [TestCase("example.com", false)]
-    public void IsLoopback_TellsLoopbackHosts(string host, bool expected)
-    {
-        // Act
-        var isLoopback = UnityServerConnection.IsLoopback(new DnsEndPoint(host, 80));
-
-        // Assert
-        Assert.That(isLoopback, Is.EqualTo(expected));
-    }
-
     [Test]
     public void ConnectAsync_FailsWithTimedOut_WhenConnectionHangs()
     {

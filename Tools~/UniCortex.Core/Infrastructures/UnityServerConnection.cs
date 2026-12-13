@@ -37,7 +37,7 @@ internal static class UnityServerConnection
 
     /// <summary>
     /// The same as the default connection of SocketsHttpHandler, except for the time limit, and that on Windows the
-    /// SYN to a loopback address is not resent after the port answers with RST. Windows resends it by default, which
+    /// SYN is not resent after the port answers with RST. Windows resends it by default, which
     /// delays the refusal by about 2 seconds, and on some builds (seen on Windows 11 25H2, build 26200.9711) the
     /// connection never completes after that, not even when the port is open again. Resending only helps when a
     /// packet is lost on a network, which does not happen on loopback; HttpRequestHandler resends the request instead.
@@ -50,7 +50,8 @@ internal static class UnityServerConnection
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
         {
-            if (OperatingSystem.IsWindows() && IsLoopback(endPoint))
+            // Every connection goes to the Editor's server, which UnityServerUrlProvider limits to 127.0.0.1.
+            if (OperatingSystem.IsWindows())
             {
                 DisableSynRetransmissions(socket);
             }
@@ -73,12 +74,6 @@ internal static class UnityServerConnection
             socket.Dispose();
             throw;
         }
-    }
-
-    internal static bool IsLoopback(DnsEndPoint endPoint)
-    {
-        return string.Equals(endPoint.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-               (IPAddress.TryParse(endPoint.Host, out var address) && IPAddress.IsLoopback(address));
     }
 
     private static void DisableSynRetransmissions(Socket socket)
