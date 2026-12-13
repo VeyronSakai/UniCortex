@@ -59,24 +59,6 @@ The MCP server reads the URL and the session's token from `Library/UniCortex/con
 
 No pre-build or tool installation is required. The MCP server is built and started automatically via `dotnet run`.
 
-Alternatively, you can specify the URL directly via the `UNICORTEX_URL` environment variable (takes priority over `UNICORTEX_PROJECT_PATH`). The token is still read from `config.json` under `UNICORTEX_PROJECT_PATH`; without `UNICORTEX_PROJECT_PATH`, set the `UNICORTEX_TOKEN` environment variable too (the token changes when the Editor restarts):
-
-```json
-{
-  "mcpServers": {
-    "Unity": {
-      "type": "stdio",
-      "command": "bash",
-      "args": ["-c", "dotnet run --project ${UNICORTEX_PROJECT_PATH}/Library/PackageCache/com.veyron-sakai.uni-cortex@*/Tools~/UniCortex.Mcp/"],
-      "env": {
-        "UNICORTEX_PROJECT_PATH": "/path/to/your/unity/project",
-        "UNICORTEX_URL": "http://localhost:12345"
-      }
-    }
-  }
-}
-```
-
 ### Available MCP Tools
 
 The MCP server exposes the following built-in tools.
@@ -314,13 +296,7 @@ Use this mode when you want to control Unity Editor directly from a terminal. As
 
 ### Connection settings
 
-The CLI resolves the Unity Editor endpoint in the following order:
-
-1. If `UNICORTEX_URL` is set, the CLI connects directly to that URL.
-2. Otherwise, it uses `UNICORTEX_PROJECT_PATH` to read `Library/UniCortex/config.json`, which is written when the Unity Editor starts.
-3. If neither is set, the CLI exits with an error.
-
-The CLI sends the session's token with each request: from `UNICORTEX_TOKEN` if it is set, otherwise from `config.json` under `UNICORTEX_PROJECT_PATH`.
+The CLI reads the Unity Editor's URL and the session's token from `Library/UniCortex/config.json` under `UNICORTEX_PROJECT_PATH`, which is written when the Unity Editor starts. If `UNICORTEX_PROJECT_PATH` is not set, the CLI exits with an error.
 
 ### Choose how to run the CLI
 

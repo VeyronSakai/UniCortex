@@ -7,22 +7,14 @@ public sealed class UnityServerTokenProvider : IUnityServerTokenProvider
     /// <inheritdoc />
     public string? GetToken()
     {
-        return GetToken(
-            Environment.GetEnvironmentVariable("UNICORTEX_TOKEN"),
-            Environment.GetEnvironmentVariable("UNICORTEX_PROJECT_PATH"));
+        return GetToken(Environment.GetEnvironmentVariable("UNICORTEX_PROJECT_PATH"));
     }
 
     /// <summary>
-    /// The token from UNICORTEX_TOKEN if it is set (for clients that set only UNICORTEX_URL), otherwise from
-    /// Library/UniCortex/config.json in the project; null when neither has one.
+    /// The token in Library/UniCortex/config.json of the project; null when the file does not exist or has none.
     /// </summary>
-    internal static string? GetToken(string? environmentToken, string? projectPath)
+    internal static string? GetToken(string? projectPath)
     {
-        if (!string.IsNullOrEmpty(environmentToken))
-        {
-            return environmentToken;
-        }
-
         if (string.IsNullOrEmpty(projectPath))
         {
             return null;

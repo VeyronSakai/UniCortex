@@ -28,40 +28,27 @@ public class UnityServerTokenProviderTest
         WriteConfig("{\"serverUrl\":\"http://localhost:54321\",\"token\":\"file-token\"}");
 
         // Act
-        var result = UnityServerTokenProvider.GetToken(null, _projectPath);
+        var result = UnityServerTokenProvider.GetToken(_projectPath);
 
         // Assert
         Assert.That(result, Is.EqualTo("file-token"));
     }
 
     [Test]
-    public void GetToken_PrefersEnvironmentToken()
-    {
-        // Arrange
-        WriteConfig("{\"serverUrl\":\"http://localhost:54321\",\"token\":\"file-token\"}");
-
-        // Act
-        var result = UnityServerTokenProvider.GetToken("environment-token", _projectPath);
-
-        // Assert
-        Assert.That(result, Is.EqualTo("environment-token"));
-    }
-
-    [Test]
     public void GetToken_ReturnsNull_WhenConfigFileDoesNotExist()
     {
         // Act
-        var result = UnityServerTokenProvider.GetToken(null, _projectPath);
+        var result = UnityServerTokenProvider.GetToken(_projectPath);
 
         // Assert
         Assert.That(result, Is.Null);
     }
 
     [Test]
-    public void GetToken_ReturnsNull_WhenNeitherIsSet()
+    public void GetToken_ReturnsNull_WhenProjectPathIsNotSet()
     {
         // Act
-        var result = UnityServerTokenProvider.GetToken(null, null);
+        var result = UnityServerTokenProvider.GetToken(null);
 
         // Assert
         Assert.That(result, Is.Null);

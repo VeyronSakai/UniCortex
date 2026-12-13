@@ -20,9 +20,9 @@ namespace UniCortex.Editor.Infrastructures
             "Requests with an Origin header are not accepted: web pages must not drive the Editor.";
 
         private static readonly string s_invalidTokenMessage =
-            $"Requests without a valid {UniCortexHttpHeaders.Token} header are not accepted. The MCP server and " +
-            "the CLI read the token from Library/UniCortex/config.json; set UNICORTEX_TOKEN when only " +
-            "UNICORTEX_URL is set.";
+            $"Requests without a valid {UniCortexHttpHeaders.Token} header are not accepted. The token is in " +
+            "Library/UniCortex/config.json, where the MCP server and the CLI read it, and changes when the Editor " +
+            "restarts.";
 
         private readonly IRequestRouter _router;
         private readonly string _token;

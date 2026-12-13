@@ -6,21 +6,12 @@ public sealed class UnityServerUrlProvider : IUnityServerUrlProvider
 {
     public string GetUrl()
     {
-        // Priority 1: UNICORTEX_URL environment variable
-        var url = Environment.GetEnvironmentVariable("UNICORTEX_URL");
-        if (url is not null)
-        {
-            return url;
-        }
-
-        // Priority 2: UNICORTEX_PROJECT_PATH environment variable
         var projectPath = Environment.GetEnvironmentVariable("UNICORTEX_PROJECT_PATH");
         if (projectPath is null)
         {
             throw new InvalidOperationException(
-                "Neither UNICORTEX_URL nor UNICORTEX_PROJECT_PATH environment variable is set. " +
-                "Set UNICORTEX_PROJECT_PATH to your Unity project path, " +
-                "or set UNICORTEX_URL to the server URL directly.");
+                "UNICORTEX_PROJECT_PATH environment variable is not set. " +
+                "Set it to your Unity project path.");
         }
 
         var path = UnityServerConfigFile.GetPath(projectPath);
@@ -28,8 +19,7 @@ public sealed class UnityServerUrlProvider : IUnityServerUrlProvider
         {
             throw new InvalidOperationException(
                 $"UniCortex config file not found: {path}. " +
-                "Make sure the Unity project is open and UniCortex is running, " +
-                "or set UNICORTEX_URL to the server URL directly.");
+                "Make sure the Unity project is open and UniCortex is running.");
         }
 
         var config = UnityServerConfigFile.Read(path);
@@ -37,8 +27,7 @@ public sealed class UnityServerUrlProvider : IUnityServerUrlProvider
         {
             throw new InvalidOperationException(
                 $"serverUrl is missing or empty in {path}. " +
-                "Make sure the Unity project is open and UniCortex is running, " +
-                "or set UNICORTEX_URL to the server URL directly.");
+                "Make sure the Unity project is open and UniCortex is running.");
         }
 
         return config.serverUrl;
