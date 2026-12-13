@@ -25,7 +25,7 @@ public class UnityServerTokenProviderTest
     public void GetToken_ReturnsTokenInConfigFile()
     {
         // Arrange
-        WriteConfig("{\"server_url\":\"http://localhost:54321\",\"token\":\"file-token\"}");
+        WriteConfig("{\"serverUrl\":\"http://localhost:54321\",\"token\":\"file-token\"}");
 
         // Act
         var result = UnityServerTokenProvider.GetToken(null, _projectPath);
@@ -38,7 +38,7 @@ public class UnityServerTokenProviderTest
     public void GetToken_PrefersEnvironmentToken()
     {
         // Arrange
-        WriteConfig("{\"server_url\":\"http://localhost:54321\",\"token\":\"file-token\"}");
+        WriteConfig("{\"serverUrl\":\"http://localhost:54321\",\"token\":\"file-token\"}");
 
         // Act
         var result = UnityServerTokenProvider.GetToken("environment-token", _projectPath);

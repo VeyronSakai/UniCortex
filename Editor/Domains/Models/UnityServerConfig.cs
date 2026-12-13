@@ -13,16 +13,16 @@ namespace UniCortex.Editor.Domains.Models
         /// <summary>
         /// The server's URL, e.g. "http://localhost:54321".
         /// </summary>
-        public string server_url;
+        public string serverUrl;
 
         /// <summary>
         /// The token that every request sends in the X-UniCortex-Token header. It changes when the Editor restarts.
         /// </summary>
         public string token;
 
-        public UnityServerConfig(string server_url, string token)
+        public UnityServerConfig(string serverUrl, string token)
         {
-            this.server_url = server_url;
+            this.serverUrl = serverUrl;
             this.token = token;
         }
     }

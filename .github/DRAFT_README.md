@@ -688,7 +688,7 @@ The HTTP server in the Unity Editor can run any code (`execute_csharp`), so it a
 - Every request must send the session's token in the `X-UniCortex-Token` header. The token is written to `Library/UniCortex/config.json` at Editor startup; on macOS and Linux, the file is readable by you only. The MCP server and the CLI send it for you. To call the REST API directly:
 
   ```bash
-  URL=$(grep -o '"server_url":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
+  URL=$(grep -o '"serverUrl":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
   TOKEN=$(grep -o '"token":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
   curl -H "X-UniCortex-Token: ${TOKEN}" "${URL}/editor/ping"
   ```

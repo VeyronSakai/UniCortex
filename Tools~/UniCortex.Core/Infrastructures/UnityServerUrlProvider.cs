@@ -33,14 +33,14 @@ public sealed class UnityServerUrlProvider : IUnityServerUrlProvider
         }
 
         var config = UnityServerConfigFile.Read(path);
-        if (string.IsNullOrEmpty(config?.server_url))
+        if (string.IsNullOrEmpty(config?.serverUrl))
         {
             throw new InvalidOperationException(
-                $"server_url is missing or empty in {path}. " +
+                $"serverUrl is missing or empty in {path}. " +
                 "Make sure the Unity project is open and UniCortex is running, " +
                 "or set UNICORTEX_URL to the server URL directly.");
         }
 
-        return config.server_url;
+        return config.serverUrl;
     }
 }

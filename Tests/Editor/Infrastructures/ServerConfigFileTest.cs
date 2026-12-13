@@ -37,7 +37,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
             // Assert
             var config = JsonUtility.FromJson<UnityServerConfig>(File.ReadAllText(_path));
-            Assert.AreEqual("http://localhost:54321", config.server_url);
+            Assert.AreEqual("http://localhost:54321", config.serverUrl);
             Assert.AreEqual("test-token", config.token);
             Assert.IsFalse(File.Exists(_path + ".tmp"));
         }

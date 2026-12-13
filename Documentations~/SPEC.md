@@ -76,7 +76,7 @@ UniCortex/
 
 ### Config File
 
-`Library/UniCortex/config.json` contains the server URL and the session's token (e.g. `{"server_url":"http://localhost:54321","token":"<64 hex digits>"}`).
+`Library/UniCortex/config.json` contains the server URL and the session's token (e.g. `{"serverUrl":"http://localhost:54321","token":"<64 hex digits>"}`).
 
 - Project-specific (under `Library/`), so multiple Unity instances remain isolated
 - `Library/` is typically gitignored, so the file is not committed
@@ -2367,7 +2367,7 @@ When creating or modifying a UseCase class, always create a corresponding unit t
 
 ```bash
 # Read the URL and the token from Library/UniCortex/config.json
-URL=$(grep -o '"server_url":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
+URL=$(grep -o '"serverUrl":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
 TOKEN=$(grep -o '"token":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
 
 # You can also call the API directly with curl
