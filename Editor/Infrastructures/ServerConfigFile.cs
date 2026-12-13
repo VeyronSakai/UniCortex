@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Threading;
 using UniCortex.Editor.Domains.Models;
 using UnityEngine;
 
@@ -22,6 +23,13 @@ namespace UniCortex.Editor.Infrastructures
         /// rwx------ (0700) for the folder of the file.
         /// </summary>
         private const uint OwnerOnlyDirectoryMode = 0b111_000_000;
+
+        /// <summary>
+        /// Up to about one second in all, on the main thread while the server starts.
+        /// </summary>
+        private const int ReplaceAttempts = 20;
+
+        private const int ReplaceRetryIntervalMilliseconds = 50;
 
         /// <summary>
         /// Library/UniCortex/config.json of the open project.
@@ -109,11 +117,32 @@ namespace UniCortex.Editor.Infrastructures
                 // Replaces the file in one step, so a client never finds it missing. ReplaceFile keeps the ACL of
                 // the replaced file, which restricting the folder has already reduced to the owner's entry it
                 // inherits: icacls applies the folder's new inheritable entries to the files in it.
-                File.Replace(temporaryPath, path, null);
+                ReplaceWithRetries(temporaryPath, path);
             }
             else
             {
                 File.Move(temporaryPath, path);
+            }
+        }
+
+        /// <summary>
+        /// Replacing the file fails while another process has it open without FileShare.Delete, such as a scanner
+        /// of an antivirus, or a client of an earlier version that reads the token. The file is then tried again for
+        /// a short time, since the server does not start without it. A failed replace leaves both files unchanged.
+        /// </summary>
+        private static void ReplaceWithRetries(string temporaryPath, string path)
+        {
+            for (var attempt = 1;; attempt++)
+            {
+                try
+                {
+                    File.Replace(temporaryPath, path, null);
+                    return;
+                }
+                catch (IOException) when (attempt < ReplaceAttempts)
+                {
+                    Thread.Sleep(ReplaceRetryIntervalMilliseconds);
+                }
             }
         }
 

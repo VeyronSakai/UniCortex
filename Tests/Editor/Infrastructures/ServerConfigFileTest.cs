@@ -44,6 +44,25 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
+        public void Write_ReplacesFile_WhenAnotherProcessHoldsItOpenForAWhile()
+        {
+            // Arrange
+            // A reader that does not share deletion, as clients of earlier versions or antivirus scanners open the
+            // file. On Windows the file cannot be replaced until it is closed.
+            ServerConfigFile.Write(_path, 54321, "old-token");
+            var reader = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var closing = System.Threading.Tasks.Task.Delay(200).ContinueWith(_ => reader.Dispose());
+
+            // Act
+            ServerConfigFile.Write(_path, 54321, "new-token");
+
+            // Assert
+            closing.Wait();
+            var config = JsonUtility.FromJson<UnityServerConfig>(File.ReadAllText(_path));
+            Assert.AreEqual("new-token", config.token);
+        }
+
+        [Test]
         public void Write_MakesFileAndFolderAccessibleByOwnerOnly_OnMacOSAndLinux()
         {
             // Arrange
