@@ -6,8 +6,15 @@ namespace UniCortex.Editor.Domains.Models
     public static class UniCortexHttpHeaders
     {
         /// <summary>
-        /// Carries the token of the Editor session (see UnityServerConfig.token). Every request must send it.
+        /// Carries a new random value for every attempt of a request (see UniCortexSignature.CreateNonce). Every
+        /// request must send it, and the server accepts each value once.
         /// </summary>
-        public const string Token = "X-UniCortex-Token";
+        public const string Nonce = "X-UniCortex-Nonce";
+
+        /// <summary>
+        /// Carries the signature of a request (UniCortexSignature.SignRequest), which every request must send, and of
+        /// the response to it (UniCortexSignature.SignResponse), which clients check before they trust the response.
+        /// </summary>
+        public const string Signature = "X-UniCortex-Signature";
     }
 }

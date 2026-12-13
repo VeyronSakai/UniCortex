@@ -11,6 +11,8 @@ namespace UniCortex.Editor.Infrastructures
     internal sealed class HttpListenerRequestContext : IRequestContext
     {
         private readonly HttpListenerContext _context;
+        private Task<string> _body;
+        private Func<int, byte[], string> _computeSignature;
 
         public HttpListenerRequestContext(HttpListenerContext context)
         {
@@ -22,6 +24,8 @@ namespace UniCortex.Editor.Infrastructures
 
         public string Path => _context.Request.Url.AbsolutePath;
 
+        public string PathAndQuery => _context.Request.RawUrl;
+
         public string GetQueryParameter(string name)
         {
             return _context.Request.QueryString[name];
@@ -32,10 +36,13 @@ namespace UniCortex.Editor.Infrastructures
             return _context.Request.Headers[name];
         }
 
-        public async Task<string> ReadBodyAsync()
+        /// <summary>
+        /// Read once and kept: RequestAccessGuard reads the body to check the request's signature before the handler
+        /// reads it.
+        /// </summary>
+        public Task<string> ReadBodyAsync()
         {
-            using var reader = new StreamReader(_context.Request.InputStream, Encoding.UTF8);
-            return await reader.ReadToEndAsync();
+            return _body ??= ReadBodyFromStreamAsync();
         }
 
         public async Task WriteResponseAsync(int statusCode, string json)
@@ -45,6 +52,10 @@ namespace UniCortex.Editor.Infrastructures
             response.ContentType = "application/json; charset=utf-8";
             var buffer = Encoding.UTF8.GetBytes(json);
             response.ContentLength64 = buffer.Length;
+            if (_computeSignature != null)
+            {
+                response.Headers[UniCortexHttpHeaders.Signature] = _computeSignature(statusCode, buffer);
+            }
 
             try
             {
@@ -56,5 +67,15 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
+        public void SignResponses(Func<int, byte[], string> computeSignature)
+        {
+            _computeSignature = computeSignature;
+        }
+
+        private async Task<string> ReadBodyFromStreamAsync()
+        {
+            using var reader = new StreamReader(_context.Request.InputStream, Encoding.UTF8);
+            return await reader.ReadToEndAsync();
+        }
     }
 }

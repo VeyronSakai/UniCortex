@@ -213,7 +213,7 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 |------|-------------|
 | `execute_csharp` | Run C# statements on the Editor's main thread (Edit or Play Mode) and return the string that the code returned and the logs, or the compile errors or the exception. For what the dedicated tools don't cover, e.g. materials, lighting or build settings |
 
-The code may start with `using` directives and `return` a string, which comes back as it is (any other type is a compile error, so the code formats the value itself); common namespaces (`System`, `System.Linq`, `UnityEngine`, `UnityEditor`, …) are imported. It is compiled in memory by the MCP server or the CLI, so it writes no files and causes no domain reload, and one Undo reverts what it recorded with the Undo API. The tool is marked destructive, so MCP clients that auto-approve read-only tools still ask before running code. The Editor's HTTP server only accepts requests on the loopback address that carry the session's token, and rejects requests from web pages (with an `Origin` header).
+The code may start with `using` directives and `return` a string, which comes back as it is (any other type is a compile error, so the code formats the value itself); common namespaces (`System`, `System.Linq`, `UnityEngine`, `UnityEditor`, …) are imported. It is compiled in memory by the MCP server or the CLI, so it writes no files and causes no domain reload, and one Undo reverts what it recorded with the Undo API. The tool is marked destructive, so MCP clients that auto-approve read-only tools still ask before running code. The Editor's HTTP server only accepts requests on the loopback address that are signed with the session's token, and rejects requests from web pages (with an `Origin` header).
 
 #### View
 
@@ -661,14 +661,7 @@ public class CountGameObjects : ExtensionHandler
 The HTTP server in the Unity Editor can run any code (`execute_csharp`), so it accepts requests only from the local clients of the user who runs the Editor:
 
 - It listens on the loopback address `127.0.0.1` only, and rejects requests for another host (DNS rebinding) and requests from web pages (with an `Origin` header).
-- Every request must send the session's token in the `X-UniCortex-Token` header. The token is written to `Library/UniCortex/config.json`, which is readable by you only, and changes every time the server starts (including every domain reload). The MCP server and the CLI send it for you. To call the REST API directly:
-
-  ```bash
-  URL=$(grep -o '"serverUrl":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
-  TOKEN=$(grep -o '"token":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
-  curl -H "X-UniCortex-Token: ${TOKEN}" "${URL}/editor/ping"
-  ```
-
+- Every request must be signed with the session's token, which is written to `Library/UniCortex/config.json`, readable by you only, and changes every time the server starts (including every domain reload). The token itself is never sent, and the server signs its responses too: the MCP server and the CLI trust only signed responses, so another process that takes the server's port while the domain reloads can neither learn the token nor answer in the Editor's place.
 - The MCP server and the CLI send requests only to `127.0.0.1`, whatever `serverUrl` the file names.
 
 ## Architecture

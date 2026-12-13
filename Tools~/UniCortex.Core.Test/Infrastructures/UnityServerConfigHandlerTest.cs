@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using NUnit.Framework;
 using UniCortex.Core.Domains.Interfaces;
 using UniCortex.Core.Infrastructures;
@@ -11,39 +12,61 @@ public class UnityServerConfigHandlerTest
 {
     private const string OldUrl = "http://127.0.0.1:50001";
     private const string NewUrl = "http://127.0.0.1:50002";
+    private const string OldToken = "old-token";
+    private const string NewToken = "new-token";
 
     [Test]
-    public async ValueTask SendAsync_AddsTokenHeader()
+    public async ValueTask SendAsync_SignsRequestWithoutSendingToken()
     {
         // Arrange
-        var inner = new RecordingHandler();
-        using var client = CreateClient(new FakeConfigProvider(OldUrl, "test-token"), inner);
+        var server = new FakeServer();
+        using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
 
         // Act
-        using var response = await client.GetAsync($"{OldUrl}/ping");
+        using var response = await client.PostAsync($"{OldUrl}/csharp/execute",
+            new StringContent("{\"code\":\"x\"}", Encoding.UTF8, "application/json"));
 
         // Assert
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "test-token" }));
-        Assert.That(inner.Uris, Is.EqualTo(new[] { $"{OldUrl}/ping" }));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(server.SignedWith, Is.EqualTo(new[] { OldToken }));
+        Assert.That(server.RawHeaders.Single(), Does.Not.Contain(OldToken));
     }
 
     [Test]
-    public async ValueTask SendAsync_SendsCurrentToken_WhenRequestIsResent()
+    public async ValueTask SendAsync_SendsNewNonce_WhenRequestIsResent()
     {
         // Arrange
-        // HttpRequestHandler resends the same request after a domain reload, which gives the server a new token.
-        var configProvider = new FakeConfigProvider(OldUrl, "old-token");
-        var inner = new RecordingHandler();
-        using var invoker = CreateInvoker(configProvider, inner);
+        var server = new FakeServer();
+        using var invoker = CreateInvoker(new FakeConfigProvider(OldUrl, OldToken), server);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
-        configProvider.Token = "new-token";
 
         // Act
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
 
         // Assert
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", "new-token" }));
+        Assert.That(server.Nonces, Has.Count.EqualTo(2));
+        Assert.That(server.Nonces[0], Is.Not.EqualTo(server.Nonces[1]));
+    }
+
+    [Test]
+    public async ValueTask SendAsync_SignsWithCurrentToken_WhenRequestIsResent()
+    {
+        // Arrange
+        // HttpRequestHandler resends the same request after a domain reload, which gives the server a new token.
+        var configProvider = new FakeConfigProvider(OldUrl, OldToken);
+        var server = new FakeServer();
+        using var invoker = CreateInvoker(configProvider, server);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
+        (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
+        configProvider.Token = NewToken;
+        server.Token = NewToken;
+
+        // Act
+        (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
+
+        // Assert
+        Assert.That(server.SignedWith, Is.EqualTo(new[] { OldToken, NewToken }));
     }
 
     [Test]
@@ -52,56 +75,121 @@ public class UnityServerConfigHandlerTest
         // Arrange
         // The Editor restarted, or its port was taken while the domain reloaded: the new token is valid only at the
         // new port, and another process may listen on the old one.
-        var configProvider = new FakeConfigProvider(OldUrl, "old-token");
-        var inner = new RecordingHandler();
-        using var invoker = CreateInvoker(configProvider, inner);
+        var configProvider = new FakeConfigProvider(OldUrl, OldToken);
+        var server = new FakeServer();
+        using var invoker = CreateInvoker(configProvider, server);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/editor/status?verbose=true");
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
         configProvider.Url = NewUrl;
-        configProvider.Token = "new-token";
+        configProvider.Token = NewToken;
+        server.Token = NewToken;
 
         // Act
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
 
         // Assert
-        Assert.That(inner.Uris,
+        Assert.That(server.Uris,
             Is.EqualTo(new[] { $"{OldUrl}/editor/status?verbose=true", $"{NewUrl}/editor/status?verbose=true" }));
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", "new-token" }));
+        Assert.That(server.SignedWith, Is.EqualTo(new[] { OldToken, NewToken }));
     }
 
     [Test]
-    public async ValueTask SendAsync_SendsNoTokenToOldAddress_WhenConfigFileIsGone()
+    public void SendAsync_SendsUnsignedRequestToOldAddress_WhenConfigFileIsGone()
     {
         // Arrange
         // The Editor quit and deleted the file, and another process may listen on its port.
-        var configProvider = new FakeConfigProvider(OldUrl, "old-token");
-        var inner = new RecordingHandler();
-        using var invoker = CreateInvoker(configProvider, inner);
+        var configProvider = new FakeConfigProvider(OldUrl, OldToken) { Exists = false };
+        var server = new FakeServer();
+        using var invoker = CreateInvoker(configProvider, server);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
-        (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
-        configProvider.Exists = false;
 
-        // Act
-        (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
-
-        // Assert
-        Assert.That(inner.Uris, Is.EqualTo(new[] { $"{OldUrl}/ping", $"{OldUrl}/ping" }));
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", null }));
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(() => invoker.SendAsync(request, CancellationToken.None));
+        Assert.That(server.Uris, Is.EqualTo(new[] { $"{OldUrl}/ping" }));
+        Assert.That(server.SignedWith, Is.EqualTo(new string?[] { null }));
     }
 
     [Test]
-    public async ValueTask SendAsync_SendsNoToken_WhenServerUrlIsNotLoopback()
+    public void SendAsync_SendsUnsignedRequest_WhenServerUrlIsNotLoopback()
     {
         // Arrange
-        var inner = new RecordingHandler();
-        using var client = CreateClient(new FakeConfigProvider("http://192.168.0.10:50001", "test-token"), inner);
+        var server = new FakeServer();
+        using var invoker = CreateInvoker(new FakeConfigProvider("http://192.168.0.10:50001", OldToken), server);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
+
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(() => invoker.SendAsync(request, CancellationToken.None));
+        Assert.That(server.Uris, Is.EqualTo(new[] { $"{OldUrl}/ping" }));
+        Assert.That(server.SignedWith, Is.EqualTo(new string?[] { null }));
+    }
+
+    [Test]
+    public void SendAsync_Throws_WhenResponseIsNotSigned()
+    {
+        // Arrange
+        // Another process holds the port and answers in the Editor's place.
+        var server = new FakeServer { SignResponses = false };
+        using var invoker = CreateInvoker(new FakeConfigProvider(OldUrl, OldToken), server);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
+
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(() => invoker.SendAsync(request, CancellationToken.None));
+    }
+
+    [Test]
+    public void SendAsync_Throws_WhenResponseIsSignedWithAnotherToken()
+    {
+        // Arrange
+        var server = new FakeServer { ResponseToken = "other-token" };
+        using var invoker = CreateInvoker(new FakeConfigProvider(OldUrl, OldToken), server);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
+
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(() => invoker.SendAsync(request, CancellationToken.None));
+    }
+
+    [Test]
+    public void SendAsync_Throws_WhenResponseBodyWasChanged()
+    {
+        // Arrange
+        var server = new FakeServer { ChangeBodyAfterSigning = true };
+        using var invoker = CreateInvoker(new FakeConfigProvider(OldUrl, OldToken), server);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
+
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(() => invoker.SendAsync(request, CancellationToken.None));
+    }
+
+    [Test]
+    public async ValueTask SendAsync_PassesSignedResponseWithReadableBody()
+    {
+        // Arrange
+        var server = new FakeServer();
+        using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
 
         // Act
         using var response = await client.GetAsync($"{OldUrl}/ping");
 
         // Assert
-        Assert.That(inner.Uris, Is.EqualTo(new[] { $"{OldUrl}/ping" }));
-        Assert.That(inner.Tokens, Is.EqualTo(new string?[] { null }));
+        Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo(FakeServer.ResponseBody));
+    }
+
+    [Test]
+    public async ValueTask SendAsync_ReplacesBodyOfUnsignedUnauthorizedResponse()
+    {
+        // Arrange
+        // The Editor's server does not sign a 401, so its body may come from whatever holds the port.
+        var server = new FakeServer { Respond = _ => HttpStatusCode.Unauthorized, SignResponses = false };
+        using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
+
+        // Act
+        using var response = await client.GetAsync($"{OldUrl}/ping");
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.That(body, Does.Not.Contain(FakeServer.ResponseBody));
+        Assert.That(body, Does.Contain("did not accept the request"));
     }
 
     [Test]
@@ -109,71 +197,59 @@ public class UnityServerConfigHandlerTest
     {
         // Arrange
         // The request read the token just before the Editor replaced it.
-        var configProvider = new FakeConfigProvider(OldUrl, "old-token");
-        var inner = new RecordingHandler(request =>
+        var configProvider = new FakeConfigProvider(OldUrl, OldToken);
+        var server = new FakeServer { Token = NewToken };
+        server.Respond = signedWith =>
         {
-            configProvider.Token = "new-token";
-            return HasToken(request, "new-token") ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
-        });
-        using var client = CreateClient(configProvider, inner);
+            configProvider.Token = NewToken;
+            return signedWith == NewToken ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
+        };
+        using var client = CreateClient(configProvider, server);
 
         // Act
         using var response = await client.GetAsync($"{OldUrl}/ping");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", "new-token" }));
+        Assert.That(server.SignedWith, Is.EqualTo(new[] { OldToken, NewToken }));
     }
 
     [Test]
     public async ValueTask SendAsync_ResendsToNewAddress_WhenUnauthorizedAndServerMoved()
     {
         // Arrange
-        var configProvider = new FakeConfigProvider(OldUrl, "old-token");
-        var inner = new RecordingHandler(request =>
+        var configProvider = new FakeConfigProvider(OldUrl, OldToken);
+        var server = new FakeServer { Token = NewToken };
+        server.Respond = signedWith =>
         {
             configProvider.Url = NewUrl;
-            configProvider.Token = "new-token";
-            return request.RequestUri!.ToString().StartsWith(NewUrl) ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
-        });
-        using var client = CreateClient(configProvider, inner);
+            configProvider.Token = NewToken;
+            return signedWith == NewToken ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
+        };
+        using var client = CreateClient(configProvider, server);
 
         // Act
         using var response = await client.GetAsync($"{OldUrl}/ping");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(inner.Uris, Is.EqualTo(new[] { $"{OldUrl}/ping", $"{NewUrl}/ping" }));
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", "new-token" }));
+        Assert.That(server.Uris, Is.EqualTo(new[] { $"{OldUrl}/ping", $"{NewUrl}/ping" }));
+        Assert.That(server.SignedWith, Is.EqualTo(new[] { OldToken, NewToken }));
     }
 
     [Test]
     public async ValueTask SendAsync_ReturnsUnauthorized_WhenConfigDidNotChange()
     {
         // Arrange
-        var inner = new RecordingHandler(_ => HttpStatusCode.Unauthorized);
-        using var client = CreateClient(new FakeConfigProvider(OldUrl, "test-token"), inner);
+        var server = new FakeServer { Respond = _ => HttpStatusCode.Unauthorized, SignResponses = false };
+        using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
 
         // Act
         using var response = await client.GetAsync($"{OldUrl}/ping");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "test-token" }));
-    }
-
-    [Test]
-    public async ValueTask SendAsync_SendsNoTokenHeader_WhenTokenIsUnknown()
-    {
-        // Arrange
-        var inner = new RecordingHandler();
-        using var client = CreateClient(new FakeConfigProvider(OldUrl, null), inner);
-
-        // Act
-        using var response = await client.GetAsync($"{OldUrl}/ping");
-
-        // Assert
-        Assert.That(inner.Tokens, Is.EqualTo(new string?[] { null }));
+        Assert.That(server.SignedWith, Is.EqualTo(new[] { OldToken }));
     }
 
     private static HttpClient CreateClient(IUnityServerConfigProvider configProvider, HttpMessageHandler inner)
@@ -186,12 +262,6 @@ public class UnityServerConfigHandlerTest
         HttpMessageHandler inner)
     {
         return new HttpMessageInvoker(new UnityServerConfigHandler(configProvider) { InnerHandler = inner });
-    }
-
-    private static bool HasToken(HttpRequestMessage request, string token)
-    {
-        return request.Headers.TryGetValues(UniCortexHttpHeaders.Token, out var values) &&
-               values.SequenceEqual(new[] { token });
     }
 
     private sealed class FakeConfigProvider(string url, string? token) : IUnityServerConfigProvider
@@ -208,23 +278,68 @@ public class UnityServerConfigHandlerTest
         }
     }
 
-    // Records the address and the token header of each request, and answers with the status code that the function
-    // gives.
-    private sealed class RecordingHandler(Func<HttpRequestMessage, HttpStatusCode>? respond = null)
-        : HttpMessageHandler
+    // Stands in for the Editor's server: records which of the known tokens signed each request, and answers with
+    // the status code that Respond gives, signed with the server's token.
+    private sealed class FakeServer : HttpMessageHandler
     {
+        public const string ResponseBody = "{\"message\":\"pong\"}";
+
+        private static readonly string[] s_knownTokens = [OldToken, NewToken];
+
+        public string Token { get; set; } = OldToken;
+
+        // The token that responses are signed with; the server's token unless set.
+        public string? ResponseToken { get; set; }
+
+        public bool SignResponses { get; set; } = true;
+
+        public bool ChangeBodyAfterSigning { get; set; }
+
+        public Func<string?, HttpStatusCode> Respond { get; set; } = _ => HttpStatusCode.OK;
+
         public List<string> Uris { get; } = [];
 
-        public List<string?> Tokens { get; } = [];
+        public List<string?> SignedWith { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+        public List<string> Nonces { get; } = [];
+
+        public List<string> RawHeaders { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             Uris.Add(request.RequestUri!.ToString());
-            Tokens.Add(request.Headers.TryGetValues(UniCortexHttpHeaders.Token, out var values)
-                ? string.Join(",", values)
-                : null);
-            return Task.FromResult(new HttpResponseMessage(respond?.Invoke(request) ?? HttpStatusCode.OK));
+            RawHeaders.Add(request.Headers.ToString());
+            var nonce = GetHeader(request.Headers, UniCortexHttpHeaders.Nonce);
+            var signature = GetHeader(request.Headers, UniCortexHttpHeaders.Signature);
+            var body = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+            string? signedWith = null;
+            if (nonce is not null && signature is not null)
+            {
+                Nonces.Add(nonce);
+                signedWith = s_knownTokens.FirstOrDefault(token => UniCortexSignature.SignRequest(token, nonce,
+                    request.Method.Method, request.RequestUri.PathAndQuery, body) == signature);
+            }
+
+            SignedWith.Add(signedWith);
+            var statusCode = Respond(signedWith);
+            var responseBody = Encoding.UTF8.GetBytes(ResponseBody);
+            var response = new HttpResponseMessage(statusCode)
+            {
+                Content = new ByteArrayContent(ChangeBodyAfterSigning ? Encoding.UTF8.GetBytes("{}") : responseBody)
+            };
+            if (SignResponses && nonce is not null)
+            {
+                response.Headers.Add(UniCortexHttpHeaders.Signature,
+                    UniCortexSignature.SignResponse(ResponseToken ?? Token, nonce, (int)statusCode, responseBody));
+            }
+
+            return response;
+        }
+
+        private static string? GetHeader(System.Net.Http.Headers.HttpRequestHeaders headers, string name)
+        {
+            return headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
         }
     }
 }
