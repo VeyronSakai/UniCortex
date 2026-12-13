@@ -1,5 +1,7 @@
+using System;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Principal;
 using NUnit.Framework;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.Infrastructures;
@@ -37,7 +39,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
             // Assert
             var config = JsonUtility.FromJson<UnityServerConfig>(File.ReadAllText(_path));
-            Assert.AreEqual("http://localhost:54321", config.serverUrl);
+            Assert.AreEqual("http://127.0.0.1:54321", config.serverUrl);
             Assert.AreEqual("test-token", config.token);
             Assert.IsFalse(File.Exists(_path + ".tmp"));
         }
@@ -49,7 +51,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             var isMacOS = Application.platform == RuntimePlatform.OSXEditor;
             if (!isMacOS && Application.platform != RuntimePlatform.LinuxEditor)
             {
-                Assert.Ignore("Windows keeps the ACL that the file inherits from the project folder.");
+                Assert.Ignore("Windows uses ACLs; see Write_GivesFolderOnlyOwnersAclEntry_OnWindows.");
             }
 
             // A file from an earlier version, readable by everyone, and a temporary file left by a crash.
@@ -63,6 +65,48 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Assert
             Assert.AreEqual("600", GetMode(_path, isMacOS));
             Assert.AreEqual("700", GetMode(_directory, isMacOS));
+        }
+
+        [Test]
+        public void Write_GivesFolderOnlyOwnersAclEntry_OnWindows()
+        {
+            // Arrange
+            if (Application.platform != RuntimePlatform.WindowsEditor)
+            {
+                Assert.Ignore("macOS and Linux use file modes; see Write_MakesFileAndFolderAccessibleByOwnerOnly_OnMacOSAndLinux.");
+            }
+
+            // A file from an earlier version, with the ACL inherited from the parent folder.
+            Directory.CreateDirectory(_directory);
+            File.WriteAllText(_path, "{}");
+
+            // Act
+            ServerConfigFile.Write(_path, 54321, "test-token");
+
+            // Assert
+            // icacls /q prints one line per entry (the first one starts with the path), and "(I)" marks an
+            // inherited entry.
+            var folderEntries = GetAclEntries(_directory);
+            Assert.AreEqual(1, folderEntries.Length, string.Join("\n", folderEntries));
+            StringAssert.Contains(WindowsIdentity.GetCurrent().Name, folderEntries[0]);
+            StringAssert.DoesNotContain("(I)", folderEntries[0]);
+            var fileEntries = GetAclEntries(_path);
+            Assert.AreEqual(1, fileEntries.Length, string.Join("\n", fileEntries));
+            StringAssert.Contains(WindowsIdentity.GetCurrent().Name, fileEntries[0]);
+        }
+
+        private static string[] GetAclEntries(string path)
+        {
+            var startInfo = new ProcessStartInfo("icacls", $"\"{path}\" /q")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var process = Process.Start(startInfo)!;
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            return output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         }
 
         private static string GetMode(string path, bool isMacOS)

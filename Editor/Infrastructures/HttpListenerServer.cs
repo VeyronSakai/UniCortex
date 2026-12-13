@@ -16,6 +16,16 @@ namespace UniCortex.Editor.Infrastructures
         // clients resend a request whose response is lost, which could run it twice.
         private static readonly TimeSpan s_currentRequestTaskTimeout = TimeSpan.FromSeconds(10);
 
+        /// <summary>
+        /// The server listens on the IPv4 loopback address itself rather than on the name localhost, which resolves
+        /// to both 127.0.0.1 and ::1: HttpListener binds only one of them, and a client that tries the other first
+        /// would send the session's token to whatever process of another OS account listens there.
+        /// </summary>
+        internal static string GetUrl(int port)
+        {
+            return $"http://127.0.0.1:{port}";
+        }
+
         private readonly IRequestRouter _router;
         private readonly int _port;
         private HttpListener _listener;
@@ -44,7 +54,7 @@ namespace UniCortex.Editor.Infrastructures
 
             try
             {
-                _listener.Prefixes.Add($"http://localhost:{_port}/");
+                _listener.Prefixes.Add($"{GetUrl(_port)}/");
                 _listener.Start();
             }
             catch
@@ -76,7 +86,7 @@ namespace UniCortex.Editor.Infrastructures
                 t => Debug.LogError($"[UniCortex] Listen loop failed: {t.Exception}"),
                 TaskContinuationOptions.OnlyOnFaulted);
 
-            Debug.Log($"[UniCortex] Server started on http://localhost:{_port}/");
+            Debug.Log($"[UniCortex] Server started on {GetUrl(_port)}/");
         }
 
         public void Stop()

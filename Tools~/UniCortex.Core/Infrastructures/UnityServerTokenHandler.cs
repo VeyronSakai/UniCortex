@@ -1,29 +1,54 @@
+using System.Net;
 using UniCortex.Core.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Core.Infrastructures;
 
 /// <summary>
-/// Adds the token of the Editor session to every request to the Editor's server, which answers 401 without it.
+/// Adds the token of the Editor's server to every request to it, which answers 401 without it.
 /// </summary>
 public sealed class UnityServerTokenHandler(IUnityServerTokenProvider tokenProvider) : DelegatingHandler
 {
     /// <summary>
-    /// Adds the header unless the request already has it: HttpRequestHandler resends the same request, and adding
-    /// the header again would give it two values, which the Editor rejects.
+    /// Sets the token that the file holds now on every attempt: the Editor creates a new token every time its server
+    /// starts, which includes every domain reload, and HttpRequestHandler resends the same request until the server
+    /// answers. A 401 is resent once if the token changed meanwhile, since the request may have read the token just
+    /// before the Editor replaced it.
     /// </summary>
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        if (!request.Headers.Contains(UniCortexHttpHeaders.Token))
+        var token = SetToken(request);
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode != HttpStatusCode.Unauthorized)
         {
-            var token = tokenProvider.GetToken();
-            if (!string.IsNullOrEmpty(token))
-            {
-                request.Headers.Add(UniCortexHttpHeaders.Token, token);
-            }
+            return response;
         }
 
-        return base.SendAsync(request, cancellationToken);
+        var currentToken = tokenProvider.GetToken();
+        if (string.IsNullOrEmpty(currentToken) || currentToken == token)
+        {
+            return response;
+        }
+
+        response.Dispose();
+        SetToken(request);
+        return await base.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Replaces the header rather than adding another value: the same request is sent more than once, and the Editor
+    /// rejects a header with two values.
+    /// </summary>
+    private string? SetToken(HttpRequestMessage request)
+    {
+        request.Headers.Remove(UniCortexHttpHeaders.Token);
+        var token = tokenProvider.GetToken();
+        if (!string.IsNullOrEmpty(token))
+        {
+            request.Headers.Add(UniCortexHttpHeaders.Token, token);
+        }
+
+        return token;
     }
 }

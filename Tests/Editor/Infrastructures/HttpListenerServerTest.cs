@@ -60,7 +60,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             _server.Start();
 
             // Send from a thread-pool thread so that the continuation does not need the main thread.
-            var responseTask = Task.Run(() => _client.GetAsync($"http://localhost:{_port}{SlowRoute}"));
+            var responseTask = Task.Run(() => _client.GetAsync($"{HttpListenerServer.GetUrl(_port)}{SlowRoute}"));
             Assert.IsTrue(handlerEntered.Wait(TimeSpan.FromSeconds(5)), "The request did not reach the handler.");
 
             // Act
@@ -76,7 +76,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         public void Start_RejectsRequestsForAnotherHost()
         {
             // Arrange
-            // DNS rebinding makes a web page send requests to localhost with the page's own host in Host.
+            // DNS rebinding makes a web page send requests to the loopback address with the page's own host in Host.
             var called = false;
             _server = StartGuardedServerWithPingRoute(() => called = true);
             using var request = CreatePingRequest();
@@ -113,7 +113,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Arrange
             var called = false;
             _server = StartGuardedServerWithPingRoute(() => called = true);
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{HttpListenerServer.GetUrl(_port)}{PingRoute}");
 
             // Act
             using var response = Task.Run(() => _client.SendAsync(request)).GetAwaiter().GetResult();
@@ -154,7 +154,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
         private HttpRequestMessage CreatePingRequest()
         {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+            var request = new HttpRequestMessage(HttpMethod.Get, $"{HttpListenerServer.GetUrl(_port)}{PingRoute}");
             request.Headers.Add(UniCortexHttpHeaders.Token, Token);
             return request;
         }
