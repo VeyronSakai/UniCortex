@@ -17,28 +17,66 @@ public class UnityServerTokenHandlerTest
         using var client = CreateClient(new FakeTokenProvider("test-token"), inner);
 
         // Act
-        using var response = await client.GetAsync("http://localhost/");
+        using var response = await client.GetAsync("http://127.0.0.1/");
 
         // Assert
         Assert.That(inner.Tokens, Is.EqualTo(new[] { "test-token" }));
     }
 
     [Test]
-    public async ValueTask SendAsync_SendsOneTokenHeader_WhenRequestIsResent()
+    public async ValueTask SendAsync_SendsCurrentToken_WhenRequestIsResent()
     {
         // Arrange
-        // HttpRequestHandler resends the same request after a domain reload.
+        // HttpRequestHandler resends the same request after a domain reload, which gives the server a new token.
+        var tokenProvider = new FakeTokenProvider("old-token");
         var inner = new RecordingHandler();
-        using var handler = new UnityServerTokenHandler(new FakeTokenProvider("test-token")) { InnerHandler = inner };
+        using var handler = new UnityServerTokenHandler(tokenProvider) { InnerHandler = inner };
         using var invoker = new HttpMessageInvoker(handler);
-        using var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1/");
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
+        tokenProvider.Token = "new-token";
 
         // Act
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
 
         // Assert
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "test-token", "test-token" }));
+        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", "new-token" }));
+    }
+
+    [Test]
+    public async ValueTask SendAsync_ResendsWithNewToken_WhenUnauthorizedAndTokenChanged()
+    {
+        // Arrange
+        // The request read the token just before the Editor replaced it.
+        var tokenProvider = new FakeTokenProvider("old-token");
+        var inner = new RecordingHandler(request =>
+        {
+            tokenProvider.Token = "new-token";
+            return HasToken(request, "new-token") ? HttpStatusCode.OK : HttpStatusCode.Unauthorized;
+        });
+        using var client = CreateClient(tokenProvider, inner);
+
+        // Act
+        using var response = await client.GetAsync("http://127.0.0.1/");
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", "new-token" }));
+    }
+
+    [Test]
+    public async ValueTask SendAsync_ReturnsUnauthorized_WhenTokenDidNotChange()
+    {
+        // Arrange
+        var inner = new RecordingHandler(_ => HttpStatusCode.Unauthorized);
+        using var client = CreateClient(new FakeTokenProvider("test-token"), inner);
+
+        // Act
+        using var response = await client.GetAsync("http://127.0.0.1/");
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(inner.Tokens, Is.EqualTo(new[] { "test-token" }));
     }
 
     [Test]
@@ -49,7 +87,7 @@ public class UnityServerTokenHandlerTest
         using var client = CreateClient(new FakeTokenProvider(null), inner);
 
         // Act
-        using var response = await client.GetAsync("http://localhost/");
+        using var response = await client.GetAsync("http://127.0.0.1/");
 
         // Assert
         Assert.That(inner.Tokens, Is.EqualTo(new string?[] { null }));
@@ -60,16 +98,25 @@ public class UnityServerTokenHandlerTest
         return new HttpClient(new UnityServerTokenHandler(tokenProvider) { InnerHandler = inner });
     }
 
+    private static bool HasToken(HttpRequestMessage request, string token)
+    {
+        return request.Headers.TryGetValues(UniCortexHttpHeaders.Token, out var values) &&
+               values.SequenceEqual(new[] { token });
+    }
+
     private sealed class FakeTokenProvider(string? token) : IUnityServerTokenProvider
     {
+        public string? Token { get; set; } = token;
+
         public string? GetToken()
         {
-            return token;
+            return Token;
         }
     }
 
-    // Records the token header of each request.
-    private sealed class RecordingHandler : HttpMessageHandler
+    // Records the token header of each request and answers with the status code that the function gives.
+    private sealed class RecordingHandler(Func<HttpRequestMessage, HttpStatusCode>? respond = null)
+        : HttpMessageHandler
     {
         public List<string?> Tokens { get; } = [];
 
@@ -79,7 +126,7 @@ public class UnityServerTokenHandlerTest
             Tokens.Add(request.Headers.TryGetValues(UniCortexHttpHeaders.Token, out var values)
                 ? string.Join(",", values)
                 : null);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            return Task.FromResult(new HttpResponseMessage(respond?.Invoke(request) ?? HttpStatusCode.OK));
         }
     }
 }

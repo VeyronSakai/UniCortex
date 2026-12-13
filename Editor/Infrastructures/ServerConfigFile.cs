@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using UniCortex.Editor.Domains.Models;
 using UnityEngine;
 
@@ -30,23 +32,24 @@ namespace UniCortex.Editor.Infrastructures
                 "Library", "UniCortex", "config.json");
 
         /// <summary>
-        /// Writes the server's URL and the token to the file at the path.
-        /// On macOS and Linux, the file is readable by the owner only. On Windows, it keeps the ACL that it inherits
-        /// from the project folder: whoever can write to the project can run code in the Editor anyway, by adding a
-        /// script, so the token needs no stricter protection than the project.
+        /// Writes the server's URL and the token to the file at the path, readable by its owner only: reading the
+        /// token is enough to run code in the Editor, and a project is often readable by more accounts than can
+        /// write to it.
         /// </summary>
         internal static void Write(string path, int port, string token)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var json = JsonUtility.ToJson(new UnityServerConfig($"http://localhost:{port}", token));
-            if (Application.platform == RuntimePlatform.OSXEditor ||
-                Application.platform == RuntimePlatform.LinuxEditor)
+            var json = JsonUtility.ToJson(new UnityServerConfig(HttpListenerServer.GetUrl(port), token));
+            // Windows too: keeping the ACL inherited from the project would be enough only against accounts that can
+            // write to the project, which can run code by adding a script anyway. An account that can only read the
+            // project could still read the token, and the token alone lets it run code.
+            if (Application.platform == RuntimePlatform.WindowsEditor)
             {
-                WriteReadableByOwnerOnly(path, json);
+                WriteReadableByOwnerOnlyOnWindows(path, json);
             }
             else
             {
-                File.WriteAllText(path, json);
+                WriteReadableByOwnerOnly(path, json);
             }
         }
 
@@ -87,6 +90,58 @@ namespace UniCortex.Editor.Infrastructures
             if (rename(temporaryPath, path) != 0)
             {
                 throw new IOException($"rename failed for {temporaryPath} (errno {Marshal.GetLastWin32Error()}).");
+            }
+        }
+
+        /// <summary>
+        /// The same order as on macOS and Linux: the folder is restricted first, so that a new file created in it
+        /// inherits an ACL for the owner only, and the token goes into a new file that then replaces the old one.
+        /// The ACL is set with icacls, which ships with Windows.
+        /// </summary>
+        private static void WriteReadableByOwnerOnlyOnWindows(string path, string json)
+        {
+            RestrictDirectoryToOwnerOnWindows(Path.GetDirectoryName(path)!);
+            var temporaryPath = path + ".tmp";
+            File.Delete(temporaryPath);
+            File.WriteAllText(temporaryPath, json);
+            if (File.Exists(path))
+            {
+                // Replaces the file in one step, so a client never finds it missing. ReplaceFile keeps the ACL of
+                // the replaced file, which restricting the folder has already reduced to the owner's entry it
+                // inherits: icacls applies the folder's new inheritable entries to the files in it.
+                File.Replace(temporaryPath, path, null);
+            }
+            else
+            {
+                File.Move(temporaryPath, path);
+            }
+        }
+
+        /// <summary>
+        /// Removes the entries the folder inherits from the project, and grants the current user full control of
+        /// the folder and of everything in it. In a folder under the user's profile, icacls may keep the entries
+        /// for SYSTEM and Administrators as explicit ones; those accounts can read any file anyway.
+        /// </summary>
+        private static void RestrictDirectoryToOwnerOnWindows(string directory)
+        {
+            // The account name rather than the SID: WindowsIdentity.User throws NotImplementedException in the Mono
+            // runtime of the Editor.
+            var account = WindowsIdentity.GetCurrent().Name;
+            var startInfo = new ProcessStartInfo("icacls",
+                $"\"{directory}\" /inheritance:r /grant:r \"{account}:(OI)(CI)F\" /q")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using var process = Process.Start(startInfo)!;
+            var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+            {
+                throw new IOException(
+                    $"icacls failed for {directory} (exit code {process.ExitCode}): {output.Trim()}");
             }
         }
 

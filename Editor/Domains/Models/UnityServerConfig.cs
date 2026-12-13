@@ -11,12 +11,13 @@ namespace UniCortex.Editor.Domains.Models
     public class UnityServerConfig
     {
         /// <summary>
-        /// The server's URL, e.g. "http://localhost:54321".
+        /// The server's URL, e.g. "http://127.0.0.1:54321".
         /// </summary>
         public string serverUrl;
 
         /// <summary>
-        /// The token that every request sends in the X-UniCortex-Token header. It changes when the Editor restarts.
+        /// The token that every request sends in the X-UniCortex-Token header. It changes every time the server
+        /// starts, which includes every domain reload.
         /// </summary>
         public string token;
 

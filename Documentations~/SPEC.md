@@ -63,26 +63,25 @@ UniCortex/
 
 ### Technical Elements
 
-- Listens on `http://localhost:<port>/` via `System.Net.HttpListener`
-- Rejects requests for a host other than `localhost:<port>` with `400` (`HttpListener` matches the `Host` header against its prefix), which blocks DNS rebinding, requests from web pages with `403`, and requests without the session's token with `401` (see API Endpoints)
-- The port is auto-assigned to a random free port at Editor startup (obtained with `TcpListener` port 0)
-- The token is 256 random bits (hex) from a cryptographic random number generator, created at Editor startup
-- The port number and the token are preserved across domain reloads via `SessionState` (they only change when the Editor restarts)
+- Listens on `http://127.0.0.1:<port>/` via `System.Net.HttpListener`. The literal IPv4 loopback address is used rather than `localhost`, which resolves to both `127.0.0.1` and `::1`: `HttpListener` binds only one of them, so a process of another OS account could listen on the same port of the other address and receive the token from a client that tries that address first
+- Rejects requests for a host other than `127.0.0.1:<port>` with `400` (`HttpListener` matches the `Host` header against its prefix), which blocks DNS rebinding, requests from web pages with `403`, and requests without the session's token with `401` (see API Endpoints)
+- The port is auto-assigned to a random free port at Editor startup (obtained with `TcpListener` port 0) and preserved across domain reloads via `SessionState` (it only changes when the Editor restarts)
+- The token is 256 random bits (hex) from a cryptographic random number generator, created every time the server starts, which includes every domain reload. The port is free while the domain reloads, and clients resend their requests until the server answers, so a process of another OS account that listens on the port meanwhile receives the token; it is no longer valid once the server is back
 - Starts automatically at Editor startup using `[InitializeOnLoad]`
 - Main-thread dispatch using `EditorApplication.update` + `ConcurrentQueue<Action>`
 - Graceful shutdown on `AssemblyReloadEvents.beforeAssemblyReload`, then restarts after the reload
-- On successful server startup, the URL and the token are written to `Library/UniCortex/config.json`
+- The URL and the new token are written to `Library/UniCortex/config.json` just before the server starts listening, so the server never answers while the file still holds the previous token. If the server fails to start, the file is deleted, so that clients do not send its token to whatever else holds the port
 - `Library/UniCortex/config.json` is deleted on `EditorApplication.quitting`
 
 ### Config File
 
-`Library/UniCortex/config.json` contains the server URL and the session's token (e.g. `{"serverUrl":"http://localhost:54321","token":"<64 hex digits>"}`).
+`Library/UniCortex/config.json` contains the server URL and the session's token (e.g. `{"serverUrl":"http://127.0.0.1:54321","token":"<64 hex digits>"}`).
 
 - Project-specific (under `Library/`), so multiple Unity instances remain isolated
 - `Library/` is typically gitignored, so the file is not committed
 - The MCP server and the CLI read this file via the `UNICORTEX_PROJECT_PATH` environment variable
 - On macOS and Linux, the file is readable by its owner only (`600`), in a folder that only its owner can open (`700`), both set with `chmod` (libc, since Mono in Unity has no `File.SetUnixFileMode`). Permissions are checked only when a file is opened, so the folder is restricted first, and the token is written to a new temporary file that then replaces the old file with `rename`: the token is never in a file that someone else could have opened, and a client never reads a half-written file
-- On Windows, the file keeps the ACL that it inherits from the project folder. Whoever can write to the project can run code in the Editor anyway, by adding a script, so the token needs no stricter protection than the project; on a shared machine, keep the project in a folder that only you can write to
+- On Windows, the folder is restricted the same way first, with `icacls`: the entries that it inherits from the project are removed, and the current user gets full control of the folder and of everything in it. The user is given by account name, since `WindowsIdentity.User` (the SID) throws `NotImplementedException` in the Editor's Mono. In a folder under the user's profile, icacls may keep the entries for SYSTEM and Administrators as explicit ones; those accounts can read any file anyway. The token is written to a new temporary file, which inherits that ACL, and the file is replaced with `File.Replace` (or moved into place when there is none). Reading the token is enough to run code in the Editor, and a project folder is often readable by more accounts than can write to it (e.g. a folder outside the user profile), so the file cannot keep the ACL that the project passes down
 
 ### Main-thread Dispatch
 
@@ -1919,7 +1918,7 @@ The use case layer and HTTP infrastructure shared between the MCP server and CLI
 - **Infrastructure**: `CSharpScriptCompiler` (Roslyn, `Microsoft.CodeAnalysis.CSharp`), `HttpRequestHandler`, `UnityServerTokenHandler`, `UnityServerUrlProvider`, `UnityServerTokenProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
-Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. `UnityServerTokenHandler` adds the `X-UniCortex-Token` header to every request, with the token from `IUnityServerTokenProvider`. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
+Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. `UnityServerTokenHandler` sets the `X-UniCortex-Token` header on every attempt of a request, with the token that `IUnityServerTokenProvider` reads from the file at that moment: `HttpRequestHandler` resends a request until the server answers, and the server has a new token after each domain reload. It replaces the header rather than adding a second value, and resends a `401` once when the token in the file has changed since the attempt read it. `UnityServerUrlProvider` accepts only an `http` URL of `127.0.0.1`, where the Editor listens, so that a `config.json` that came with someone else's project cannot send the requests (with the token and the code to run) elsewhere. `localhost` is not accepted either, since it also resolves to `::1`. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
 
 ### MCP Server (UniCortex.Mcp)
 
@@ -1940,7 +1939,7 @@ A thin wrapper that is only responsible for MCP tool definitions. Each tool clas
 - `.WithStdioServerTransport()` for stdio transport
 - `.WithToolsFromAssembly()` for automatic tool discovery
 - `builder.Services.AddUniCortexCore()` registers Core services with DI
-- The URL and the token are read from `Library/UniCortex/config.json` under the `UNICORTEX_PROJECT_PATH` environment variable, for each request, so a new Editor session's port and token are picked up. Without `UNICORTEX_PROJECT_PATH`, a request fails with an error. The port and the token change when the Editor restarts and the server accepts only `localhost:<port>`, so there is no setting to give them directly
+- The URL and the token are read from `Library/UniCortex/config.json` under the `UNICORTEX_PROJECT_PATH` environment variable, for each request, so a new Editor session's port and token are picked up. Without `UNICORTEX_PROJECT_PATH`, a request fails with an error. The port changes when the Editor restarts, the token every time the server starts, and the server accepts only `127.0.0.1:<port>`, so there is no setting to give them directly
 - Logs go to stderr (stdout is reserved for the MCP protocol)
 
 ### MCP Tools (107 tools total)

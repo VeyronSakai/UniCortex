@@ -21,8 +21,8 @@ namespace UniCortex.Editor.Infrastructures
 
         private static readonly string s_invalidTokenMessage =
             $"Requests without a valid {UniCortexHttpHeaders.Token} header are not accepted. The token is in " +
-            "Library/UniCortex/config.json, where the MCP server and the CLI read it, and changes when the Editor " +
-            "restarts.";
+            "Library/UniCortex/config.json, where the MCP server and the CLI read it, and changes every time the " +
+            "server starts (including every domain reload).";
 
         private readonly IRequestRouter _router;
         private readonly string _token;
@@ -66,8 +66,8 @@ namespace UniCortex.Editor.Infrastructures
                 return;
             }
 
-            // localhost is reachable from every OS account on the machine; only the user can read the token
-            // (Library/UniCortex/config.json is readable by the owner only on macOS and Linux).
+            // The loopback address is reachable from every OS account on the machine; only the user can read the
+            // token (Library/UniCortex/config.json is readable by its owner only).
             if (!IsSessionToken(context.GetHeader(UniCortexHttpHeaders.Token)))
             {
                 Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request has no " +

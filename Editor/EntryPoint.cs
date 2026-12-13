@@ -33,7 +33,6 @@ namespace UniCortex.Editor
     internal static class EntryPoint
     {
         private const string PortKey = "UniCortex.Port";
-        private const string TokenKey = "UniCortex.Token";
 
         private const string TestResultJsonKey = "UniCortex.TestResultJson";
         private const string TestPendingResultsJsonKey = "UniCortex.TestPendingResultsJson";
@@ -71,14 +70,10 @@ namespace UniCortex.Editor
                 SessionState.SetInt(PortKey, port);
             }
 
-            // Kept across domain reloads like the port, so that clients keep working. A new Editor session gets a
-            // new one.
-            var token = SessionState.GetString(TokenKey, string.Empty);
-            if (string.IsNullOrEmpty(token))
-            {
-                token = CreateToken();
-                SessionState.SetString(TokenKey, token);
-            }
+            // A new token every time the server starts, unlike the port: the port is free while the domain reloads,
+            // so a process of another OS account can listen on it and receive the token from clients that resend
+            // their requests. That token is then no longer valid. Clients read the token again for every attempt.
+            var token = CreateToken();
 
             var router = new RequestRouter();
 
@@ -87,11 +82,16 @@ namespace UniCortex.Editor
             var server = new HttpListenerServer(new RequestAccessGuard(router, token), port);
             try
             {
-                server.Start();
+                // Written before the server starts, so that the server never answers while the file still holds the
+                // previous token; a client that reads the new token early only finds the port closed, and resends.
                 ServerConfigFile.Write(ServerConfigFile.DefaultPath, port, token);
+                server.Start();
             }
             catch (System.Exception ex)
             {
+                // A server that did not start must not leave its token in the file, for clients to send to
+                // whatever else holds the port.
+                ServerConfigFile.Delete(ServerConfigFile.DefaultPath);
                 Debug.LogError($"[UniCortex] Failed to start server on port {port}: {ex.Message}");
             }
 
