@@ -37,6 +37,29 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
+        public void HandleRequestAsync_Returns403WithoutCallingHandler_WhenRequestHasOriginHeader()
+        {
+            // Arrange
+            var router = new RequestRouter();
+            var called = false;
+            router.Register(HttpMethodType.Post, Route, (_, _) =>
+            {
+                called = true;
+                return Task.CompletedTask;
+            });
+            var context = new FakeRequestContext(HttpMethodType.Post, Route);
+            context.SetHeader("Origin", "https://example.com");
+
+            // Act
+            router.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Forbidden, context.ResponseStatusCode);
+            StringAssert.Contains("Origin header", context.ResponseBody);
+            Assert.IsFalse(called);
+        }
+
+        [Test]
         public void HandleRequestAsync_Returns400WithMessage_WhenHandlerThrowsArgumentException()
         {
             // Arrange
