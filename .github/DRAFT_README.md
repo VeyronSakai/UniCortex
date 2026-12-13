@@ -229,9 +229,9 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 
 | Tool | Description |
 |------|-------------|
-| `execute_csharp` | Run C# statements on the Editor's main thread (Edit or Play Mode) and return the returned value and the logs, or the compile errors or the exception. For what the dedicated tools don't cover, e.g. materials, lighting or build settings |
+| `execute_csharp` | Run C# statements on the Editor's main thread (Edit or Play Mode) and return the string that the code returned and the logs, or the compile errors or the exception. For what the dedicated tools don't cover, e.g. materials, lighting or build settings |
 
-The code may start with `using` directives and `return` a value; common namespaces (`System`, `System.Linq`, `UnityEngine`, `UnityEditor`, …) are imported. It is compiled in memory by the MCP server or the CLI, so it writes no files and causes no domain reload, and one Undo reverts what it recorded with the Undo API. The tool is marked destructive, so MCP clients that auto-approve read-only tools still ask before running code. The Editor's HTTP server only accepts requests from `localhost`, and rejects requests from web pages (with an `Origin` header).
+The code may start with `using` directives and `return` a string, which comes back as it is (any other type is a compile error, so the code formats the value itself); common namespaces (`System`, `System.Linq`, `UnityEngine`, `UnityEditor`, …) are imported. It is compiled in memory by the MCP server or the CLI, so it writes no files and causes no domain reload, and one Undo reverts what it recorded with the Undo API. The tool is marked destructive, so MCP clients that auto-approve read-only tools still ask before running code. The Editor's HTTP server only accepts requests from `localhost`, and rejects requests from web pages (with an `Origin` header).
 
 #### View
 
@@ -573,7 +573,7 @@ Component commands accept the fully-qualified component type name plus the defin
 
 | Command | Description |
 | --- | --- |
-| `csharp execute` | Run C# statements on the Editor's main thread and print the returned value and the logs as JSON. |
+| `csharp execute` | Run C# statements on the Editor's main thread and print the string that the code returned and the logs. |
 
 #### `extension`
 
@@ -608,7 +608,7 @@ dotnet run --project "$UNICORTEX_CLI_PROJECT" -- scene-view capture ./Artifacts/
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- game-view capture ./Artifacts/gameview.png
 
 # Run C# code in the Editor
-dotnet run --project "$UNICORTEX_CLI_PROJECT" -- csharp execute 'return Object.FindObjectsOfType<Light>().Select(l => l.intensity);'
+dotnet run --project "$UNICORTEX_CLI_PROJECT" -- csharp execute 'return string.Join("\n", Object.FindObjectsOfType<Light>().Select(l => $"{l.name}: {l.intensity}"));'
 
 # Discover and run a custom extension
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- extension list

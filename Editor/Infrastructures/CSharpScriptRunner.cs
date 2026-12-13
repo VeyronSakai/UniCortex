@@ -7,33 +7,29 @@ using UnityEngine;
 namespace UniCortex.Editor.Infrastructures
 {
     /// <summary>
-    /// Runs code sent to /csharp/execute on the main thread, and collects its value, logs and exception.
+    /// Runs code sent to /csharp/execute on the main thread, and collects the string it returns, its logs and its
+    /// exception.
     /// </summary>
     internal static class CSharpScriptRunner
     {
-        private const string UndoGroupName = "Execute C#";
-
         /// <summary>
         /// Runs the code in its own Undo group, so that one Undo reverts what it recorded through the Undo API.
+        /// The group gets no name: naming it adds an Undo step even when the code records nothing, which a later Undo
+        /// would revert instead of the change before it. Unity names the step after the last operation recorded.
         /// </summary>
-        public static ExecuteCSharpResponse Run(Func<object> script)
+        public static ExecuteCSharpResponse Run(Func<string> script)
         {
             var recorder = new LogRecorder();
             Undo.IncrementCurrentGroup();
             var undoGroup = Undo.GetCurrentGroup();
-            Undo.SetCurrentGroupName(UndoGroupName);
             Application.logMessageReceived += recorder.OnLogMessageReceived;
             try
             {
-                var value = script();
-
-                // Formatting is part of the run: a LINQ query returned by the code runs only when it is enumerated.
-                var result = value == null ? null : CSharpResultFormatter.Format(value);
-                return new ExecuteCSharpResponse(result, value?.GetType().ToString(), recorder.Logs, null);
+                return new ExecuteCSharpResponse(script(), recorder.Logs, null);
             }
             catch (Exception exception)
             {
-                return new ExecuteCSharpResponse(null, null, recorder.Logs, exception.ToString());
+                return new ExecuteCSharpResponse(null, recorder.Logs, exception.ToString());
             }
             finally
             {

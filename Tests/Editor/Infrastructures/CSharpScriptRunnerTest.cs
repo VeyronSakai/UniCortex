@@ -23,14 +23,13 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
-        public void Run_ReturnsFormattedValueAndItsType()
+        public void Run_ReturnsReturnedString()
         {
             // Act
-            var response = CSharpScriptRunner.Run(() => new[] { 1, 2 });
+            var response = CSharpScriptRunner.Run(() => "Main Camera");
 
             // Assert
-            Assert.AreEqual("[1,2]", response.result);
-            Assert.AreEqual("System.Int32[]", response.resultType);
+            Assert.AreEqual("Main Camera", response.result);
             Assert.IsNull(response.exception);
         }
 
@@ -42,7 +41,6 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
             // Assert
             Assert.IsNull(response.result);
-            Assert.IsNull(response.resultType);
             Assert.IsNull(response.exception);
         }
 
@@ -81,17 +79,6 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
-        public void Run_ReturnsException_WhenReturnedQueryThrowsWhileEnumerated()
-        {
-            // Act
-            var response = CSharpScriptRunner.Run(() =>
-                new[] { 1, 0 }.Select(value => value == 0 ? throw new InvalidOperationException("Lazy") : value));
-
-            // Assert
-            StringAssert.StartsWith("System.InvalidOperationException: Lazy", response.exception);
-        }
-
-        [Test]
         public void Run_CollapsesUndoOperationsIntoOneGroup()
         {
             // Arrange
@@ -101,6 +88,21 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 Undo.RegisterCreatedObjectUndo(new GameObject(GameObjectName), "Create second");
                 return null;
             });
+
+            // Act
+            Undo.PerformUndo();
+
+            // Assert
+            Assert.IsFalse(Object.FindObjectsOfType<GameObject>().Any(go => go.name == GameObjectName));
+        }
+
+        [Test]
+        public void Run_AddsNoUndoStep_WhenCodeRecordsNothing()
+        {
+            // Arrange
+            Undo.IncrementCurrentGroup();
+            Undo.RegisterCreatedObjectUndo(new GameObject(GameObjectName), "Create before");
+            CSharpScriptRunner.Run(() => null);
 
             // Act
             Undo.PerformUndo();

@@ -12,7 +12,7 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public List<string> ReferencePaths { get; set; } = new() { "/path/to/UnityEngine.CoreModule.dll" };
 
         public ExecuteCSharpResponse ExecuteResponse { get; set; } =
-            new("42", "System.Int32", new List<CSharpLogEntry>(), null);
+            new("42", new List<CSharpLogEntry>(), null);
 
         public List<string> GetReferencePaths()
         {

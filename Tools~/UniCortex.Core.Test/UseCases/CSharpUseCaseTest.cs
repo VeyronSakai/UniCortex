@@ -1,4 +1,3 @@
-using System.Text.Json;
 using NUnit.Framework;
 using UniCortex.Core.Test.Fixtures;
 
@@ -35,47 +34,46 @@ public class CSharpUseCaseTest
     }
 
     [Test]
-    public async ValueTask Execute_ReturnsValueAndLogs()
+    public async ValueTask Execute_ReturnsReturnedStringAndLogs()
     {
         // Act
-        var json = await _fixture.CSharpUseCase.ExecuteAsync(
-            "Debug.Log(\"CSharpUseCaseTest\");\nreturn Application.unityVersion.Length > 0;", CancellationToken.None);
+        var output = await _fixture.CSharpUseCase.ExecuteAsync(
+            "Debug.Log(\"CSharpUseCaseTest\");\nreturn SceneManager.GetActiveScene().path;", CancellationToken.None);
 
         // Assert
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        Assert.That(root.GetProperty("result").GetBoolean(), Is.True);
-        Assert.That(root.GetProperty("resultType").GetString(), Is.EqualTo("System.Boolean"));
-        var log = root.GetProperty("logs").EnumerateArray().Single();
-        Assert.That(log.GetProperty("type").GetString(), Is.EqualTo("Log"));
-        Assert.That(log.GetProperty("message").GetString(), Is.EqualTo("CSharpUseCaseTest"));
+        Assert.That(output, Is.EqualTo($"{TestScenePath}\n\nLogs:\n[Log] CSharpUseCaseTest"));
     }
 
     [Test]
-    public async ValueTask Execute_ReturnsUnityObjectThatOneUndoRemoves()
+    public async ValueTask Execute_SaysSo_WhenCodeReturnsNothing()
     {
-        // Arrange
-        const string code = """
-                            var first = new GameObject("CSharpUseCaseTestObject");
-                            Undo.RegisterCreatedObjectUndo(first, "Create first");
-                            Undo.RegisterCreatedObjectUndo(new GameObject("CSharpUseCaseTestObject"), "Create second");
-                            return first;
-                            """;
-
         // Act
-        var json = await _fixture.CSharpUseCase.ExecuteAsync(code, CancellationToken.None);
-        await _fixture.EditorUseCase.UndoAsync(CancellationToken.None);
+        var output = await _fixture.CSharpUseCase.ExecuteAsync("var value = 1;", CancellationToken.None);
 
         // Assert
-        using var document = JsonDocument.Parse(json);
-        var result = document.RootElement.GetProperty("result");
-        Assert.That(result.GetProperty("name").GetString(), Is.EqualTo("CSharpUseCaseTestObject"));
-        Assert.That(result.GetProperty("type").GetString(), Is.EqualTo("UnityEngine.GameObject"));
-        Assert.That(result.GetProperty("instanceId").GetInt32(), Is.Not.Zero);
-        var remaining = await _fixture.CSharpUseCase.ExecuteAsync(
-            "return Object.FindObjectsOfType<GameObject>().Count(go => go.name == \"CSharpUseCaseTestObject\");",
-            CancellationToken.None);
-        Assert.That(remaining, Does.Contain("\"result\":0,"));
+        Assert.That(output, Is.EqualTo("The code ran and returned nothing."));
+    }
+
+    [Test]
+    public async ValueTask Execute_RunsCodeThatOneUndoReverts()
+    {
+        // Arrange
+        const string countCode =
+            "return Object.FindObjectsOfType<GameObject>().Count(go => go.name == \"CSharpUseCaseTestObject\")" +
+            ".ToString();";
+        const string createCode =
+            "Undo.RegisterCreatedObjectUndo(new GameObject(\"CSharpUseCaseTestObject\"), \"Create first\");\n" +
+            "Undo.RegisterCreatedObjectUndo(new GameObject(\"CSharpUseCaseTestObject\"), \"Create second\");";
+
+        // Act
+        await _fixture.CSharpUseCase.ExecuteAsync(createCode, CancellationToken.None);
+        var countBeforeUndo = await _fixture.CSharpUseCase.ExecuteAsync(countCode, CancellationToken.None);
+        await _fixture.EditorUseCase.UndoAsync(CancellationToken.None);
+        var countAfterUndo = await _fixture.CSharpUseCase.ExecuteAsync(countCode, CancellationToken.None);
+
+        // Assert
+        Assert.That(countBeforeUndo, Is.EqualTo("2"));
+        Assert.That(countAfterUndo, Is.EqualTo("0"));
     }
 
     [Test]

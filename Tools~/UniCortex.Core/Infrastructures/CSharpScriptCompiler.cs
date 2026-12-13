@@ -11,7 +11,7 @@ namespace UniCortex.Core.Infrastructures;
 /// <summary>
 /// Compiles code for /csharp/execute with Roslyn, so that the Unity package needs no compiler and writes no files.
 /// The code is C# statements, optionally preceded by using directives, which become the body of the entry point
-/// (CSharpScriptEntryPoint) that returns the value of their return statement.
+/// (CSharpScriptEntryPoint) that returns the string of their return statement.
 /// </summary>
 public static class CSharpScriptCompiler
 {
@@ -91,7 +91,7 @@ public static class CSharpScriptCompiler
         builder.AppendLine("#line default");
         builder.AppendLine($"public static class {CSharpScriptEntryPoint.TypeName}");
         builder.AppendLine("{");
-        builder.AppendLine($"    public static object {CSharpScriptEntryPoint.MethodName}()");
+        builder.AppendLine($"    public static string {CSharpScriptEntryPoint.MethodName}()");
         builder.AppendLine("    {");
         builder.AppendLine($"#line {bodyLine} \"{CodeFileName}\"");
         builder.AppendLine(code[usingsEnd..]);

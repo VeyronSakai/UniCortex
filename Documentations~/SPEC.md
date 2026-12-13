@@ -1812,7 +1812,7 @@ Response: `{"success": true}`
 Runs C# code in the Editor, for what the dedicated endpoints do not cover. The code is compiled on the client side (UniCortex.Core) with Roslyn, so that the Unity package needs no compiler, writes no files and causes no domain reload. A client compiles code in three steps:
 
 1. `GET /csharp/references` lists the assembly files loaded in the Editor.
-2. The client compiles the code against them into an assembly in memory. The assembly defines `public static object UniCortexScript.Run()` (in the global namespace, `CSharpScriptEntryPoint`), which runs the code and returns its value.
+2. The client compiles the code against them into an assembly in memory. The assembly defines `public static string UniCortexScript.Run()` (in the global namespace, `CSharpScriptEntryPoint`), which runs the code and returns the string it returns.
 3. `POST /csharp/execute` sends the assembly, which the Editor loads and runs.
 
 The code runs like any other request: once at a time, on the main thread, in Edit Mode and Play Mode. Code that blocks the main thread cannot be stopped, as with any request: the Editor does not respond until the code returns, and the client waits until the caller cancels the request (see API Endpoints). A loaded assembly cannot be unloaded on Mono, so it stays in memory until the next domain reload. A compilation or domain reload that the code starts (e.g. by writing a script and calling `AssetDatabase.Refresh()`) runs after the response.
@@ -1832,29 +1832,27 @@ Request body: `{"assembly": "<the assembly, Base64-encoded>"}`
 Response:
 ```json
 {
-  "result": "[{\"name\":\"Main Camera\",\"type\":\"UnityEngine.Camera\",\"instanceId\":10500}]",
-  "resultType": "UnityEngine.Camera[]",
+  "result": "Main Camera (10500)",
   "logs": [{"type": "Log", "message": "Found 1 camera"}],
   "exception": ""
 }
 ```
 
-- The code runs in its own Undo group (`Undo.IncrementCurrentGroup` / `Undo.CollapseUndoOperations`), so that one Undo reverts what it recorded through the Undo API
-- `result`: the returned value as text. A string comes back as it is; any other value as JSON: numbers and booleans as they are, a `UnityEngine.Object` as `{"name", "type", "instanceId"}` (so that it can be passed to other endpoints; `null` once destroyed), a collection as an array of such values, a value that `JsonUtility` serializes (e.g. `Vector3`) as its JSON, and anything else as its `ToString()` in a JSON string. Empty when the code returned `null` or threw. A LINQ query that the code returns runs while it is formatted, so its exceptions and logs are part of the response
-- `resultType`: the type of the returned value (`Type.ToString()`). Empty when the code returned `null` or threw
+- The code runs in its own Undo group (`Undo.IncrementCurrentGroup` / `Undo.CollapseUndoOperations`), so that one Undo reverts what it recorded through the Undo API. The group is not named (`Undo.SetCurrentGroupName` would add an Undo step even for code that records nothing, which a later Undo would revert instead of the change before it); Unity names the step after the last operation recorded
+- `result`: the string that the code returned. The code returns a string, so that it decides the format and the size of what comes back (e.g. names and `GetInstanceID()` to pass to other endpoints). Empty when the code returned nothing or `null`, or threw
 - `logs`: the logs emitted on the main thread while the code ran (`Application.logMessageReceived`), with their type (`Log`, `Warning`, `Error`, `Assert`, `Exception`) and message
 - `exception`: the exception that the code threw, with its stack trace (`Exception.ToString()`). The stack trace has no line numbers: Mono reads no debug symbols for an assembly loaded from bytes. Empty when the code returned. It is part of a `200` response, so that the logs emitted before it are returned with it
-- Returns 400 if `assembly` is missing, is not Base64 or not an assembly, or has no `public static object UniCortexScript.Run()`
+- Returns 400 if `assembly` is missing, is not Base64 or not an assembly, or has no `public static string UniCortexScript.Run()`
 
 #### Compiling in UniCortex.Core
 
 `CSharpScriptCompiler` compiles the code with Roslyn (`Microsoft.CodeAnalysis.CSharp`) as C# 9, the version of Unity 2022.3, with `unsafe` allowed:
 
-- The code is C# statements, which become the body of `Run()`. It may start with `using` directives, which are placed outside the method, and may `return` a value (`return null;` is added after it)
+- The code is C# statements, which become the body of `Run()`. It may start with `using` directives, which are placed outside the method, and may `return` a string (`return null;` is added after it). Returning any other type is a compile error (`CS0029`), so the code converts the value itself
 - Implicit `using` directives: `System`, `System.Collections.Generic`, `System.Linq`, `UnityEngine`, `UnityEngine.SceneManagement`, `UnityEditor`, `UnityEditor.SceneManagement`, plus the aliases `Object = UnityEngine.Object` and `Random = UnityEngine.Random`, which would otherwise be ambiguous between `System` and `UnityEngine`. An alias that the code declares itself replaces the implicit one
 - `#line` directives map compile errors back to the code as it was sent, as `(line,column): error CSxxxx: message`. Errors outside the code (e.g. after an unbalanced brace) have no position
 - The assembly gets a new name each time, since the loaded assemblies stay in the Editor
-- `CSharpUseCase` returns `{"result", "resultType", "logs"}` as JSON. It embeds a non-string `result` as JSON (not as a string) and writes `null` for a code that returned `null`. It throws with the compile errors, or with the exception and the logs emitted before it
+- `CSharpUseCase` returns the returned string as it is, followed by the logs (`Logs:` and one `[type] message` line per log) if there are any. When the code returned nothing and logged nothing, it returns `The code ran and returned nothing.` It throws with the compile errors, or with the exception and the logs emitted before it
 
 ### Extension
 
@@ -2168,7 +2166,7 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 
 | Tool | API | Description |
 |------|-----|-------------|
-| `execute_csharp` | GET `/csharp/references` + POST `/csharp/execute` | Compile C# statements against the assemblies loaded in the Editor and run them on the main thread; returns the returned value and the logs, or the compile errors or the exception |
+| `execute_csharp` | GET `/csharp/references` + POST `/csharp/execute` | Compile C# statements against the assemblies loaded in the Editor and run them on the main thread; returns the string that the code returned and the logs, or the compile errors or the exception |
 
 `execute_csharp` is annotated `ReadOnly = false` and `Destructive = true`, so that clients can keep auto-approving the read-only tools while asking before each call. Its description tells agents to prefer the dedicated tools for prefab, serialized property and Timeline edits, which go through `SerializedObject` / `Undo` and record prefab overrides and dirty state correctly.
 

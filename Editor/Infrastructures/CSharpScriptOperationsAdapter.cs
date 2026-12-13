@@ -51,21 +51,21 @@ namespace UniCortex.Editor.Infrastructures
         }
 
         /// <summary>
-        /// Finds the method named in CSharpScriptEntryPoint, which runs the code and returns its value.
+        /// Finds the method named in CSharpScriptEntryPoint, which runs the code and returns the string it returns.
         /// </summary>
-        internal static Func<object> FindEntryPoint(Assembly assembly)
+        internal static Func<string> FindEntryPoint(Assembly assembly)
         {
             var method = assembly.GetType(CSharpScriptEntryPoint.TypeName)?.GetMethod(
                 CSharpScriptEntryPoint.MethodName, BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes,
                 null);
-            if (method == null || method.ReturnType != typeof(object))
+            if (method == null || method.ReturnType != typeof(string))
             {
                 throw new ArgumentException(
-                    $"assembly has no method 'public static object {CSharpScriptEntryPoint.TypeName}." +
+                    $"assembly has no method 'public static string {CSharpScriptEntryPoint.TypeName}." +
                     $"{CSharpScriptEntryPoint.MethodName}()'.");
             }
 
-            return (Func<object>)Delegate.CreateDelegate(typeof(Func<object>), method);
+            return (Func<string>)Delegate.CreateDelegate(typeof(Func<string>), method);
         }
     }
 }

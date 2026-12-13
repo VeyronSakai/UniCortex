@@ -15,15 +15,15 @@ public class CSharpScriptCompilerTest
     private static readonly string[] s_implicitUsings = ["System", "System.Linq"];
 
     [Test]
-    public void Compile_ReturnsAssemblyWhoseEntryPointReturnsValue()
+    public void Compile_ReturnsAssemblyWhoseEntryPointReturnsString()
     {
         // Act
-        var compilation = CSharpScriptCompiler.Compile("var values = new[] { 1, 2 };\nreturn values.Sum();",
-            s_referencePaths, s_implicitUsings);
+        var compilation = CSharpScriptCompiler.Compile(
+            "var values = new[] { 1, 2 };\nreturn values.Sum().ToString();", s_referencePaths, s_implicitUsings);
 
         // Assert
         Assert.That(compilation.Errors, Is.Empty);
-        Assert.That(Run(compilation.Assembly!), Is.EqualTo(3));
+        Assert.That(Run(compilation.Assembly!), Is.EqualTo("3"));
     }
 
     [Test]
@@ -58,12 +58,22 @@ public class CSharpScriptCompilerTest
 
         // Act
         var compilation = CSharpScriptCompiler.Compile(
-            "using Builder = System.Collections.Generic.List<int>;\nreturn new Builder { 1 }.Count;",
+            "using Builder = System.Collections.Generic.List<int>;\nreturn new Builder { 1 }.Count.ToString();",
             s_referencePaths, implicitUsings);
 
         // Assert
         Assert.That(compilation.Errors, Is.Empty);
-        Assert.That(Run(compilation.Assembly!), Is.EqualTo(1));
+        Assert.That(Run(compilation.Assembly!), Is.EqualTo("1"));
+    }
+
+    [Test]
+    public void Compile_ReportsError_WhenCodeReturnsValueThatIsNotString()
+    {
+        // Act
+        var compilation = CSharpScriptCompiler.Compile("return 1;", s_referencePaths, s_implicitUsings);
+
+        // Assert
+        Assert.That(compilation.Errors, Has.Some.StartsWith("(1,8): error CS0029:"));
     }
 
     [Test]
@@ -93,16 +103,16 @@ public class CSharpScriptCompilerTest
     public void Compile_ReportsUnknownNamespaceAtItsUsingDirective()
     {
         // Act
-        var compilation = CSharpScriptCompiler.Compile("using No.Such.Namespace;\nreturn 1;", s_referencePaths,
+        var compilation = CSharpScriptCompiler.Compile("using No.Such.Namespace;\nreturn \"\";", s_referencePaths,
             s_implicitUsings);
 
         // Assert
         Assert.That(compilation.Errors, Has.Some.StartsWith("(1,7): error CS0246:"));
     }
 
-    private static object? Run(byte[] assembly)
+    private static string? Run(byte[] assembly)
     {
         var type = Assembly.Load(assembly).GetType(CSharpScriptEntryPoint.TypeName)!;
-        return type.GetMethod(CSharpScriptEntryPoint.MethodName)!.Invoke(null, null);
+        return (string?)type.GetMethod(CSharpScriptEntryPoint.MethodName)!.Invoke(null, null);
     }
 }

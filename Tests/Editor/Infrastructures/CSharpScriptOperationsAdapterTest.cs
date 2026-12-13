@@ -43,7 +43,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Act & Assert
             var exception = Assert.Throws<ArgumentException>(() =>
                 CSharpScriptOperationsAdapter.FindEntryPoint(typeof(CSharpScriptOperationsAdapterTest).Assembly));
-            StringAssert.Contains("public static object UniCortexScript.Run()", exception.Message);
+            StringAssert.Contains("public static string UniCortexScript.Run()", exception.Message);
         }
     }
 }

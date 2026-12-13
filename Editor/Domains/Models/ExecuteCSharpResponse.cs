@@ -7,14 +7,9 @@ namespace UniCortex.Editor.Domains.Models
     public class ExecuteCSharpResponse
     {
         /// <summary>
-        /// The returned value as text (see SPEC.md). Empty when the code returned null or threw.
+        /// The string that the code returned. Empty when the code returned nothing or null, or threw.
         /// </summary>
         public string result;
-
-        /// <summary>
-        /// The returned value's type, e.g. "UnityEngine.Camera[]". Empty when the code returned null or threw.
-        /// </summary>
-        public string resultType;
 
         /// <summary>
         /// The logs emitted while the code ran.
@@ -26,10 +21,9 @@ namespace UniCortex.Editor.Domains.Models
         /// </summary>
         public string exception;
 
-        public ExecuteCSharpResponse(string result, string resultType, List<CSharpLogEntry> logs, string exception)
+        public ExecuteCSharpResponse(string result, List<CSharpLogEntry> logs, string exception)
         {
             this.result = result;
-            this.resultType = resultType;
             this.logs = logs;
             this.exception = exception;
         }

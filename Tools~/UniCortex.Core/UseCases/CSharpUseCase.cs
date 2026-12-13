@@ -1,7 +1,4 @@
 using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using UniCortex.Core.Domains.Interfaces;
 using UniCortex.Core.Infrastructures;
 using UniCortex.Editor.Domains.Models;
@@ -27,19 +24,12 @@ public class CSharpUseCase(IUnityEditorClient client)
         "Random = UnityEngine.Random"
     ];
 
-    /// <summary>
-    /// Writes null values, so that a code returning null shows "result": null, and leaves quotes and non-ASCII
-    /// characters unescaped, so that names stay readable.
-    /// </summary>
-    private static readonly JsonSerializerOptions s_resultJsonOptions = new()
-    {
-        IncludeFields = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
+    private const string NoResultMessage = "The code ran and returned nothing.";
 
     /// <summary>
     /// Compiles the code against the assemblies loaded in the Editor and runs it on the Editor's main thread.
-    /// Returns the returned value and the logs as JSON. Throws with the compile errors, or with the exception that
-    /// the code threw and the logs emitted before it.
+    /// Returns the string that the code returned, followed by the logs it emitted. Throws with the compile errors, or
+    /// with the exception that the code threw and the logs emitted before it.
     /// </summary>
     public async ValueTask<string> ExecuteAsync(string code, CancellationToken cancellationToken)
     {
@@ -64,36 +54,29 @@ public class CSharpUseCase(IUnityEditorClient client)
             throw new InvalidOperationException(FormatException(response.exception, logs));
         }
 
-        // JsonUtility writes null strings as "", so an empty type means that the code returned null.
-        var returnedNull = string.IsNullOrEmpty(response.resultType);
-        return JsonSerializer.Serialize(new
-        {
-            result = returnedNull ? null : ParseResult(response.result, response.resultType),
-            resultType = returnedNull ? null : response.resultType,
-            logs
-        }, s_resultJsonOptions);
+        return FormatResult(response.result, logs);
     }
 
     /// <summary>
-    /// The Editor sends a returned string as it is and any other value as JSON, which is embedded as JSON rather than
-    /// as a string full of escaped quotes.
+    /// Writes the returned string as it is, so that the code decides the format, and the logs after it.
+    /// JsonUtility writes a null string as "", so returning null, returning "" and returning nothing look the same.
     /// </summary>
-    private static object? ParseResult(string result, string resultType)
+    private static string FormatResult(string result, List<CSharpLogEntry> logs)
     {
-        if (resultType == typeof(string).FullName)
+        if (logs.Count == 0)
         {
-            return result;
+            return string.IsNullOrEmpty(result) ? NoResultMessage : result;
         }
 
-        try
+        var builder = new StringBuilder();
+        if (!string.IsNullOrEmpty(result))
         {
-            return JsonNode.Parse(result);
+            builder.Append(result).Append("\n\n");
         }
-        catch (JsonException)
-        {
-            // e.g. a float that is NaN, which JSON cannot represent.
-            return result;
-        }
+
+        builder.Append("Logs:");
+        AppendLogs(builder, logs);
+        return builder.ToString();
     }
 
     private static string FormatException(string exception, List<CSharpLogEntry> logs)
@@ -102,12 +85,17 @@ public class CSharpUseCase(IUnityEditorClient client)
         if (logs.Count > 0)
         {
             builder.Append("\n\nLogs before the exception:");
-            foreach (var log in logs)
-            {
-                builder.Append($"\n[{log.type}] {log.message}");
-            }
+            AppendLogs(builder, logs);
         }
 
         return builder.ToString();
+    }
+
+    private static void AppendLogs(StringBuilder builder, List<CSharpLogEntry> logs)
+    {
+        foreach (var log in logs)
+        {
+            builder.Append($"\n[{log.type}] {log.message}");
+        }
     }
 }
