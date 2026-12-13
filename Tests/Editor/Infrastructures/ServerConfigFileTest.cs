@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Security.Principal;
 using NUnit.Framework;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.Infrastructures;
@@ -51,7 +50,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
             var isMacOS = Application.platform == RuntimePlatform.OSXEditor;
             if (!isMacOS && Application.platform != RuntimePlatform.LinuxEditor)
             {
-                Assert.Ignore("Windows uses ACLs; see Write_GivesFolderOnlyOwnersAclEntry_OnWindows.");
+                Assert.Ignore("Windows uses ACLs; see Write_RemovesEntriesInheritedForOtherAccounts_OnWindows.");
             }
 
             // A file from an earlier version, readable by everyone, and a temporary file left by a crash.
@@ -68,7 +67,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
-        public void Write_GivesFolderOnlyOwnersAclEntry_OnWindows()
+        public void Write_RemovesEntriesInheritedForOtherAccounts_OnWindows()
         {
             // Arrange
             if (Application.platform != RuntimePlatform.WindowsEditor)
@@ -76,28 +75,41 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 Assert.Ignore("macOS and Linux use file modes; see Write_MakesFileAndFolderAccessibleByOwnerOnly_OnMacOSAndLinux.");
             }
 
-            // A file from an earlier version, with the ACL inherited from the parent folder.
+            // A project folder readable by the Users group, and a file from an earlier version that inherits that
+            // entry. The entry is the only one with read access only, "(RX)"; the entries for the owner, SYSTEM and
+            // Administrators have full control, "(F)". Account names are not compared, as they depend on the
+            // language of Windows.
+            _path = Path.Combine(_directory, "UniCortex", "config.json");
             Directory.CreateDirectory(_directory);
+            RunIcacls($"\"{_directory}\" /grant *S-1-5-32-545:(OI)(CI)RX");
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             File.WriteAllText(_path, "{}");
+            Assert.That(GetAclEntries(_path), Has.Some.Contains("(RX)"));
 
             // Act
             ServerConfigFile.Write(_path, 54321, "test-token");
 
             // Assert
-            // icacls /q prints one line per entry (the first one starts with the path), and "(I)" marks an
-            // inherited entry.
-            var folderEntries = GetAclEntries(_directory);
-            Assert.AreEqual(1, folderEntries.Length, string.Join("\n", folderEntries));
-            StringAssert.Contains(WindowsIdentity.GetCurrent().Name, folderEntries[0]);
-            StringAssert.DoesNotContain("(I)", folderEntries[0]);
-            var fileEntries = GetAclEntries(_path);
-            Assert.AreEqual(1, fileEntries.Length, string.Join("\n", fileEntries));
-            StringAssert.Contains(WindowsIdentity.GetCurrent().Name, fileEntries[0]);
+            var folderEntries = GetAclEntries(Path.GetDirectoryName(_path)!);
+            Assert.That(folderEntries, Has.Some.Contains("(F)"));
+            Assert.That(folderEntries, Has.None.Contains("(RX)"));
+            Assert.That(GetAclEntries(_path), Has.None.Contains("(RX)"));
+            StringAssert.Contains("test-token", File.ReadAllText(_path));
         }
 
+        /// <summary>
+        /// The entries of the ACL, one per line of icacls. icacls also prints a summary line, in the language of
+        /// Windows even with /q, which is left out: unlike an entry, it has no ":(".
+        /// </summary>
         private static string[] GetAclEntries(string path)
         {
-            var startInfo = new ProcessStartInfo("icacls", $"\"{path}\" /q")
+            return Array.FindAll(RunIcacls($"\"{path}\"").Split(new[] { '\r', '\n' }),
+                line => line.Contains(":("));
+        }
+
+        private static string RunIcacls(string arguments)
+        {
+            var startInfo = new ProcessStartInfo("icacls", arguments)
             {
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
@@ -106,7 +118,8 @@ namespace UniCortex.Editor.Tests.Infrastructures
             using var process = Process.Start(startInfo)!;
             var output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
-            return output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.AreEqual(0, process.ExitCode, output);
+            return output;
         }
 
         private static string GetMode(string path, bool isMacOS)

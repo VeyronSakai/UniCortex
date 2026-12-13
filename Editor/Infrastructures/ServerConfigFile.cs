@@ -119,13 +119,16 @@ namespace UniCortex.Editor.Infrastructures
 
         /// <summary>
         /// Removes the entries the folder inherits from the project, and grants the current user full control of
-        /// the folder and of everything in it.
+        /// the folder and of everything in it. In a folder under the user's profile, icacls may keep the entries
+        /// for SYSTEM and Administrators as explicit ones; those accounts can read any file anyway.
         /// </summary>
         private static void RestrictDirectoryToOwnerOnWindows(string directory)
         {
-            var sid = WindowsIdentity.GetCurrent().User!.Value;
+            // The account name rather than the SID: WindowsIdentity.User throws NotImplementedException in the Mono
+            // runtime of the Editor.
+            var account = WindowsIdentity.GetCurrent().Name;
             var startInfo = new ProcessStartInfo("icacls",
-                $"\"{directory}\" /inheritance:r /grant:r *{sid}:(OI)(CI)F /q")
+                $"\"{directory}\" /inheritance:r /grant:r \"{account}:(OI)(CI)F\" /q")
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
