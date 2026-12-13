@@ -76,9 +76,14 @@ namespace UniCortex.Editor.Infrastructures
         {
             Chmod(Path.GetDirectoryName(path)!, OwnerOnlyDirectoryMode);
             var temporaryPath = path + ".tmp";
+            // A temporary file left by a crash may have been opened before the folder was restricted; a new file
+            // has never been opened by anyone.
             File.Delete(temporaryPath);
             File.WriteAllText(temporaryPath, json);
+            // Keeps the token unreadable to others even if the folder's mode is loosened later.
             Chmod(temporaryPath, OwnerReadWriteMode);
+            // File.Move cannot replace an existing file in the .NET Framework profile that Editor assemblies are
+            // compiled against by default.
             if (rename(temporaryPath, path) != 0)
             {
                 throw new IOException($"rename failed for {temporaryPath} (errno {Marshal.GetLastWin32Error()}).");
