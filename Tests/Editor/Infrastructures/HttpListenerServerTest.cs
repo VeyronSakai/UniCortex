@@ -15,6 +15,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
     {
         private const string SlowRoute = "/test/slow";
         private const string PingRoute = "/test/ping";
+        private const string Token = "test-token";
 
         private HttpListenerServer _server;
         private HttpClient _client;
@@ -77,8 +78,8 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Arrange
             // DNS rebinding makes a web page send requests to localhost with the page's own host in Host.
             var called = false;
-            _server = StartServerWithPingRoute(() => called = true);
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+            _server = StartGuardedServerWithPingRoute(() => called = true);
+            using var request = CreatePingRequest();
             request.Headers.Host = $"example.com:{_port}";
 
             // Act
@@ -94,8 +95,8 @@ namespace UniCortex.Editor.Tests.Infrastructures
         {
             // Arrange
             var called = false;
-            _server = StartServerWithPingRoute(() => called = true);
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+            _server = StartGuardedServerWithPingRoute(() => called = true);
+            using var request = CreatePingRequest();
             request.Headers.Add("Origin", "https://example.com");
 
             // Act
@@ -106,7 +107,39 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.IsFalse(called);
         }
 
-        private HttpListenerServer StartServerWithPingRoute(Action onRequest)
+        [Test]
+        public void Start_RejectsRequestsWithoutToken()
+        {
+            // Arrange
+            var called = false;
+            _server = StartGuardedServerWithPingRoute(() => called = true);
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+
+            // Act
+            using var response = Task.Run(() => _client.SendAsync(request)).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.IsFalse(called);
+        }
+
+        [Test]
+        public void Start_AcceptsRequestsWithToken()
+        {
+            // Arrange
+            var called = false;
+            _server = StartGuardedServerWithPingRoute(() => called = true);
+            using var request = CreatePingRequest();
+
+            // Act
+            using var response = Task.Run(() => _client.SendAsync(request)).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            Assert.IsTrue(called);
+        }
+
+        private HttpListenerServer StartGuardedServerWithPingRoute(Action onRequest)
         {
             var router = new RequestRouter();
             router.Register(HttpMethodType.Get, PingRoute, (context, _) =>
@@ -114,9 +147,16 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 onRequest();
                 return context.WriteResponseAsync(HttpStatusCodes.Ok, "{}");
             });
-            var server = new HttpListenerServer(router, _port);
+            var server = new HttpListenerServer(new RequestAccessGuard(router, Token), _port);
             server.Start();
             return server;
+        }
+
+        private HttpRequestMessage CreatePingRequest()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}{PingRoute}");
+            request.Headers.Add(UniCortexHttpHeaders.Token, Token);
+            return request;
         }
 
         private static int FindFreePort()

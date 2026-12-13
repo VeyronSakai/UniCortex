@@ -11,7 +11,7 @@ The primary goal is to let AI agents (Claude Code, Codex CLI, etc.) operate the 
 
 - **C#-only stack**: no dependency on external runtimes such as Python or Node.js
 - **MCP protocol support**: AI agents can drive the Editor directly via MCP
-- **REST API remains available**: direct access from tools like `curl` still works
+- **REST API remains available**: direct access from tools like `curl` still works (with the session's token header)
 - **Distributed as a UPM package**
 
 ## Naming
@@ -64,28 +64,25 @@ UniCortex/
 ### Technical Elements
 
 - Listens on `http://localhost:<port>/` via `System.Net.HttpListener`
-- Rejects requests for a host other than `localhost:<port>` with `400` (`HttpListener` matches the `Host` header against its prefix), which blocks DNS rebinding, and requests from web pages with `403` (see API Endpoints)
+- Rejects requests for a host other than `localhost:<port>` with `400` (`HttpListener` matches the `Host` header against its prefix), which blocks DNS rebinding, requests from web pages with `403`, and requests without the session's token with `401` (see API Endpoints)
 - The port is auto-assigned to a random free port at Editor startup (obtained with `TcpListener` port 0)
-- The port number is preserved across domain reloads via `SessionState` (it only changes when the Editor restarts)
+- The token is 256 random bits (hex) from a cryptographic random number generator, created at Editor startup
+- The port number and the token are preserved across domain reloads via `SessionState` (they only change when the Editor restarts)
 - Starts automatically at Editor startup using `[InitializeOnLoad]`
 - Main-thread dispatch using `EditorApplication.update` + `ConcurrentQueue<Action>`
 - Graceful shutdown on `AssemblyReloadEvents.beforeAssemblyReload`, then restarts after the reload
-- On successful server startup, the URL is written to `Library/UniCortex/config.json`
+- On successful server startup, the URL and the token are written to `Library/UniCortex/config.json`
 - `Library/UniCortex/config.json` is deleted on `EditorApplication.quitting`
 
-### URL File
+### Config File
 
-`Library/UniCortex/config.json` contains the server URL (e.g. `http://localhost:54321`).
+`Library/UniCortex/config.json` contains the server URL and the session's token (e.g. `{"serverUrl":"http://localhost:54321","token":"<64 hex digits>"}`).
 
 - Project-specific (under `Library/`), so multiple Unity instances remain isolated
 - `Library/` is typically gitignored, so the file is not committed
-- The MCP server reads this file via the `UNICORTEX_PROJECT_PATH` environment variable
-
-### Settings (ScriptableSingleton)
-
-| Item | Default | Description |
-|------|---------|-------------|
-| AutoStart | true | Start the server automatically |
+- The MCP server and the CLI read this file via the `UNICORTEX_PROJECT_PATH` environment variable
+- On macOS and Linux, the file is readable by its owner only (`600`), in a folder that only its owner can open (`700`), both set with `chmod` (libc, since Mono in Unity has no `File.SetUnixFileMode`). Permissions are checked only when a file is opened, so the folder is restricted first, and the token is written to a new temporary file that then replaces the old file with `rename`: the token is never in a file that someone else could have opened, and a client never reads a half-written file
+- On Windows, the file keeps the ACL that it inherits from the project folder. Whoever can write to the project can run code in the Editor anyway, by adding a script, so the token needs no stricter protection than the project; on a shared machine, keep the project in a folder that only you can write to
 
 ### Main-thread Dispatch
 
@@ -117,7 +114,8 @@ Request/response JSON serialization uses DTO classes.
 
 Responses are always `application/json; charset=utf-8`.
 On error: an HTTP status code plus `{"error": "message"}`.
-Requests with an `Origin` header get `403 Forbidden` before they are routed. Browsers add the header to the requests that a web page sends, and other clients (the MCP server, the CLI, `curl`) do not. A web page can send a simple `POST` to `localhost` without a CORS preflight, so it could otherwise drive the Editor, and run any code through `/csharp/execute`, while the user browses the web. The server needs no token: any process of the user can already run code in the Editor by writing a script into the project (see #332 for other OS users on a shared machine).
+Requests with an `Origin` header get `403 Forbidden` before they are routed. Browsers add the header to the requests that a web page sends, and other clients (the MCP server, the CLI, `curl`) do not. A web page can send a simple `POST` to `localhost` without a CORS preflight, so it could otherwise drive the Editor, and run any code through `/csharp/execute`, while the user browses the web.
+Every request must send the session's token (from `Library/UniCortex/config.json`) in the `X-UniCortex-Token` header; a request without it, or with another value, gets `401 Unauthorized` before it is routed. `localhost` is reachable from every OS account on the machine (including services), and the file is readable by its owner only, so this keeps other accounts from running code in the Editor. The checks run in `RequestAccessGuard`, which wraps the router: `403` first, then `401`.
 An exception that a handler does not answer itself is answered by the router: an `ArgumentException` with `400 Bad Request` and `Invalid request: <message>`, any other exception with `500 Internal Server Error` and `Internal server error: <exception type>: <message>` (e.g. `Internal server error: InvalidOperationException: Failed to duplicate GameObject 'Cube'.`). The message is included so that the caller can tell why the request failed without reading the Unity Console; the full exception, with its stack trace, is also logged to the Console.
 If the server is stopped while handling a request (e.g. by a domain reload), it answers `503 Service Unavailable`. The request has not been run in that case: requests and the server stop both run on the main thread, and the server waits (up to 10 seconds) for the response of a request that has run to be written before it closes.
 The client resends a request until the server answers: on a refused connection, a 503, a dropped connection, an empty response, or a response that is not JSON (every response written by a request handler is JSON; a non-JSON one, such as a `400` written by the listener itself while it is closing, means the request never reached a handler). It stops resending after an hour, e.g. when the Editor is not running.
@@ -1918,10 +1916,10 @@ The MCP server and CLI share their common HTTP communication logic and service l
 The use case layer and HTTP infrastructure shared between the MCP server and CLI.
 
 - **Use case layer**: `CSharpUseCase`, `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
-- **Infrastructure**: `CSharpScriptCompiler` (Roslyn, `Microsoft.CodeAnalysis.CSharp`), `HttpRequestHandler`, `UnityServerUrlProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
+- **Infrastructure**: `CSharpScriptCompiler` (Roslyn, `Microsoft.CodeAnalysis.CSharp`), `HttpRequestHandler`, `UnityServerTokenHandler`, `UnityServerUrlProvider`, `UnityServerTokenProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
-Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
+Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. `UnityServerTokenHandler` adds the `X-UniCortex-Token` header to every request, with the token from `IUnityServerTokenProvider`. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
 
 ### MCP Server (UniCortex.Mcp)
 
@@ -1942,10 +1940,7 @@ A thin wrapper that is only responsible for MCP tool definitions. Each tool clas
 - `.WithStdioServerTransport()` for stdio transport
 - `.WithToolsFromAssembly()` for automatic tool discovery
 - `builder.Services.AddUniCortexCore()` registers Core services with DI
-- URL resolution priority:
-  1. `UNICORTEX_URL` environment variable (direct URL)
-  2. `Library/UniCortex/config.json` under the `UNICORTEX_PROJECT_PATH` environment variable
-  3. Exits with an error if neither is set
+- The URL and the token are read from `Library/UniCortex/config.json` under the `UNICORTEX_PROJECT_PATH` environment variable, for each request, so a new Editor session's port and token are picked up. Without `UNICORTEX_PROJECT_PATH`, a request fails with an error. The port and the token change when the Editor restarts and the server accepts only `localhost:<port>`, so there is no setting to give them directly
 - Logs go to stderr (stdout is reserved for the MCP protocol)
 
 ### MCP Tools (107 tools total)
@@ -1982,7 +1977,7 @@ Tool and parameter descriptions are kept short because AI agents read them as to
 
 While a modal dialog (e.g. "Saving failed", a scene reload confirmation) is open, `EditorApplication.update` does not run, so the Editor's HTTP server cannot answer any request. These tools therefore do not use the HTTP server. They read and operate the dialog from the MCP server / CLI process with the OS window APIs:
 
-- The Unity Editor process is found from `process_id` in `Library/EditorInstance.json` under `UNICORTEX_PROJECT_PATH` (written by Unity while the project is open). `UNICORTEX_PROJECT_PATH` is required even when `UNICORTEX_URL` is set
+- The Unity Editor process is found from `process_id` in `Library/EditorInstance.json` under `UNICORTEX_PROJECT_PATH` (written by Unity while the project is open)
 - macOS: the Accessibility API (`AXUIElement`). Of the application's `AXWindows` and `AXFocusedWindow`, windows whose `AXModal` is true, and sheets, are reported. The Editor answers the Accessibility API on its main thread, also while a modal dialog runs its own event loop, so when reading `AXWindows` times out (`kAXErrorCannotComplete`, after 2 seconds), the main thread is busy otherwise (e.g. importing assets) and no dialog is reported. The subrole is not used: some windows that do not block the Editor (e.g. the "New Scene" window) have the `AXDialog` subrole, while the dialogs that block it (`EditorUtility.DisplayDialog`, the save panel, `EditorWindow.ShowModal`, the scene reload confirmation) have `AXModal` true. `AXWindows` lists only the windows in the current Space, so `AXFocusedWindow` (a modal dialog is usually the focused window) is also read to find a dialog while the Editor is in another Space. A dialog opened while the Editor is not the active application (e.g. the save panel of an untitled scene) may not become the focused window. So when no dialog is found and the focused window is not in `AXWindows`, the windows of every Space are also read: the AX elements of the process are created from their ids with the private `_AXUIElementCreateWithRemoteToken`, from id 0 until 1000 ids in a row have no element, and the scan stops when the Editor does not answer, or after 3 seconds. While a modal dialog blocks the Editor, its modal loop answers each id within milliseconds, so the scan ends within a second; an Editor that is not blocked answers only about every 100 milliseconds while it is in the background, and the scan would otherwise take about a minute. Where the function is not available, this step is skipped. An NSAlert has no window title, so its first text is reported as `title` and the rest as `message`, which matches `EditorUtility.DisplayDialog(title, message, ...)`. Buttons are pressed with `AXPress`. The contents of the save panel (`NSSavePanel`) are drawn by another process and are bridged into the Editor's AX tree only while the panel is shown, so while the Editor is in another Space or hidden, only its title is read and it lists no buttons. When `click_editor_dialog_button` does not find the button and such a dialog (found outside `AXWindows`, or while the application's `AXHidden` is true) has no buttons, it brings the Editor to the front by setting the application's `AXFrontmost` to true (activating it with `NSRunningApplication` from another process did not work) and raising the dialog with `AXRaise`, which switches the user's Space to the Editor. It then reads the dialogs again every 100 milliseconds for up to 3 seconds, until the button is found or every dialog has buttons. `get_editor_dialogs` does not do this, so that reading the dialogs does not switch the user's Space. When a dialog has no buttons, the error of other requests says so and tells the caller to call `click_editor_dialog_button` with the expected button (e.g. `Cancel`). The process that runs the MCP server / CLI (e.g. the terminal or the AI agent app) needs the Accessibility permission (System Settings > Privacy & Security > Accessibility)
 - Windows: visible top-level windows of the standard dialog class (`#32770`) owned by the Editor process. `Static` children are the message and `Button` children are the buttons (`&` mnemonics removed). A button is pressed by posting `WM_COMMAND` (`BN_CLICKED`) to the dialog. A window that does not answer `WM_NULL` within 2 seconds (`SendMessageTimeout`) is excluded: a modal dialog runs its own message loop, while a window of a busy main thread does not answer
 - Progress windows (with a `msctls_progress32` child on Windows, or an `AXProgressIndicator` on macOS) are excluded, even when they have a Cancel button (`EditorUtility.DisplayCancelableProgressBar`): they do not wait for a choice, and reporting one would make other tools fail while the Editor is only busy (e.g. compiling). On macOS, the Accessibility API cannot read the Editor's windows while its main thread is busy, so the dialogs are unreadable then
@@ -2182,7 +2177,7 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - `remove_component` — Symmetric with `add_component`. Undo-supported, so it's safe to remove
 - Separation of `find_game_objects` and `get_component_properties` — The former returns GameObject summaries (type list only); the latter returns details for a specific component. This avoids returning a flood of properties at once
 - `execute_menu_item` — A general escape hatch for edge cases that dedicated tools don't cover
-- `execute_csharp` — Covers the operations that have no dedicated tool (materials, lighting, build settings, …). Without it, an agent writes a temporary Editor script, waits for the domain reload, runs it and deletes it. It is always available, with no setting to turn it on: an agent can already run any code by writing an Editor script or a shell command, so a switch would only add setup work (the official Unity CLI's `eval` cannot be disabled either, for the same reason). What it does add is a way for other parties to run code through the HTTP server, which the server blocks: requests from web pages and DNS rebinding are rejected (see API Endpoints)
+- `execute_csharp` — Covers the operations that have no dedicated tool (materials, lighting, build settings, …). Without it, an agent writes a temporary Editor script, waits for the domain reload, runs it and deletes it. It is always available, with no setting to turn it on: an agent can already run any code by writing an Editor script or a shell command, so a switch would only add setup work (the official Unity CLI's `eval` cannot be disabled either, for the same reason). What it does add is a way for other parties to run code through the HTTP server, which the server blocks: requests from web pages, DNS rebinding and requests without the session's token (e.g. from other OS accounts) are rejected (see API Endpoints)
 - `capture_game_view` / `capture_scene_view` — Required for multimodal AI agents to inspect state visually. Split by view so that the captured view is explicit: the Game View only in Play Mode, and the Scene View (including Prefab Mode) in any mode
 - `focus_scene_view` / `focus_game_view` — Switch the view the user sees in the Editor
 - `get_profiler_summary` — Returns a summary of the recorded frames instead of the frame data, which is too large to return. For details, `stop_profiler_recording` saves the frames to a `.data` file that a person can open in the Profiler window. One tool summarizes markers, counters and call stacks, so that agents read what Deep Profile, Profiler Modules and Call Stacks recorded without the Profiler window
@@ -2220,14 +2215,7 @@ Replace `/path/to/your/unity/project` with the absolute path to your Unity proje
 
 On first run, `dotnet run` builds automatically and launches the MCP server.
 
-### Summary of URL Resolution
-
-| Method | Setting | Priority |
-|--------|---------|----------|
-| Direct URL | `UNICORTEX_URL=http://localhost:XXXXX` | High |
-| Project path | `UNICORTEX_PROJECT_PATH=/path/to/project` | Low |
-
-If neither is set, the MCP server exits with an error.
+The MCP server reads the URL and the token from `Library/UniCortex/config.json` under `UNICORTEX_PROJECT_PATH`; without it, every tool fails with an error.
 
 ---
 
@@ -2357,13 +2345,13 @@ When creating or modifying a UseCase class, always create a corresponding unit t
 ## Usage Examples
 
 ```bash
-# Check the port number in Library/UniCortex/config.json
-# Example of extracting server_url from config.json:
-URL=$(grep -o '"server_url":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
+# Read the URL and the token from Library/UniCortex/config.json
+URL=$(grep -o '"serverUrl":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
+TOKEN=$(grep -o '"token":"[^"]*"' Library/UniCortex/config.json | cut -d'"' -f4)
 
 # You can also call the API directly with curl
-curl ${URL}/editor/ping
-curl -X POST ${URL}/editor/play
+curl -H "X-UniCortex-Token: ${TOKEN}" ${URL}/editor/ping
+curl -X POST -H "X-UniCortex-Token: ${TOKEN}" ${URL}/editor/play
 ```
 
 To use it through MCP, add the configuration to your AI agent's (e.g. Claude Code) MCP settings.
