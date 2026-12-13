@@ -23,8 +23,17 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public string Path { get; }
         public string Body { get; }
 
+        public string PathAndQuery => Path;
+
         public int ResponseStatusCode { get; private set; }
         public string ResponseBody { get; private set; }
+
+        /// <summary>
+        /// The X-UniCortex-Signature header of the response, or null when responses are not signed.
+        /// </summary>
+        public string ResponseSignature { get; private set; }
+
+        private Func<int, byte[], string> _computeSignature;
 
         public FakeRequestContext(HttpMethodType httpMethod, string path, string body = "")
         {
@@ -68,7 +77,13 @@ namespace UniCortex.Editor.Tests.TestDoubles
         {
             ResponseStatusCode = statusCode;
             ResponseBody = json;
+            ResponseSignature = _computeSignature?.Invoke(statusCode, System.Text.Encoding.UTF8.GetBytes(json));
             return Task.CompletedTask;
+        }
+
+        public void SignResponses(Func<int, byte[], string> computeSignature)
+        {
+            _computeSignature = computeSignature;
         }
 
     }

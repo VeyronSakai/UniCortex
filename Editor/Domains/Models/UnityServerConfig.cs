@@ -16,8 +16,8 @@ namespace UniCortex.Editor.Domains.Models
         public string serverUrl;
 
         /// <summary>
-        /// The token that every request sends in the X-UniCortex-Token header. It changes every time the server
-        /// starts, which includes every domain reload.
+        /// The key of the signatures of every request and response (see UniCortexSignature); it is never sent. It
+        /// changes every time the server starts, which includes every domain reload.
         /// </summary>
         public string token;
 

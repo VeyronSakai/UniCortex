@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
@@ -8,9 +10,10 @@ using UnityEngine;
 namespace UniCortex.Editor.Infrastructures
 {
     /// <summary>
-    /// Lets through only the requests of local clients of the user who runs the Editor, before they are routed.
-    /// Any request can run code in the Editor (through /csharp/execute), so web pages and processes of other OS
-    /// accounts must not reach the handlers.
+    /// Lets through only the requests of local clients of the user who runs the Editor, before they are routed, and
+    /// signs the responses to them. Any request can run code in the Editor (through /csharp/execute), so web pages and
+    /// processes of other OS accounts must not reach the handlers; and clients check the signature, so that a process
+    /// that holds the port while the domain reloads cannot answer in the Editor's place.
     /// </summary>
     internal sealed class RequestAccessGuard : IRequestRouter
     {
@@ -19,13 +22,18 @@ namespace UniCortex.Editor.Infrastructures
         private const string WebPageRequestMessage =
             "Requests with an Origin header are not accepted: web pages must not drive the Editor.";
 
-        private static readonly string s_invalidTokenMessage =
-            $"Requests without a valid {UniCortexHttpHeaders.Token} header are not accepted. The token is in " +
-            "Library/UniCortex/config.json, where the MCP server and the CLI read it, and changes every time the " +
-            "server starts (including every domain reload).";
+        private static readonly string s_invalidSignatureMessage =
+            $"Requests without a valid {UniCortexHttpHeaders.Signature} header, or with an " +
+            $"{UniCortexHttpHeaders.Nonce} header that was sent before, are not accepted. The signature is made with " +
+            "the token in Library/UniCortex/config.json, where the MCP server and the CLI read it, and the token " +
+            "changes every time the server starts (including every domain reload).";
 
         private readonly IRequestRouter _router;
         private readonly string _token;
+
+        // The nonces of the requests accepted since the server started. The token changes with every start, so a
+        // nonce accepted before cannot be signed with this token anyway.
+        private readonly HashSet<string> _acceptedNonces = new();
 
         public RequestAccessGuard(IRequestRouter router, string token)
         {
@@ -46,17 +54,17 @@ namespace UniCortex.Editor.Infrastructures
         }
 
         /// <summary>
-        /// Answers 403 to a request from a web page and 401 to a request without the session's token; passes any
-        /// other request to the router.
+        /// Answers 403 to a request from a web page and 401 to a request without a valid signature; passes any other
+        /// request to the router, with its responses signed.
         /// </summary>
         public async Task HandleRequestAsync(IRequestContext context, CancellationToken cancellationToken)
         {
             // Browsers add an Origin header to the requests that a web page sends, and other clients do not.
             // A web page can send a simple POST to localhost without a CORS preflight, so it could otherwise
             // drive the Editor while the user browses the web.
-            // The token check below stops web pages too: a page cannot add a custom header to a request to another
-            // origin without a preflight, which this server never approves. This check stays to tell the client
-            // why the request is rejected, and in case the token leaks.
+            // The signature check below stops web pages too: a page cannot add a custom header to a request to
+            // another origin without a preflight, which this server never approves. This check stays to tell the
+            // client why the request is rejected, and in case the token leaks.
             if (!string.IsNullOrEmpty(context.GetHeader(OriginHeader)))
             {
                 Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request came " +
@@ -68,37 +76,48 @@ namespace UniCortex.Editor.Infrastructures
 
             // The loopback address is reachable from every OS account on the machine; only the user can read the
             // token (Library/UniCortex/config.json is readable by its owner only).
-            if (!IsSessionToken(context.GetHeader(UniCortexHttpHeaders.Token)))
+            var nonce = context.GetHeader(UniCortexHttpHeaders.Nonce);
+            if (!await IsSignedAsync(context, nonce) || !AcceptNonce(nonce))
             {
                 Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request has no " +
-                                 $"valid {UniCortexHttpHeaders.Token} header.");
+                                 $"valid {UniCortexHttpHeaders.Signature} header, or its " +
+                                 $"{UniCortexHttpHeaders.Nonce} was sent before.");
                 await context.WriteResponseAsync(HttpStatusCodes.Unauthorized,
-                    JsonUtility.ToJson(new ErrorResponse(s_invalidTokenMessage)));
+                    JsonUtility.ToJson(new ErrorResponse(s_invalidSignatureMessage)));
                 return;
             }
 
+            // Every response from here on is signed, including the error responses that HttpListenerServer writes
+            // when a handler throws or the request is cancelled.
+            context.SignResponses((statusCode, body) =>
+                UniCortexSignature.SignResponse(_token, nonce, statusCode, body));
             await _router.HandleRequestAsync(context, cancellationToken);
         }
 
-        /// <summary>
-        /// Compares every character whatever the result, so that the time of the comparison does not tell how much
-        /// of a guessed token is right. (CryptographicOperations.FixedTimeEquals is not in the .NET Framework
-        /// profile that Editor assemblies are compiled against by default.)
-        /// </summary>
-        private bool IsSessionToken(string token)
+        private async Task<bool> IsSignedAsync(IRequestContext context, string nonce)
         {
-            if (token == null || token.Length != _token.Length)
+            var signature = context.GetHeader(UniCortexHttpHeaders.Signature);
+            if (string.IsNullOrEmpty(nonce) || string.IsNullOrEmpty(signature))
             {
                 return false;
             }
 
-            var difference = 0;
-            for (var i = 0; i < _token.Length; i++)
-            {
-                difference |= token[i] ^ _token[i];
-            }
+            var body = Encoding.UTF8.GetBytes(await context.ReadBodyAsync());
+            var method = context.HttpMethod.ToString().ToUpperInvariant();
+            var expected = UniCortexSignature.SignRequest(_token, nonce, method, context.PathAndQuery, body);
+            return UniCortexSignature.AreEqual(signature, expected);
+        }
 
-            return difference == 0;
+        /// <summary>
+        /// Records the nonce of a request whose signature is valid, and returns false when it was accepted before:
+        /// a process that captured a request (e.g. while it held the port) must not be able to send it again.
+        /// </summary>
+        private bool AcceptNonce(string nonce)
+        {
+            lock (_acceptedNonces)
+            {
+                return _acceptedNonces.Add(nonce);
+            }
         }
     }
 }

@@ -91,10 +91,10 @@ namespace UniCortex.Editor
         private static bool TryStartServer(IRequestRouter router, int port, out HttpListenerServer server)
         {
             // A new token for every attempt to start the server. The port is free while the domain reloads, so a
-            // process of another OS account can listen on it and receive the token from clients that resend their
-            // requests; that token is then no longer valid. Likewise the token written for a port that turns out to
-            // be taken (and may have been sent there) must not be the one that the server on the next port accepts. Clients read the address and
-            // the token again for every attempt.
+            // process of another OS account can listen on it and receive requests that clients resend, signed with
+            // the previous token; the new server does not accept that token. Likewise requests signed with the token
+            // written for a port that turns out to be taken may have been sent there, so the server on the next port
+            // must not accept it. Clients read the address and the token again for every attempt.
             var token = CreateToken();
             server = new HttpListenerServer(new RequestAccessGuard(router, token), port);
             try
