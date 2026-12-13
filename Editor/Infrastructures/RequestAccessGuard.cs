@@ -54,6 +54,9 @@ namespace UniCortex.Editor.Infrastructures
             // Browsers add an Origin header to the requests that a web page sends, and other clients do not.
             // A web page can send a simple POST to localhost without a CORS preflight, so it could otherwise
             // drive the Editor while the user browses the web.
+            // The token check below stops web pages too: a page cannot add a custom header to a request to another
+            // origin without a preflight, which this server never approves. This check stays to tell the client
+            // why the request is rejected, and in case the token leaks.
             if (!string.IsNullOrEmpty(context.GetHeader(OriginHeader)))
             {
                 Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request came " +
