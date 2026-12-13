@@ -75,32 +75,37 @@ public static class CSharpScriptCompiler
             .Select(directive => directive.Alias!.Name.Identifier.ValueText)
             .ToHashSet();
 
-        var builder = new StringBuilder();
-        foreach (var implicitUsing in implicitUsings)
-        {
-            var alias = implicitUsing.Split('=', 2) is [var name, _] ? name.Trim() : null;
-            if (alias == null || !declaredAliases.Contains(alias))
-            {
-                builder.Append("using ").Append(implicitUsing).AppendLine(";");
-            }
-        }
+        var implicitUsingLines = string.Join("\n", implicitUsings
+            .Where(implicitUsing => !IsAliasDeclaredByCode(implicitUsing, declaredAliases))
+            .Select(implicitUsing => $"using {implicitUsing};"));
 
-        // #line maps compile errors back to the lines of the code as it was sent.
-        builder.AppendLine($"#line 1 \"{CodeFileName}\"");
-        builder.AppendLine(code[..usingsEnd]);
-        builder.AppendLine("#line default");
-        builder.AppendLine($"public static class {CSharpScriptEntryPoint.TypeName}");
-        builder.AppendLine("{");
-        builder.AppendLine($"    public static string {CSharpScriptEntryPoint.MethodName}()");
-        builder.AppendLine("    {");
-        builder.AppendLine($"#line {bodyLine} \"{CodeFileName}\"");
-        builder.AppendLine(code[usingsEnd..]);
-        builder.AppendLine("#line default");
-        // Unreachable when the code returns on every path, which is only a warning.
-        builder.AppendLine("        return null;");
-        builder.AppendLine("    }");
-        builder.AppendLine("}");
-        return builder.ToString();
+        // #line maps compile errors back to the lines of the code as it was sent. The code is inserted at the start of
+        // a line, so that the columns of its errors match too.
+        return $$"""
+            {{implicitUsingLines}}
+            #line 1 "{{CodeFileName}}"
+            {{code[..usingsEnd]}}
+            #line default
+            public static class {{CSharpScriptEntryPoint.TypeName}}
+            {
+                public static string {{CSharpScriptEntryPoint.MethodName}}()
+                {
+            #line {{bodyLine}} "{{CodeFileName}}"
+            {{code[usingsEnd..]}}
+            #line default
+                    // Unreachable when the code returns on every path, which is only a warning.
+                    return null;
+                }
+            }
+            """;
+    }
+
+    /// <summary>
+    /// Whether the implicit using is an alias (e.g. "Object = UnityEngine.Object") that the code declares itself.
+    /// </summary>
+    private static bool IsAliasDeclaredByCode(string implicitUsing, HashSet<string> declaredAliases)
+    {
+        return implicitUsing.Split('=', 2) is [var alias, _] && declaredAliases.Contains(alias.Trim());
     }
 
     private static string FormatError(Diagnostic diagnostic)
