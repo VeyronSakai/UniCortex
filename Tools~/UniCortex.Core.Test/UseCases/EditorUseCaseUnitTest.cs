@@ -147,6 +147,27 @@ public class EditorUseCaseUnitTest
         Assert.That(client.Statuses, Is.Empty);
     }
 
+    [Test]
+    public async ValueTask ExitPlayModeAsync_WaitsUntilEditorStartsExitingPlayMode()
+    {
+        // Arrange
+        // After isPlaying is set to false, isPlayingOrWillChangePlaymode stays true until the Editor starts exiting.
+        var client = new FakeUnityEditorClient();
+        client.Statuses.Enqueue(new GetEditorStatusResponse(true, false, true));
+        client.Statuses.Enqueue(new GetEditorStatusResponse(true, false, true));
+        client.Statuses.Enqueue(new GetEditorStatusResponse(true, false, true));
+        client.Statuses.Enqueue(new GetEditorStatusResponse(true, false, false));
+        client.Statuses.Enqueue(new GetEditorStatusResponse(false, false, false));
+        var useCase = new EditorUseCase(client) { PlayModePollInterval = TimeSpan.Zero };
+
+        // Act
+        var message = await useCase.ExitPlayModeAsync(CancellationToken.None);
+
+        // Assert
+        Assert.That(message, Is.EqualTo("Play mode stopped successfully."));
+        Assert.That(client.Statuses, Is.Empty);
+    }
+
     private sealed class FakeUnityEditorClient : IUnityEditorClient
     {
         public Exception? DomainReloadException { get; init; }
