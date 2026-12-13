@@ -144,12 +144,12 @@ Response:
 {"isPlaying": false, "isPaused": false, "isPlayingOrWillChangePlaymode": false}
 ```
 
-`isPlayingOrWillChangePlaymode` is `EditorApplication.isPlayingOrWillChangePlaymode`: where the Editor is heading. It becomes `true` as soon as play mode is requested and stays so while the Editor enters it (e.g. while scripts that are still compiling are compiled first), and becomes `false` as soon as exiting play mode is requested, while `isPlaying` is still `true`.
+`isPlayingOrWillChangePlaymode` is `EditorApplication.isPlayingOrWillChangePlaymode`: where the Editor is heading. It becomes `true` as soon as play mode is requested and stays so while the Editor enters it (e.g. while scripts that are still compiling are compiled first). It becomes `false` when the Editor starts exiting play mode (`ExitingPlayMode`), while `isPlaying` is still `true`, but not as soon as exiting is requested: after `isPlaying` is set to `false`, it stays `true` until the Editor starts exiting at a later frame (in Unity 6000.3, about 1.7 seconds after the request).
 
 #### POST `/editor/play`
 Enters Play mode. `EditorApplication.isPlaying = true`
 
-The client then polls `GET /editor/status` every second until `isPlaying` is `true`, without a time limit: entering play mode waits for a running script compilation, which the Editor runs without blocking requests and which can take minutes in a large project. If `isPlayingOrWillChangePlaymode` is `false` before that, the Editor did not enter play mode (e.g. because of compile errors), and the request fails at once. `POST /editor/stop` is waited for in the same way.
+The client then polls `GET /editor/status` every second until `isPlaying` is `true`, without a time limit: entering play mode waits for a running script compilation, which the Editor runs without blocking requests and which can take minutes in a large project. If `isPlayingOrWillChangePlaymode` is `false` before that, the Editor did not enter play mode (e.g. because of compile errors), and the request fails at once. `POST /editor/stop` is waited for in the same way until `isPlaying` is `false`, without checking `isPlayingOrWillChangePlaymode`: it stays `true` until the Editor starts exiting, so it cannot tell a request that has not started yet from one that was refused.
 
 Response: `{"success": true}`
 

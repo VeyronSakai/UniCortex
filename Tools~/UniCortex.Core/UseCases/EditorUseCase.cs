@@ -162,8 +162,12 @@ public class EditorUseCase(IUnityEditorClient client)
     }
 
     // There is no time limit, since entering play mode can take long: scripts that are still compiling are compiled
-    // first, and the Editor answers requests meanwhile. isPlayingOrWillChangePlaymode tells whether the Editor is still
-    // heading for the expected state, so that a change it refused (e.g. play mode with compile errors) fails at once.
+    // first, and the Editor answers requests meanwhile. While entering play mode, isPlayingOrWillChangePlaymode tells
+    // whether the Editor is still heading for it, so that entering play mode that the Editor refused (e.g. with compile
+    // errors) fails at once.
+    // Exiting play mode is not checked so: isPlayingOrWillChangePlaymode stays true after isPlaying is set to false,
+    // until the Editor starts exiting at a later frame (ExitingPlayMode), which can be more than a poll interval later.
+    // While exiting, it cannot tell a request that has not started yet from one that was refused.
     private async ValueTask WaitForPlayModeStateAsync(bool expectedPlaying,
         CancellationToken cancellationToken)
     {
@@ -176,12 +180,11 @@ public class EditorUseCase(IUnityEditorClient client)
                 return;
             }
 
-            if (status.isPlayingOrWillChangePlaymode != expectedPlaying)
+            if (expectedPlaying && !status.isPlayingOrWillChangePlaymode)
             {
-                throw new InvalidOperationException(expectedPlaying
-                    ? "The Unity Editor did not enter play mode. Scripts may have compile errors: check them with " +
-                      "get_console_logs (CLI: console logs)."
-                    : "The Unity Editor did not exit play mode.");
+                throw new InvalidOperationException(
+                    "The Unity Editor did not enter play mode. Scripts may have compile errors: check them with " +
+                    "get_console_logs (CLI: console logs).");
             }
         }
     }
