@@ -11,8 +11,7 @@ namespace UniCortex.Core.Infrastructures;
 public sealed class UnityServerConfigHandler(IUnityServerConfigProvider configProvider) : DelegatingHandler
 {
     /// <summary>
-    /// The Editor creates a new token every time its server starts, which includes every domain reload, and it may
-    /// move to another port: when the Editor restarts, or when its port was taken while the domain reloaded.
+    /// The Editor's server gets a new token and a new port every time it starts, which includes every domain reload.
     /// HttpRequestHandler resends the same request until the server answers, so each attempt reads the file again.
     /// The address and the token come from one read, so that a token is never sent to a port that it was not issued
     /// for, which another OS account may listen on by then. A 401 is resent once if the file changed meanwhile, since

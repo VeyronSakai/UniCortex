@@ -50,8 +50,8 @@ public class UnityServerConfigHandlerTest
     public async ValueTask SendAsync_SendsToCurrentAddress_WhenServerMovedToAnotherPort()
     {
         // Arrange
-        // The Editor restarted, or its port was taken while the domain reloaded: the new token is valid only at the
-        // new port, and another process may listen on the old one.
+        // The domain reloaded, and the server started on a new port: the new token is valid only there, and another
+        // process may listen on the old one.
         var configProvider = new FakeConfigProvider(OldUrl, "old-token");
         var inner = new RecordingHandler();
         using var invoker = CreateInvoker(configProvider, inner);

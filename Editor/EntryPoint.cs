@@ -32,16 +32,18 @@ namespace UniCortex.Editor
     [InitializeOnLoad]
     internal static class EntryPoint
     {
-        private const string PortKey = "UniCortex.Port";
+        // How many free ports the server tries before it gives up: another process can take a port between
+        // FindFreePort() and the start of the server.
+        private const int MaxStartAttempts = 3;
 
         private const string TestResultJsonKey = "UniCortex.TestResultJson";
         private const string TestPendingResultsJsonKey = "UniCortex.TestPendingResultsJson";
 
         static EntryPoint()
         {
-            // AssetImportWorkerProcess runs in a separate process with its own SessionState,
-            // so it would pick a new port via FindFreePort() and overwrite Library/UniCortex/config.json,
-            // causing the MCP server to connect to a port that doesn't belong to the main Editor.
+            // AssetImportWorkerProcess runs in a separate process, so it would start a server of its own and
+            // overwrite Library/UniCortex/config.json, causing the MCP server to connect to a port that doesn't
+            // belong to the main Editor.
             if (AssetDatabase.IsAssetImportWorkerProcess())
             {
                 return;
@@ -67,18 +69,18 @@ namespace UniCortex.Editor
 
             RegisterHandlers(router, dispatcher, playerLoopDispatcher, compilationPipeline);
 
-            var savedPort = SessionState.GetInt(PortKey, 0);
-            if (savedPort != 0 && TryStartServer(router, savedPort, out var server))
+            // A new free port every time the server starts, which includes every domain reload, rather than the port
+            // of the previous domain: clients read the address again for every attempt of a request, so they follow
+            // it, and a process that took the previous port while the domain reloaded cannot keep the server down.
+            HttpListenerServer server = null;
+            for (var attempt = 0; attempt < MaxStartAttempts; attempt++)
             {
-                return server;
+                if (TryStartServer(router, FindFreePort(), out server))
+                {
+                    return server;
+                }
             }
 
-            // The saved port can be taken, e.g. by a process that listened on it while the domain reloaded. Keeping
-            // it would leave the server down on every later reload until the Editor restarts; clients follow the new
-            // port through config.json.
-            var port = FindFreePort();
-            SessionState.SetInt(PortKey, port);
-            TryStartServer(router, port, out server);
             return server;
         }
 
@@ -91,7 +93,7 @@ namespace UniCortex.Editor
             // A new token for every attempt to start the server. The port is free while the domain reloads, so a
             // process of another OS account can listen on it and receive the token from clients that resend their
             // requests; that token is then no longer valid. Likewise the token written for a port that turns out to
-            // be taken must not be the one that the server on the next port accepts. Clients read the address and
+            // be taken (and may have been sent there) must not be the one that the server on the next port accepts. Clients read the address and
             // the token again for every attempt.
             var token = CreateToken();
             server = new HttpListenerServer(new RequestAccessGuard(router, token), port);
