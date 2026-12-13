@@ -44,7 +44,9 @@ public static class CSharpScriptCompiler
         var tree = CSharpSyntaxTree.ParseText(source, s_parseOptions, encoding: Encoding.UTF8);
         var references = referencePaths.Where(File.Exists).Select(path => MetadataReference.CreateFromFile(path));
 
-        // A new name each time: a loaded assembly stays in the Editor until the next domain reload.
+        // A new name each time. Mono cannot replace or unload a loaded assembly: an assembly with a fixed name would be
+        // loaded next to the earlier ones until the next domain reload, and a lookup by assembly name (e.g.
+        // Type.GetType) could not tell them apart.
         var compilation = CSharpCompilation.Create($"UniCortexScript.{Guid.NewGuid():N}", [tree], references,
             s_compilationOptions);
 
