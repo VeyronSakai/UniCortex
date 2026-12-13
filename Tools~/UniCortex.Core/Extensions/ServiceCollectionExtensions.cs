@@ -30,7 +30,6 @@ public static class ServiceCollectionExtensions
         }
 
         httpClientBuilder.AddHttpMessageHandler<HttpRequestHandler>();
-        // Innermost, so that each attempt of HttpRequestHandler sends the token.
         httpClientBuilder.AddHttpMessageHandler<UnityServerTokenHandler>();
 
         services.AddTransient<IUnityEditorClient, UnityEditorClient>();

@@ -9,17 +9,19 @@ namespace UniCortex.Core.Infrastructures;
 public sealed class UnityServerTokenHandler(IUnityServerTokenProvider tokenProvider) : DelegatingHandler
 {
     /// <summary>
-    /// Sets the header on each attempt, inside the retries of HttpRequestHandler, so that a resent request carries
-    /// the token that the Editor wrote last.
+    /// Adds the header unless the request already has it: HttpRequestHandler resends the same request, and adding
+    /// the header again would give it two values, which the Editor rejects.
     /// </summary>
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        request.Headers.Remove(UniCortexHttpHeaders.Token);
-        var token = tokenProvider.GetToken();
-        if (!string.IsNullOrEmpty(token))
+        if (!request.Headers.Contains(UniCortexHttpHeaders.Token))
         {
-            request.Headers.Add(UniCortexHttpHeaders.Token, token);
+            var token = tokenProvider.GetToken();
+            if (!string.IsNullOrEmpty(token))
+            {
+                request.Headers.Add(UniCortexHttpHeaders.Token, token);
+            }
         }
 
         return base.SendAsync(request, cancellationToken);

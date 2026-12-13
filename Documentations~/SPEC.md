@@ -1919,7 +1919,7 @@ The use case layer and HTTP infrastructure shared between the MCP server and CLI
 - **Infrastructure**: `CSharpScriptCompiler` (Roslyn, `Microsoft.CodeAnalysis.CSharp`), `HttpRequestHandler`, `UnityServerTokenHandler`, `UnityServerUrlProvider`, `UnityServerTokenProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
-Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. `UnityServerTokenHandler`, the innermost handler of the HTTP client, adds the `X-UniCortex-Token` header to every attempt (inside the retries of `HttpRequestHandler`), with the token from `IUnityServerTokenProvider`. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
+Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. `UnityServerTokenHandler` adds the `X-UniCortex-Token` header to every request, with the token from `IUnityServerTokenProvider`. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
 
 ### MCP Server (UniCortex.Mcp)
 

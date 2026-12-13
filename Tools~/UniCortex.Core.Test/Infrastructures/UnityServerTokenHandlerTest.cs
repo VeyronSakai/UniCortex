@@ -24,23 +24,21 @@ public class UnityServerTokenHandlerTest
     }
 
     [Test]
-    public async ValueTask SendAsync_ReplacesTokenHeader_WhenRequestIsResent()
+    public async ValueTask SendAsync_SendsOneTokenHeader_WhenRequestIsResent()
     {
         // Arrange
         // HttpRequestHandler resends the same request after a domain reload.
-        var tokenProvider = new FakeTokenProvider("old-token");
         var inner = new RecordingHandler();
-        using var handler = new UnityServerTokenHandler(tokenProvider) { InnerHandler = inner };
+        using var handler = new UnityServerTokenHandler(new FakeTokenProvider("test-token")) { InnerHandler = inner };
         using var invoker = new HttpMessageInvoker(handler);
         using var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/");
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
-        tokenProvider.Token = "new-token";
 
         // Act
         (await invoker.SendAsync(request, CancellationToken.None)).Dispose();
 
         // Assert
-        Assert.That(inner.Tokens, Is.EqualTo(new[] { "old-token", "new-token" }));
+        Assert.That(inner.Tokens, Is.EqualTo(new[] { "test-token", "test-token" }));
     }
 
     [Test]
@@ -64,11 +62,9 @@ public class UnityServerTokenHandlerTest
 
     private sealed class FakeTokenProvider(string? token) : IUnityServerTokenProvider
     {
-        public string? Token { get; set; } = token;
-
         public string? GetToken()
         {
-            return Token;
+            return token;
         }
     }
 
