@@ -10,6 +10,7 @@ namespace UniCortex.Core.Test.UseCases;
 public class AudioMixerUseCaseTest
 {
     private const string TestAssetPath = "Assets/AudioMixerUseCaseTest.mixer";
+    private const string TestScenePath = "Assets/Scenes/AudioMixerUseCaseTestScene.unity";
 
     private static readonly JsonSerializerOptions s_jsonOptions = JsonOptions.Default;
     private UnityEditorFixture _fixture = null!;
@@ -20,9 +21,24 @@ public class AudioMixerUseCaseTest
         _fixture = await UnityEditorFixture.CreateAsync();
     }
 
+    // Some tests create GameObjects, so each test runs in its own scene and leaves SampleScene unchanged: a
+    // SampleScene with unsaved changes makes the next test class fail to create or open a scene.
+    [SetUp]
+    public async ValueTask SetUp()
+    {
+        await _fixture.SceneUseCase.CreateAsync(TestScenePath, CancellationToken.None);
+        await _fixture.AssetUseCase.RefreshAsync(CancellationToken.None);
+        await _fixture.EditorUseCase.SaveAsync(CancellationToken.None);
+    }
+
     [TearDown]
     public async ValueTask TearDown()
     {
+        // Discard the test's changes: open_scene fails while a scene has unsaved changes.
+        await _fixture.SceneUseCase.DiscardChangesAsync(CancellationToken.None);
+        // Open SampleScene first so the test scene is unloaded from Unity before its file is deleted.
+        await _fixture.SceneUseCase.OpenAsync(TestConstants.SampleScenePath, CancellationToken.None);
+        UnityEditorFixture.DeleteAssetFile(TestScenePath);
         UnityEditorFixture.DeleteAssetFile(TestAssetPath);
         await _fixture.AssetUseCase.RefreshAsync(CancellationToken.None);
     }
