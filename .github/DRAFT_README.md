@@ -70,7 +70,7 @@ The MCP server exposes the following built-in tools.
 | `ping_editor` | Check connectivity with the Unity Editor |
 | `enter_play_mode` | Start Play Mode |
 | `exit_play_mode` | Stop Play Mode |
-| `get_editor_status` | Get the current state of the Unity Editor (play mode, paused) |
+| `get_editor_status` | Get the current state of the Unity Editor (play mode, paused), with a warning when domain reloads have become slow |
 | `pause_editor` | Pause the Unity Editor. Use with `step_editor` for frame-by-frame control |
 | `unpause_editor` | Unpause the Unity Editor |
 | `step_editor` | Advance the Unity Editor by one frame while paused |
@@ -364,7 +364,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 | `editor ping` | Check connectivity with the Unity Editor. |
 | `editor play` | Start Play Mode in the Unity Editor. |
 | `editor stop` | Stop Play Mode in the Unity Editor. |
-| `editor status` | Show the current play/paused state. |
+| `editor status` | Show the current play/paused state, with a warning when domain reloads have become slow. |
 | `editor pause` | Pause the Unity Editor. |
 | `editor unpause` | Unpause the Unity Editor. |
 | `editor step` | Advance the Unity Editor by one frame while paused. |

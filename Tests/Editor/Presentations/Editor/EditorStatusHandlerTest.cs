@@ -16,7 +16,7 @@ namespace UniCortex.Editor.Tests.Presentations
         {
             var dispatcher = new FakeMainThreadDispatcher();
             var editorApp = new SpyEditorApplication { IsPlaying = true, IsPaused = true };
-            var useCase = new GetEditorStatusUseCase(dispatcher, editorApp);
+            var useCase = new GetEditorStatusUseCase(dispatcher, editorApp, new FakeDomainReloadDurations());
             var handler = new EditorStatusHandler(useCase);
 
             var router = new RequestRouter();
@@ -35,7 +35,7 @@ namespace UniCortex.Editor.Tests.Presentations
         {
             var dispatcher = new FakeMainThreadDispatcher();
             var editorApp = new SpyEditorApplication();
-            var useCase = new GetEditorStatusUseCase(dispatcher, editorApp);
+            var useCase = new GetEditorStatusUseCase(dispatcher, editorApp, new FakeDomainReloadDurations());
             var handler = new EditorStatusHandler(useCase);
 
             var router = new RequestRouter();

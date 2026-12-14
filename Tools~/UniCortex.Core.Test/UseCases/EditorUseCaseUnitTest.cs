@@ -168,7 +168,58 @@ public class EditorUseCaseUnitTest
         Assert.That(client.Statuses, Is.Empty);
     }
 
-    private sealed class FakeUnityEditorClient : IUnityEditorClient
+    [Test]
+    public async ValueTask ReloadDomainAsync_WarnsAndSuggestsRestart_WhenReloadWasSlow()
+    {
+        // Arrange
+        var client = new FakeUnityEditorClient();
+        client.Statuses.Enqueue(new GetEditorStatusResponse(false, false, false, 57_600, 500));
+        var useCase = new EditorUseCase(client);
+
+        // Act
+        var message = await useCase.ReloadDomainAsync(CancellationToken.None);
+
+        // Assert
+        Assert.That(message, Is.EqualTo(
+            "Domain reload completed successfully.\nThe last domain reload took 57.6 s, 115 times as long as the " +
+            "fastest one since the Unity Editor started (0.5 s). Domain reloads can get slower the longer the " +
+            "Editor runs; restarting the Unity Editor may make them fast again."));
+    }
+
+    [TestCase(9_999, 500, TestName = "GetEditorStatusAsync_DoesNotWarn_WhenReloadTookUnder10Seconds")]
+    [TestCase(20_000, 7_000, TestName = "GetEditorStatusAsync_DoesNotWarn_WhenReloadWasUnder3TimesTheFastest")]
+    [TestCase(0, 0, TestName = "GetEditorStatusAsync_DoesNotWarn_WhenNoReloadWasMeasured")]
+    public async ValueTask GetEditorStatusAsync_DoesNotWarn(long lastMilliseconds, long fastestMilliseconds)
+    {
+        // Arrange
+        var client = new FakeUnityEditorClient();
+        client.Statuses.Enqueue(new GetEditorStatusResponse(false, false, false, lastMilliseconds,
+            fastestMilliseconds));
+        var useCase = new EditorUseCase(client);
+
+        // Act
+        var message = await useCase.GetEditorStatusAsync(CancellationToken.None);
+
+        // Assert
+        Assert.That(message, Is.EqualTo("Editor is in edit mode."));
+    }
+
+    [Test]
+    public async ValueTask GetEditorStatusAsync_Warns_WhenReloadWasSlow()
+    {
+        // Arrange
+        var client = new FakeUnityEditorClient();
+        client.Statuses.Enqueue(new GetEditorStatusResponse(true, false, true, 30_000, 10_000));
+        var useCase = new EditorUseCase(client);
+
+        // Act
+        var message = await useCase.GetEditorStatusAsync(CancellationToken.None);
+
+        // Assert
+        Assert.That(message, Does.StartWith("Editor is in play mode.\nThe last domain reload took 30.0 s, 3 times"));
+    }
+
+        private sealed class FakeUnityEditorClient : IUnityEditorClient
     {
         public Exception? DomainReloadException { get; init; }
         public string ActiveBuildTarget { get; set; } = "StandaloneOSX";

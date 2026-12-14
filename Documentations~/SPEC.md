@@ -148,10 +148,14 @@ Returns the current state of the Editor. Also used for internal polling inside M
 
 Response:
 ```json
-{"isPlaying": false, "isPaused": false, "isPlayingOrWillChangePlaymode": false}
+{"isPlaying": false, "isPaused": false, "isPlayingOrWillChangePlaymode": false, "lastDomainReloadMilliseconds": 2063, "fastestDomainReloadMilliseconds": 1480}
 ```
 
 `isPlayingOrWillChangePlaymode` is `EditorApplication.isPlayingOrWillChangePlaymode`: where the Editor is heading. It becomes `true` as soon as play mode is requested and stays so while the Editor enters it (e.g. while scripts that are still compiling are compiled first). It becomes `false` when the Editor starts exiting play mode (`ExitingPlayMode`), while `isPlaying` is still `true`, but not as soon as exiting is requested: after `isPlaying` is set to `false`, it stays `true` until the Editor starts exiting at a later frame (in Unity 6000.3, about 1.7 seconds after the request).
+
+`lastDomainReloadMilliseconds` is how long the last domain reload took, and `fastestDomainReloadMilliseconds` the fastest one since the Editor started; both are `0` until a reload has been measured. `DomainReloadTimer` measures a reload from `AssemblyReloadEvents.beforeAssemblyReload` in the old domain to the first `EditorApplication.update` in the new one, and keeps the times in `SessionState`, which lasts until the Editor quits. It is registered to `update` before `MainThreadDispatcher`, so a request answered in the first update of a domain already sees that reload.
+
+Domain reloads can get slower the longer one Editor session runs: one session went from 0.5 seconds to about a minute over several hundred reloads, and a restart made them fast again. A reload is slow when it took at least 10 seconds and at least 3 times as long as the fastest one (`DomainReloadDuration.IsSlow`). It is compared with the fastest one rather than with a fixed time, since a large project can take long on every reload, and a restart would not help it. After a slow reload, the Editor logs a warning to the Console, and `get_editor_status` and `reload_domain` append the warning to their message, with a suggestion to restart the Editor.
 
 #### POST `/editor/play`
 Enters Play mode. `EditorApplication.isPlaying = true`
@@ -178,7 +182,7 @@ The response is held until the compilation finishes:
 - Compilation failed with errors (the domain is not reloaded): `400 Bad Request` with `{"error": "Script compilation failed, ..."}`
 - In play mode: `400 Bad Request` without compiling. Depending on the "Script Changes While Playing" preference, compilation may be put off until play mode ends, and the held request would block every other request (the server handles one request at a time)
 
-After a successful response, the client waits for `GET /editor/status` to succeed. It runs on the main thread, which is busy with the reload until the old server has stopped, so the answer comes from the new domain.
+After a successful response, the client waits for `GET /editor/status` to succeed. It runs on the main thread, which is busy with the reload until the old server has stopped, so the answer comes from the new domain. Its domain reload durations add the warning about a slow reload to the message (see `GET /editor/status`).
 
 #### GET `/editor/platform`
 Returns the active build target platform. `EditorUserBuildSettings.activeBuildTarget`

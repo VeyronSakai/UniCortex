@@ -26,7 +26,8 @@ public class EditorTools(EditorUseCase editorUseCase, IAsyncOperationSequencer s
         => McpToolExecution.ExecuteTextAsync(sequencer, editorUseCase.ExitPlayModeAsync, cancellationToken);
 
     [McpServerTool(Name = "get_editor_status", ReadOnly = true),
-     Description("Get the Unity Editor state (play mode, paused). Works while paused."),
+     Description("Get the Unity Editor state (play mode, paused), with a warning when domain reloads have become " +
+                 "slow. Works while paused."),
      UsedImplicitly]
     public ValueTask<CallToolResult> GetEditorStatusAsync(CancellationToken cancellationToken)
         => McpToolExecution.ExecuteTextAsync(sequencer, editorUseCase.GetEditorStatusAsync, cancellationToken);

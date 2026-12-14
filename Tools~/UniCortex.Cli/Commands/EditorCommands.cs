@@ -29,7 +29,7 @@ public class EditorCommands(EditorUseCase editorUseCase)
         Console.WriteLine(message);
     }
 
-    /// <summary>Get the current state of the Unity Editor (play mode, paused). Works even when the editor is paused.</summary>
+    /// <summary>Get the current state of the Unity Editor (play mode, paused), with a warning when domain reloads have become slow. Works even when the editor is paused.</summary>
     [Command("status")]
     public async Task Status(CancellationToken cancellationToken)
     {

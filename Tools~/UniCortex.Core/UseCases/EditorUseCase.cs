@@ -45,18 +45,7 @@ public class EditorUseCase(IUnityEditorClient client)
     public async ValueTask<string> GetEditorStatusAsync(CancellationToken cancellationToken)
     {
         var state = await GetStatusAsync(cancellationToken);
-
-        if (state.isPlaying && state.isPaused)
-        {
-            return "Editor is in play mode and paused.";
-        }
-
-        if (state.isPlaying)
-        {
-            return "Editor is in play mode.";
-        }
-
-        return "Editor is in edit mode.";
+        return AppendSlowDomainReloadWarning(DescribePlayMode(state), state);
     }
 
     public async ValueTask<GetEditorStatusResponse> GetStatusAsync(CancellationToken cancellationToken)
@@ -122,9 +111,9 @@ public class EditorUseCase(IUnityEditorClient client)
 
         // /editor/status runs on the main thread, which is busy with the reload until the old server has stopped,
         // so it is answered by the server of the new domain. Requests sent meanwhile are resent by HttpRequestHandler.
-        await GetStatusAsync(cancellationToken);
+        var status = await GetStatusAsync(cancellationToken);
 
-        return "Domain reload completed successfully.";
+        return AppendSlowDomainReloadWarning("Domain reload completed successfully.", status);
     }
 
     public async ValueTask<string> GetActivePlatformAsync(CancellationToken cancellationToken)
@@ -159,6 +148,28 @@ public class EditorUseCase(IUnityEditorClient client)
     {
         var status = await GetStatusAsync(cancellationToken);
         return status.isPlaying;
+    }
+
+    private static string DescribePlayMode(GetEditorStatusResponse state)
+    {
+        if (state.isPlaying && state.isPaused)
+        {
+            return "Editor is in play mode and paused.";
+        }
+
+        return state.isPlaying ? "Editor is in play mode." : "Editor is in edit mode.";
+    }
+
+    // Tells the agent when domain reloads have become slow, so that it can suggest restarting the Editor.
+    private static string AppendSlowDomainReloadWarning(string message, GetEditorStatusResponse state)
+    {
+        if (!DomainReloadDuration.IsSlow(state.lastDomainReloadMilliseconds, state.fastestDomainReloadMilliseconds))
+        {
+            return message;
+        }
+
+        return message + "\n" + DomainReloadDuration.FormatWarning(state.lastDomainReloadMilliseconds,
+            state.fastestDomainReloadMilliseconds);
     }
 
     // There is no time limit, since entering play mode can take long: scripts that are still compiling are compiled

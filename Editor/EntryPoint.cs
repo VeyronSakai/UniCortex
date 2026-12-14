@@ -38,6 +38,7 @@ namespace UniCortex.Editor
 
         private const string TestResultJsonKey = "UniCortex.TestResultJson";
         private const string TestPendingResultsJsonKey = "UniCortex.TestPendingResultsJson";
+        private const string DomainReloadKeyPrefix = "UniCortex.DomainReload";
 
         static EntryPoint()
         {
@@ -53,21 +54,26 @@ namespace UniCortex.Editor
             var playerLoopDispatcher = new PlayerLoopDispatcher(new EditorApplicationAdapter(),
                 new PlayerLoopAdapter());
             var compilationPipeline = new CompilationPipelineAdapter();
+            var domainReloadTimer = new DomainReloadTimer(DomainReloadKeyPrefix, () => System.DateTime.UtcNow);
 
-            var server = StartServer(dispatcher, playerLoopDispatcher, compilationPipeline);
+            var server = StartServer(dispatcher, playerLoopDispatcher, compilationPipeline, domainReloadTimer);
 
+            // The timer comes first, so that requests answered in the first update of this domain see this reload.
+            EditorApplication.update += domainReloadTimer.OnUpdate;
             EditorApplication.update += dispatcher.OnUpdate;
             EditorApplication.playModeStateChanged += playerLoopDispatcher.OnPlayModeStateChanged;
             AssemblyReloadEvents.beforeAssemblyReload += () => Shutdown(compilationPipeline, server);
+            AssemblyReloadEvents.beforeAssemblyReload += domainReloadTimer.OnBeforeAssemblyReload;
             EditorApplication.quitting += OnQuit;
         }
 
         private static HttpListenerServer StartServer(IMainThreadDispatcher dispatcher,
-            IPlayerLoopDispatcher playerLoopDispatcher, ICompilationPipeline compilationPipeline)
+            IPlayerLoopDispatcher playerLoopDispatcher, ICompilationPipeline compilationPipeline,
+            IDomainReloadDurations domainReloadDurations)
         {
             var router = new RequestRouter();
 
-            RegisterHandlers(router, dispatcher, playerLoopDispatcher, compilationPipeline);
+            RegisterHandlers(router, dispatcher, playerLoopDispatcher, compilationPipeline, domainReloadDurations);
 
             // A new free port every time the server starts, which includes every domain reload, rather than the port
             // of the previous domain: clients read the address again for every attempt of a request, so they follow
@@ -116,7 +122,8 @@ namespace UniCortex.Editor
         }
 
         private static void RegisterHandlers(RequestRouter router, IMainThreadDispatcher dispatcher,
-            IPlayerLoopDispatcher playerLoopDispatcher, ICompilationPipeline compilationPipeline)
+            IPlayerLoopDispatcher playerLoopDispatcher, ICompilationPipeline compilationPipeline,
+            IDomainReloadDurations domainReloadDurations)
         {
             var testResultStore = new TestResultStore(TestResultJsonKey, TestPendingResultsJsonKey);
             RegisterTestCallbacks(testResultStore);
@@ -146,7 +153,8 @@ namespace UniCortex.Editor
             var switchPlatformUseCase = new SwitchPlatformUseCase(dispatcher, buildTargetOps, editorApplication);
             var switchPlatformHandler = new SwitchPlatformHandler(switchPlatformUseCase);
 
-            var getEditorStatusUseCase = new GetEditorStatusUseCase(dispatcher, editorApplication);
+            var getEditorStatusUseCase = new GetEditorStatusUseCase(dispatcher, editorApplication,
+                domainReloadDurations);
             var editorStatusHandler = new EditorStatusHandler(getEditorStatusUseCase);
 
             var pauseUseCase = new PauseUseCase(dispatcher, editorApplication);
