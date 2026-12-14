@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.ScriptableObject
 {
@@ -23,46 +22,39 @@ namespace UniCortex.Editor.Handlers.ScriptableObject
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<CreateScriptableObjectRequest>();
+            if (request == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(CreateScriptableObjectRequest.typeName)}, {nameof(CreateScriptableObjectRequest.assemblyName)}, and {nameof(CreateScriptableObjectRequest.assetPath)} are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(CreateScriptableObjectRequest.typeName)}, {nameof(CreateScriptableObjectRequest.assemblyName)}, and {nameof(CreateScriptableObjectRequest.assetPath)} are required.");
                 return;
             }
 
-            var request = JsonUtility.FromJson<CreateScriptableObjectRequest>(body);
 
             if (string.IsNullOrEmpty(request.typeName))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(CreateScriptableObjectRequest.typeName)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(CreateScriptableObjectRequest.typeName)} is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.assemblyName))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(CreateScriptableObjectRequest.assemblyName)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(CreateScriptableObjectRequest.assemblyName)} is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.assetPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(CreateScriptableObjectRequest.assetPath)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(CreateScriptableObjectRequest.assetPath)} is required.");
                 return;
             }
 
             var response = await _useCase.ExecuteAsync(request.typeName, request.assemblyName, request.assetPath,
                 cancellationToken);
-            var json = JsonUtility.ToJson(response);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(response);
         }
     }
 }

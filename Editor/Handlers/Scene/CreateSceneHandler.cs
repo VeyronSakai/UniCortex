@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Scene
 {
@@ -24,21 +23,10 @@ namespace UniCortex.Editor.Handlers.Scene
 
         private async Task HandleCreateSceneAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<CreateSceneRequest>();
+            if (request == null || string.IsNullOrEmpty(request.scenePath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("scenePath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
-                return;
-            }
-
-            var request = JsonUtility.FromJson<CreateSceneRequest>(body);
-
-            if (string.IsNullOrEmpty(request.scenePath))
-            {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("scenePath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("scenePath is required.");
                 return;
             }
 
@@ -47,18 +35,15 @@ namespace UniCortex.Editor.Handlers.Scene
                 var success = await _useCase.ExecuteAsync(request.scenePath, cancellationToken);
                 if (!success)
                 {
-                    var errorJson = JsonUtility.ToJson(new ErrorResponse("Failed to create scene."));
-                    await context.WriteResponseAsync(HttpStatusCodes.InternalServerError, errorJson);
+                    await context.WriteErrorAsync(HttpStatusCodes.InternalServerError, "Failed to create scene.");
                     return;
                 }
 
-                var json = JsonUtility.ToJson(new CreateSceneResponse(true));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new CreateSceneResponse(true));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

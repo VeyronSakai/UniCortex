@@ -26,8 +26,7 @@ namespace UniCortex.Editor.Handlers.GameView
             var body = await context.ReadBodyAsync();
             var request = JsonUtility.FromJson<SetGameViewScaleRequest>(body);
             var result = await _useCase.ExecuteAsync(request.scale, cancellationToken);
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.AnimationClip
 {
@@ -23,30 +22,17 @@ namespace UniCortex.Editor.Handlers.AnimationClip
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<CreateAnimationClipRequest>();
+            if (request == null || string.IsNullOrEmpty(request.assetPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(CreateAnimationClipRequest.assetPath)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
-                return;
-            }
-
-            var request = JsonUtility.FromJson<CreateAnimationClipRequest>(body);
-
-            if (string.IsNullOrEmpty(request.assetPath))
-            {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(CreateAnimationClipRequest.assetPath)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(CreateAnimationClipRequest.assetPath)} is required.");
                 return;
             }
 
             var response = await _useCase.ExecuteAsync(request.assetPath, request.loop, request.frameRate,
                 cancellationToken);
-            var json = JsonUtility.ToJson(response);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(response);
         }
     }
 }

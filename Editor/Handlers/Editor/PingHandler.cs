@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Editor
 {
@@ -26,8 +25,7 @@ namespace UniCortex.Editor.Handlers.Editor
             var verbose = string.Equals(context.GetQueryParameter(QueryParameterNames.Verbose), "true",
                 System.StringComparison.OrdinalIgnoreCase);
             var message = await _useCase.ExecuteAsync(verbose, cancellationToken);
-            var json = JsonUtility.ToJson(new PingResponse(status: "ok", message: message));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new PingResponse(status: "ok", message: message));
         }
     }
 }

@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Prefab
 {
@@ -25,21 +24,16 @@ namespace UniCortex.Editor.Handlers.Prefab
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
             // The body is optional, so that a request without one keeps closing as before.
-            var body = await context.ReadBodyAsync();
-            var request = string.IsNullOrEmpty(body)
-                ? new ClosePrefabRequest()
-                : JsonUtility.FromJson<ClosePrefabRequest>(body);
+            var request = await context.ReadJsonBodyAsync<ClosePrefabRequest>() ?? new ClosePrefabRequest();
 
             try
             {
                 await _useCase.ExecuteAsync(request.discardChanges, cancellationToken);
-                var json = JsonUtility.ToJson(new ClosePrefabResponse(true));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new ClosePrefabResponse(true));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

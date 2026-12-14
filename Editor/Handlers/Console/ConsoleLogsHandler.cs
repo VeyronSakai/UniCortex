@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Console
 {
@@ -37,8 +36,7 @@ namespace UniCortex.Editor.Handlers.Console
 
             var logs = await _useCase.ExecuteAsync(count, includeStackTrace, showLog, showWarning, showError,
                 cancellationToken);
-            var json = JsonUtility.ToJson(new GetConsoleLogsResponse(logs));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new GetConsoleLogsResponse(logs));
         }
 
         private static bool ParseBool(string value, bool defaultValue)

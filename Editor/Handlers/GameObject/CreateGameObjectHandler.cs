@@ -39,8 +39,7 @@ namespace UniCortex.Editor.Handlers.GameObject
 
             if (string.IsNullOrEmpty(body))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("name is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("name is required.");
                 return;
             }
 
@@ -48,23 +47,20 @@ namespace UniCortex.Editor.Handlers.GameObject
 
             if (string.IsNullOrEmpty(request.name))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("name is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("name is required.");
                 return;
             }
 
             var siblingIndex = body.Contains("\"siblingIndex\"") ? (int?)request.siblingIndex : null;
             if (siblingIndex < 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("siblingIndex must be 0 or greater."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("siblingIndex must be 0 or greater.");
                 return;
             }
 
             var result = await _useCase.ExecuteAsync(request.name, request.parentInstanceId, siblingIndex,
                 request.useRectTransform, cancellationToken);
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

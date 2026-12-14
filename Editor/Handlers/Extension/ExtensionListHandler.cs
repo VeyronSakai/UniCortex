@@ -44,8 +44,7 @@ namespace UniCortex.Editor.Handlers.Extension
             }
 
             var response = new ExtensionListResponse { extensions = items };
-            var json = JsonUtility.ToJson(response);
-            return context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            return context.WriteOkAsync(response);
         }
     }
 }

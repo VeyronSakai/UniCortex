@@ -32,15 +32,13 @@ namespace UniCortex.Editor.Handlers.Input
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<RawPressKeyRequest>();
+            if (request == null)
             {
-                await WriteErrorAsync(context, PressKeyUseCase.KeysRequiredMessage);
+                await context.WriteBadRequestAsync(PressKeyUseCase.KeysRequiredMessage);
                 return;
             }
 
-            var request = JsonUtility.FromJson<RawPressKeyRequest>(body);
 
             try
             {
@@ -49,17 +47,11 @@ namespace UniCortex.Editor.Handlers.Input
             catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException
                                            or ArgumentException)
             {
-                await WriteErrorAsync(context, ex.Message);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(new PressKeyResponse(true)));
-        }
-
-        private static Task WriteErrorAsync(IRequestContext context, string message)
-        {
-            var errorJson = JsonUtility.ToJson(new ErrorResponse(message));
-            return context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+            await context.WriteOkAsync(new PressKeyResponse(true));
         }
     }
 }

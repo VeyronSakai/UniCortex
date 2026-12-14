@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Timeline
 {
@@ -24,28 +23,23 @@ namespace UniCortex.Editor.Handlers.Timeline
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<BindTimelineTrackRequest>();
+            if (request == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId, trackIndex, and targetInstanceId are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId, trackIndex, and targetInstanceId are required.");
                 return;
             }
 
-            var request = JsonUtility.FromJson<BindTimelineTrackRequest>(body);
 
             if (request.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId is required.");
                 return;
             }
 
             if (request.targetInstanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("targetInstanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("targetInstanceId is required.");
                 return;
             }
 
@@ -56,13 +50,11 @@ namespace UniCortex.Editor.Handlers.Timeline
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            var json = JsonUtility.ToJson(new BindTimelineTrackResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new BindTimelineTrackResponse(true));
         }
     }
 }

@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.GameView
 {
@@ -31,13 +30,11 @@ namespace UniCortex.Editor.Handlers.GameView
                 var deviceFrame = ParseBool(
                     context.GetQueryParameter(nameof(CaptureGameViewRequest.deviceFrame)));
                 var pngData = await _useCase.ExecuteAsync(drawSafeArea, deviceFrame, cancellationToken);
-                var json = JsonUtility.ToJson(new CaptureGameViewResponse(Convert.ToBase64String(pngData)));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new CaptureGameViewResponse(Convert.ToBase64String(pngData)));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
 

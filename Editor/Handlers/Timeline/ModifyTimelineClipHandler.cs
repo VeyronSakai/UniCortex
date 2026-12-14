@@ -48,9 +48,8 @@ namespace UniCortex.Editor.Handlers.Timeline
 
             if (string.IsNullOrEmpty(body))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(ModifyTimelineClipRequest.instanceId)}, {nameof(ModifyTimelineClipRequest.trackIndex)}, and {nameof(ModifyTimelineClipRequest.clipIndex)} are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(ModifyTimelineClipRequest.instanceId)}, {nameof(ModifyTimelineClipRequest.trackIndex)}, and {nameof(ModifyTimelineClipRequest.clipIndex)} are required.");
                 return;
             }
 
@@ -58,9 +57,8 @@ namespace UniCortex.Editor.Handlers.Timeline
 
             if (raw.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(ModifyTimelineClipRequest.instanceId)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(ModifyTimelineClipRequest.instanceId)} is required.");
                 return;
             }
 
@@ -86,13 +84,11 @@ namespace UniCortex.Editor.Handlers.Timeline
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            var json = JsonUtility.ToJson(new ModifyTimelineClipResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new ModifyTimelineClipResponse(true));
         }
 
         private static bool HasField(string body, string fieldName)

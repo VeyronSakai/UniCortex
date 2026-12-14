@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Component
 {
@@ -23,42 +22,35 @@ namespace UniCortex.Editor.Handlers.Component
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<RemoveComponentRequest>();
+            if (request == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId and componentType are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId and componentType are required.");
                 return;
             }
 
-            var request = JsonUtility.FromJson<RemoveComponentRequest>(body);
 
             if (request.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.componentType))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("componentType is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("componentType is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.assemblyName))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("assemblyName is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("assemblyName is required.");
                 return;
             }
 
             await _useCase.ExecuteAsync(request.instanceId, request.componentType, request.assemblyName,
                 request.componentIndex, cancellationToken);
-            var json = JsonUtility.ToJson(new RemoveComponentResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new RemoveComponentResponse(true));
         }
     }
 }

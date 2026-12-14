@@ -29,26 +29,22 @@ namespace UniCortex.Editor.Handlers.MovieRecorder
                 var body = await context.ReadBodyAsync();
                 if (string.IsNullOrEmpty(body))
                 {
-                    var errorJson = JsonUtility.ToJson(new ErrorResponse("Request body is required."));
-                    await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                    await context.WriteBadRequestAsync("Request body is required.");
                     return;
                 }
 
                 var request = JsonUtility.FromJson<StartMovieRecordingRequest>(body);
                 var fps = request.fps > 0 ? request.fps : RecorderFps.Default;
                 await _useCase.ExecuteAsync(request.index, fps, cancellationToken);
-                var json = JsonUtility.ToJson(new StartMovieRecordingResponse(true));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new StartMovieRecordingResponse(true));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
             catch (NotSupportedException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.GameObject
 {
@@ -51,13 +50,12 @@ namespace UniCortex.Editor.Handlers.GameObject
             // maxResults 0 is allowed: it returns only totalCount.
             var response = await _useCase.ExecuteAsync(query, parentInstanceId, maxResults, includeComponents ?? true,
                 cancellationToken);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(response));
+            await context.WriteOkAsync(response);
         }
 
         private static async Task WriteBadRequestAsync(IRequestContext context, string message)
         {
-            await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
-                JsonUtility.ToJson(new ErrorResponse(message)));
+            await context.WriteBadRequestAsync(message);
         }
     }
 }
