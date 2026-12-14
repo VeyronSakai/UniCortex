@@ -44,16 +44,23 @@ UniCortex/
 │   ├── UniCortex.Core.Test/     ← Core integration tests
 │   ├── UniCortex.Cli/           ← CLI tool
 │   │   └── Commands/            ← CLI command definitions
-├── Tests~/
+├── Tests/
 │   └── Editor/
+│       ├── Infrastructures/     ← Adapter and infrastructure tests
+│       ├── Presentations/       ← Handler unit tests
 │       ├── TestDoubles/         ← Fakes, spies, and other test doubles
-│       ├── UseCases/            ← UseCase unit tests
-│       └── Presentations/       ← Handler unit tests
+│       └── UseCases/            ← UseCase unit tests
 └── Documentations~/
     └── SPEC.md                  ← This document
 ```
 
 - `Editor/` — Unity Editor extensions. asmdef uses `includePlatforms: ["Editor"]`
+- Each layer folder under `Editor/` and `Tests/Editor/` is split into feature subfolders named after the
+  `Handlers/` subfolders (e.g. `Timeline/`, `AudioMixer/`). `Server/` holds the HTTP server plumbing and
+  `SerializedProperty/` the SerializedProperty helpers; files shared by several features stay directly in the layer folder
+- Namespaces follow the layer, not the feature subfolder (e.g. `UniCortex.Editor.UseCases`), because feature names such as
+  `GameObject`, `Scene` or `AudioMixer` would hide the Unity types of the same name. `Handlers/` is the exception and uses
+  `UniCortex.Editor.Handlers.<Feature>`
 - `Tools~/` — Excluded from Unity import via the `~` suffix. .NET 10 projects
 
 ---
@@ -99,7 +106,7 @@ Some operations must run inside the player loop in Play Mode, because APIs such 
 
 Request/response JSON serialization uses DTO classes.
 
-- Placed under `Editor/Domains/Models/`. namespace: `UniCortex.Editor.Domains.Models`
+- Placed under `Editor/Domains/Models/<Feature>/`. namespace: `UniCortex.Editor.Domains.Models`
 - `[Serializable]` attribute + public fields (camelCase)
 - Must not contain Unity dependencies (`using UnityEngine`, etc.) since they are shared with the MCP server
 - Unity side: `JsonUtility.ToJson()` / `JsonUtility.FromJson<T>()`
@@ -2331,7 +2338,7 @@ dotnet run --project /path/to/UniCortex/Tools~/UniCortex.Cli/ -- scene-view capt
 
 ### UseCase Unit Tests
 
-When creating or modifying a UseCase class, always create a corresponding unit test under `Tests/Editor/UseCases/`.
+When creating or modifying a UseCase class, always create a corresponding unit test under `Tests/Editor/UseCases/<Feature>/`.
 
 - Test class name: `<UseCase name>Test` (e.g. `PlayUseCaseTest`)
 - namespace: `UniCortex.Editor.Tests.UseCases`
