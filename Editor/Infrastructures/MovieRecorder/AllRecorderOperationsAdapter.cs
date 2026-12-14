@@ -14,48 +14,55 @@ namespace UniCortex.Editor.Infrastructures
         public RecorderEntry[] GetRecorderList()
         {
             var settings = RecorderControllerSettings.GetGlobalSettings();
-            var allRecorders = settings.RecorderSettings.ToArray();
-            var entries = new RecorderEntry[allRecorders.Length];
-            for (var i = 0; i < allRecorders.Length; i++)
+            try
             {
-                var recorder = allRecorders[i];
-                var recorderErrors = RecorderErrorHelper.GetErrors(recorder).ToArray();
-
-                if (recorder is MovieRecorderSettings movie)
+                var allRecorders = settings.RecorderSettings.ToArray();
+                var entries = new RecorderEntry[allRecorders.Length];
+                for (var i = 0; i < allRecorders.Length; i++)
                 {
-                    var outputPath = string.IsNullOrEmpty(movie.OutputFile)
-                        ? string.Empty
-                        : $"{movie.OutputFile}.{movie.EncoderSettings.Extension}";
-                    var encoder = movie.EncoderSettings switch
+                    var recorder = allRecorders[i];
+                    var recorderErrors = RecorderErrorHelper.GetErrors(recorder).ToArray();
+
+                    if (recorder is MovieRecorderSettings movie)
                     {
-                        CoreEncoderSettings => MovieRecorderEncoderType.UnityMediaEncoder,
-                        ProResEncoderSettings => MovieRecorderEncoderType.ProRes,
-                        GifEncoderSettings => MovieRecorderEncoderType.Gif,
-                        _ => movie.EncoderSettings.GetType().Name
-                    };
-                    var quality = string.Empty;
-                    if (movie.EncoderSettings is CoreEncoderSettings core)
-                    {
-                        quality = core.EncodingQuality.ToString();
+                        var outputPath = string.IsNullOrEmpty(movie.OutputFile)
+                            ? string.Empty
+                            : $"{movie.OutputFile}.{movie.EncoderSettings.Extension}";
+                        var encoder = movie.EncoderSettings switch
+                        {
+                            CoreEncoderSettings => MovieRecorderEncoderType.UnityMediaEncoder,
+                            ProResEncoderSettings => MovieRecorderEncoderType.ProRes,
+                            GifEncoderSettings => MovieRecorderEncoderType.Gif,
+                            _ => movie.EncoderSettings.GetType().Name
+                        };
+                        var quality = string.Empty;
+                        if (movie.EncoderSettings is CoreEncoderSettings core)
+                        {
+                            quality = core.EncodingQuality.ToString();
+                        }
+
+                        entries[i] = new RecorderEntry(i, recorder.name, "Movie", recorder.Enabled, outputPath,
+                            encoder, quality, recorderErrors);
                     }
-
-                    entries[i] = new RecorderEntry(i, recorder.name, "Movie", recorder.Enabled, outputPath,
-                        encoder, quality, recorderErrors);
-                }
-                else
-                {
-                    var type = recorder switch
+                    else
                     {
-                        ImageRecorderSettings => "ImageSequence",
-                        AnimationRecorderSettings => "AnimationClip",
-                        _ => recorder.GetType().Name
-                    };
-                    entries[i] = new RecorderEntry(i, recorder.name, type, recorder.Enabled, string.Empty,
-                        string.Empty, string.Empty, recorderErrors);
+                        var type = recorder switch
+                        {
+                            ImageRecorderSettings => "ImageSequence",
+                            AnimationRecorderSettings => "AnimationClip",
+                            _ => recorder.GetType().Name
+                        };
+                        entries[i] = new RecorderEntry(i, recorder.name, type, recorder.Enabled, string.Empty,
+                            string.Empty, string.Empty, recorderErrors);
+                    }
                 }
-            }
 
-            return entries;
+                return entries;
+            }
+            finally
+            {
+                GlobalRecorderSettings.Release(settings);
+            }
         }
     }
 
