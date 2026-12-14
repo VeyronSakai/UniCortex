@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Timeline
 {
@@ -24,39 +23,33 @@ namespace UniCortex.Editor.Handlers.Timeline
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<SetTimelineTrackPropertyRequest>();
+            if (request == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(SetTimelineTrackPropertyRequest.instanceId)}, {nameof(SetTimelineTrackPropertyRequest.trackIndex)}, {nameof(SetTimelineTrackPropertyRequest.propertyPath)}, and {nameof(SetTimelineTrackPropertyRequest.value)} are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(SetTimelineTrackPropertyRequest.instanceId)}, {nameof(SetTimelineTrackPropertyRequest.trackIndex)}, {nameof(SetTimelineTrackPropertyRequest.propertyPath)}, and {nameof(SetTimelineTrackPropertyRequest.value)} are required.");
                 return;
             }
 
-            var request = JsonUtility.FromJson<SetTimelineTrackPropertyRequest>(body);
 
             if (request.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(SetTimelineTrackPropertyRequest.instanceId)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(SetTimelineTrackPropertyRequest.instanceId)} is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.propertyPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(SetTimelineTrackPropertyRequest.propertyPath)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(SetTimelineTrackPropertyRequest.propertyPath)} is required.");
                 return;
             }
 
             if (request.value == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(SetTimelineTrackPropertyRequest.value)} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(SetTimelineTrackPropertyRequest.value)} is required.");
                 return;
             }
 
@@ -67,13 +60,11 @@ namespace UniCortex.Editor.Handlers.Timeline
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            var json = JsonUtility.ToJson(new SetTimelineTrackPropertyResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new SetTimelineTrackPropertyResponse(true));
         }
     }
 }

@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Component
 {
@@ -23,58 +22,48 @@ namespace UniCortex.Editor.Handlers.Component
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<SetComponentPropertyRequest>();
+            if (request == null)
             {
-                var errorJson = JsonUtility.ToJson(
-                    new ErrorResponse("instanceId, componentType, propertyPath, and value are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId, componentType, propertyPath, and value are required.");
                 return;
             }
 
-            var request = JsonUtility.FromJson<SetComponentPropertyRequest>(body);
 
             if (request.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.componentType))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("componentType is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("componentType is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.assemblyName))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("assemblyName is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("assemblyName is required.");
                 return;
             }
 
             if (string.IsNullOrEmpty(request.propertyPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("propertyPath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("propertyPath is required.");
                 return;
             }
 
             if (request.value == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("value is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("value is required.");
                 return;
             }
 
             // An out-of-range componentIndex throws ArgumentException, which the router answers with 400.
             await _useCase.ExecuteAsync(request.instanceId, request.componentType, request.assemblyName,
                 request.componentIndex, request.propertyPath, request.value, cancellationToken);
-            var json = JsonUtility.ToJson(new SetComponentPropertyResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new SetComponentPropertyResponse(true));
         }
     }
 }

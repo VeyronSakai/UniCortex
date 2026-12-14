@@ -29,23 +29,20 @@ namespace UniCortex.Editor.Handlers.MovieRecorder
                 var body = await context.ReadBodyAsync();
                 if (string.IsNullOrEmpty(body))
                 {
-                    var errorJson = JsonUtility.ToJson(new ErrorResponse("Request body is required."));
-                    await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                    await context.WriteBadRequestAsync("Request body is required.");
                     return;
                 }
 
                 var request = JsonUtility.FromJson<AddMovieRecorderRequest>(body);
                 if (string.IsNullOrEmpty(request.name))
                 {
-                    var errorJson = JsonUtility.ToJson(new ErrorResponse("name is required."));
-                    await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                    await context.WriteBadRequestAsync("name is required.");
                     return;
                 }
 
                 if (string.IsNullOrEmpty(request.outputPath))
                 {
-                    var errorJson = JsonUtility.ToJson(new ErrorResponse("outputPath is required."));
-                    await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                    await context.WriteBadRequestAsync("outputPath is required.");
                     return;
                 }
 
@@ -55,18 +52,15 @@ namespace UniCortex.Editor.Handlers.MovieRecorder
                     request.encodingQuality ?? string.Empty,
                     request.captureAudio,
                     cancellationToken);
-                var json = JsonUtility.ToJson(new AddMovieRecorderResponse(name));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new AddMovieRecorderResponse(name));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
             catch (NotSupportedException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

@@ -71,13 +71,12 @@ namespace UniCortex.Editor.Handlers.AudioMixer
                 return;
             }
 
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(response));
+            await context.WriteOkAsync(response);
         }
 
         private static Task WriteErrorAsync(IRequestContext context, string message)
         {
-            return context.WriteResponseAsync(HttpStatusCodes.BadRequest,
-                JsonUtility.ToJson(new ErrorResponse(message)));
+            return context.WriteBadRequestAsync(message);
         }
     }
 }

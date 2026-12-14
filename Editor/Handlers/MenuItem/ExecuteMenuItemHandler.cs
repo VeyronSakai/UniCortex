@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.MenuItem
 {
@@ -23,21 +22,10 @@ namespace UniCortex.Editor.Handlers.MenuItem
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<ExecuteMenuItemRequest>();
+            if (request == null || string.IsNullOrEmpty(request.menuPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("menuPath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
-                return;
-            }
-
-            var request = JsonUtility.FromJson<ExecuteMenuItemRequest>(body);
-
-            if (string.IsNullOrEmpty(request.menuPath))
-            {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("menuPath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("menuPath is required.");
                 return;
             }
 
@@ -45,13 +33,12 @@ namespace UniCortex.Editor.Handlers.MenuItem
 
             if (!success)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse($"Failed to execute menu item '{request.menuPath}'."));
-                await context.WriteResponseAsync(HttpStatusCodes.NotFound, errorJson);
+                await context.WriteErrorAsync(HttpStatusCodes.NotFound,
+                    $"Failed to execute menu item '{request.menuPath}'.");
                 return;
             }
 
-            var json = JsonUtility.ToJson(new ExecuteMenuItemResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new ExecuteMenuItemResponse(true));
         }
     }
 }

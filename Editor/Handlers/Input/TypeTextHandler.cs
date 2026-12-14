@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Input
 {
@@ -24,15 +23,13 @@ namespace UniCortex.Editor.Handlers.Input
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<TypeTextRequest>();
+            if (request == null)
             {
-                await WriteErrorAsync(context, TypeTextUseCase.TextRequiredMessage);
+                await context.WriteBadRequestAsync(TypeTextUseCase.TextRequiredMessage);
                 return;
             }
 
-            var request = JsonUtility.FromJson<TypeTextRequest>(body);
 
             try
             {
@@ -41,17 +38,11 @@ namespace UniCortex.Editor.Handlers.Input
             catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException
                                            or ArgumentException)
             {
-                await WriteErrorAsync(context, ex.Message);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(new TypeTextResponse(true)));
-        }
-
-        private static Task WriteErrorAsync(IRequestContext context, string message)
-        {
-            var errorJson = JsonUtility.ToJson(new ErrorResponse(message));
-            return context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+            await context.WriteOkAsync(new TypeTextResponse(true));
         }
     }
 }

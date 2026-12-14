@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Scene
 {
@@ -24,26 +23,22 @@ namespace UniCortex.Editor.Handlers.Scene
 
         private async Task HandleSaveSceneAsAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-            var request = string.IsNullOrEmpty(body) ? null : JsonUtility.FromJson<SaveSceneAsRequest>(body);
+            var request = await context.ReadJsonBodyAsync<SaveSceneAsRequest>();
 
             if (request == null || string.IsNullOrEmpty(request.scenePath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("scenePath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("scenePath is required.");
                 return;
             }
 
             try
             {
                 await _useCase.ExecuteAsync(request.scenePath, cancellationToken);
-                var json = JsonUtility.ToJson(new SaveSceneAsResponse(true));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new SaveSceneAsResponse(true));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

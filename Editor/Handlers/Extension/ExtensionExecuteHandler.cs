@@ -30,15 +30,13 @@ namespace UniCortex.Editor.Handlers.Extension
 
             if (string.IsNullOrEmpty(request.name))
             {
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
-                    JsonUtility.ToJson(new ErrorResponse("Missing required field: name")));
+                await context.WriteBadRequestAsync("Missing required field: name");
                 return;
             }
 
             if (!_registry.TryGetHandler(request.name, out var handler))
             {
-                await context.WriteResponseAsync(HttpStatusCodes.NotFound,
-                    JsonUtility.ToJson(new ErrorResponse($"Extension not found: {request.name}")));
+                await context.WriteErrorAsync(HttpStatusCodes.NotFound, $"Extension not found: {request.name}");
                 return;
             }
 
@@ -47,7 +45,7 @@ namespace UniCortex.Editor.Handlers.Extension
             var result = await _dispatcher.RunOnMainThreadAsync(() => handler.Execute(arguments), cancellationToken);
 
             var response = new ExtensionExecuteResponse { result = result };
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(response));
+            await context.WriteOkAsync(response);
         }
     }
 }

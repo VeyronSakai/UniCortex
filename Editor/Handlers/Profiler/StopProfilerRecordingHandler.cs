@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Profiler
 {
@@ -27,22 +26,19 @@ namespace UniCortex.Editor.Handlers.Profiler
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-            var request = string.IsNullOrEmpty(body) ? null : JsonUtility.FromJson<StopProfilerRecordingRequest>(body);
+            var request = await context.ReadJsonBodyAsync<StopProfilerRecordingRequest>();
             var savePath = request?.savePath ?? "";
 
             try
             {
                 // A savePath without .data throws ArgumentException, which the router answers with 400.
                 var savedPath = await _useCase.ExecuteAsync(savePath, cancellationToken);
-                var json = JsonUtility.ToJson(new StopProfilerRecordingResponse { savedPath = savedPath });
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new StopProfilerRecordingResponse { savedPath = savedPath });
             }
             catch (InvalidOperationException ex)
             {
                 // No frames to save, or an unsupported Unity version.
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

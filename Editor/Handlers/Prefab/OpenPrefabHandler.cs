@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Prefab
 {
@@ -24,34 +23,21 @@ namespace UniCortex.Editor.Handlers.Prefab
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<OpenPrefabRequest>();
+            if (request == null || string.IsNullOrEmpty(request.assetPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("assetPath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
-                return;
-            }
-
-            var request = JsonUtility.FromJson<OpenPrefabRequest>(body);
-
-            if (string.IsNullOrEmpty(request.assetPath))
-            {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("assetPath is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("assetPath is required.");
                 return;
             }
 
             try
             {
                 await _useCase.ExecuteAsync(request.assetPath, cancellationToken);
-                var json = JsonUtility.ToJson(new OpenPrefabResponse(true));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new OpenPrefabResponse(true));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

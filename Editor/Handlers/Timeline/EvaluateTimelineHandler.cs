@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Timeline
 {
@@ -24,28 +23,16 @@ namespace UniCortex.Editor.Handlers.Timeline
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<EvaluateTimelineRequest>();
+            if (request == null || request.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
-                return;
-            }
-
-            var request = JsonUtility.FromJson<EvaluateTimelineRequest>(body);
-
-            if (request.instanceId == 0)
-            {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId is required.");
                 return;
             }
 
             if (request.time < 0 || double.IsNaN(request.time) || double.IsInfinity(request.time))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("time must be a non-negative finite number."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("time must be a non-negative finite number.");
                 return;
             }
 
@@ -55,13 +42,11 @@ namespace UniCortex.Editor.Handlers.Timeline
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            var json = JsonUtility.ToJson(new EvaluateTimelineResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new EvaluateTimelineResponse(true));
         }
     }
 }

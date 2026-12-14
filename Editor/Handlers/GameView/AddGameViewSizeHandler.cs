@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.GameView
 {
@@ -23,14 +22,10 @@ namespace UniCortex.Editor.Handlers.GameView
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-            var request = string.IsNullOrEmpty(body)
-                ? new AddGameViewSizeRequest()
-                : JsonUtility.FromJson<AddGameViewSizeRequest>(body);
+            var request = await context.ReadJsonBodyAsync<AddGameViewSizeRequest>() ?? new AddGameViewSizeRequest();
             var result = await _useCase.ExecuteAsync(request.name, request.width, request.height,
                 cancellationToken);
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

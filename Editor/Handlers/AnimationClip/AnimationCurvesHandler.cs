@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.AnimationClip
 {
@@ -26,9 +25,8 @@ namespace UniCortex.Editor.Handlers.AnimationClip
             var assetPath = context.GetQueryParameter(nameof(GetAnimationCurvesRequest.assetPath));
             if (string.IsNullOrEmpty(assetPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(GetAnimationCurvesRequest.assetPath)} query parameter is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(GetAnimationCurvesRequest.assetPath)} query parameter is required.");
                 return;
             }
 
@@ -36,8 +34,7 @@ namespace UniCortex.Editor.Handlers.AnimationClip
                 out var includeKeys);
             if (error != null)
             {
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
-                    JsonUtility.ToJson(new ErrorResponse(error)));
+                await context.WriteBadRequestAsync(error);
                 return;
             }
 
@@ -47,8 +44,7 @@ namespace UniCortex.Editor.Handlers.AnimationClip
             var propertyName = context.GetQueryParameter(nameof(GetAnimationCurvesRequest.propertyName));
             var result = await _useCase.ExecuteAsync(assetPath, animatorRelativePath, propertyName,
                 includeKeys ?? true, cancellationToken);
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

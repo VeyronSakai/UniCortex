@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.ScriptableObject
 {
@@ -26,15 +25,13 @@ namespace UniCortex.Editor.Handlers.ScriptableObject
             var assetPath = context.GetQueryParameter(nameof(GetScriptableObjectPropertiesRequest.assetPath));
             if (string.IsNullOrEmpty(assetPath))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(GetScriptableObjectPropertiesRequest.assetPath)} query parameter is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(GetScriptableObjectPropertiesRequest.assetPath)} query parameter is required.");
                 return;
             }
 
             var result = await _useCase.ExecuteAsync(assetPath, cancellationToken);
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

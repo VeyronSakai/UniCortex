@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.MovieRecorder
 {
@@ -27,13 +26,11 @@ namespace UniCortex.Editor.Handlers.MovieRecorder
             try
             {
                 var entries = await _useCase.ExecuteAsync(cancellationToken);
-                var json = JsonUtility.ToJson(new GetRecorderListResponse(entries));
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new GetRecorderListResponse(entries));
             }
             catch (NotSupportedException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

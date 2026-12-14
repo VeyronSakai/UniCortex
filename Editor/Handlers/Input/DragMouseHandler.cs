@@ -44,7 +44,7 @@ namespace UniCortex.Editor.Handlers.Input
 
             if (string.IsNullOrEmpty(body))
             {
-                await WriteErrorAsync(context, StartRequiredMessage);
+                await context.WriteBadRequestAsync(StartRequiredMessage);
                 return;
             }
 
@@ -54,7 +54,7 @@ namespace UniCortex.Editor.Handlers.Input
                 request.fromInstanceId, "fromX", "fromY", "fromInstanceId", out var startError);
             if (start == null)
             {
-                await WriteErrorAsync(context, startError);
+                await context.WriteBadRequestAsync(startError);
                 return;
             }
 
@@ -62,7 +62,7 @@ namespace UniCortex.Editor.Handlers.Input
                 "toX", "toY", "toInstanceId", out var endError);
             if (end == null)
             {
-                await WriteErrorAsync(context, endError);
+                await context.WriteBadRequestAsync(endError);
                 return;
             }
 
@@ -79,17 +79,11 @@ namespace UniCortex.Editor.Handlers.Input
             catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException
                                            or ArgumentException)
             {
-                await WriteErrorAsync(context, ex.Message);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(response));
-        }
-
-        private static Task WriteErrorAsync(IRequestContext context, string message)
-        {
-            var errorJson = JsonUtility.ToJson(new ErrorResponse(message));
-            return context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+            await context.WriteOkAsync(response);
         }
     }
 }

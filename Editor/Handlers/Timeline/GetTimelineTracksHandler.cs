@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Timeline
 {
@@ -27,8 +26,7 @@ namespace UniCortex.Editor.Handlers.Timeline
             var error = TimelineQueryParameters.ParseTarget(context, out var instanceId, out var assetPath);
             if (error != null)
             {
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
-                    JsonUtility.ToJson(new ErrorResponse(error)));
+                await context.WriteBadRequestAsync(error);
                 return;
             }
 
@@ -39,12 +37,11 @@ namespace UniCortex.Editor.Handlers.Timeline
             }
             catch (InvalidOperationException ex)
             {
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
-                    JsonUtility.ToJson(new ErrorResponse(ex.Message)));
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(result));
+            await context.WriteOkAsync(result);
         }
     }
 }
