@@ -6,9 +6,11 @@ using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Editor.UseCases
 {
-    // Presses at the start, moves along a straight line to the end over duration seconds (at most one move per
-    // frame), and releases at the end.
-    // Completes after the release has been processed, so the next request sees the result.
+    /// <summary>
+    /// Presses at the start, moves along a straight line to the end over duration seconds (at most one move per
+    /// frame), and releases at the end.
+    /// Completes after the release has been processed, so the next request sees the result.
+    /// </summary>
     internal sealed class DragMouseUseCase
     {
         public const float DefaultDuration = 0.2f;
@@ -65,15 +67,19 @@ namespace UniCortex.Editor.UseCases
             return new DragMouseResponse(true, fromX, fromY, toX, toY);
         }
 
-        // Presses the button and returns the time of the frame.
+        /// <summary>
+        /// Presses the button and returns the time of the frame.
+        /// </summary>
         private double Press(float x, float y, string button)
         {
             _operations.PressMouseButton(x, y, button);
             return _time.UnscaledTime;
         }
 
-        // Moves to the point on the line from the start to the end that matches the time since pressedAt, and
-        // returns whether it is the end.
+        /// <summary>
+        /// Moves to the point on the line from the start to the end that matches the time since pressedAt, and
+        /// returns whether it is the end.
+        /// </summary>
         private bool MoveTowardEnd(float fromX, float fromY, float toX, float toY, double pressedAt, float duration)
         {
             // Fraction of the drag done: 0 at the press, 1 after duration seconds.

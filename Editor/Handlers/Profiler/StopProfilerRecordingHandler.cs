@@ -16,9 +16,6 @@ namespace UniCortex.Editor.Handlers.Profiler
             _useCase = useCase;
         }
 
-        /// <summary>
-        /// Registers POST /profiler/recording/stop.
-        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Post, ApiRoutes.ProfilerRecordingStop, HandleAsync);

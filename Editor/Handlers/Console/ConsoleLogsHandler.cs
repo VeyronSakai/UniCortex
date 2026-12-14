@@ -39,6 +39,9 @@ namespace UniCortex.Editor.Handlers.Console
             await context.WriteOkAsync(new GetConsoleLogsResponse(logs));
         }
 
+        /// <summary>
+        /// Returns defaultValue when the value is omitted or empty; otherwise only "true" and "1" are true.
+        /// </summary>
         private static bool ParseBool(string value, bool defaultValue)
         {
             if (string.IsNullOrEmpty(value))

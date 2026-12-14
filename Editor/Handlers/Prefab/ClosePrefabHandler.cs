@@ -23,7 +23,7 @@ namespace UniCortex.Editor.Handlers.Prefab
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            // The body is optional, so that a request without one keeps closing as before.
+            // The body is optional: a request without one closes without discarding changes.
             var request = await context.ReadJsonBodyAsync<ClosePrefabRequest>() ?? new ClosePrefabRequest();
 
             try

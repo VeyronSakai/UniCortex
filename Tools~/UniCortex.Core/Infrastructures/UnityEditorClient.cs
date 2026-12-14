@@ -14,9 +14,7 @@ public class UnityEditorClient(IHttpClientFactory httpClientFactory, IUnityServe
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient(HttpClientNames.UniCortex);
     private string BaseUrl => urlProvider.GetUrl();
 
-    /// <summary>
-    /// POST with optional JSON body, return the response deserialized as <typeparamref name="TRes"/>.
-    /// </summary>
+    /// <inheritdoc />
     public async ValueTask<TRes> PostAsync<TReq, TRes>(string route, TReq? request = null,
         CancellationToken cancellationToken = default) where TReq : class
     {
@@ -37,9 +35,7 @@ public class UnityEditorClient(IHttpClientFactory httpClientFactory, IUnityServe
         return JsonSerializer.Deserialize<TRes>(json, JsonOptions.Default)!;
     }
 
-    /// <summary>
-    /// GET with optional query parameters, return the response deserialized as <typeparamref name="TRes"/>.
-    /// </summary>
+    /// <inheritdoc />
     public async ValueTask<TRes> GetAsync<TReq, TRes>(string route, TReq? request = null,
         CancellationToken cancellationToken = default) where TReq : class
     {
@@ -54,10 +50,7 @@ public class UnityEditorClient(IHttpClientFactory httpClientFactory, IUnityServe
         return JsonSerializer.Deserialize<TRes>(json, JsonOptions.Default)!;
     }
 
-    /// <summary>
-    /// Poll GET /ping until the server responds with a non-empty body.
-    /// HttpRequestHandler handles retries for GET requests during domain reload.
-    /// </summary>
+    /// <inheritdoc />
     public async ValueTask WaitForServerAsync(CancellationToken cancellationToken = default)
     {
         using var pingResponse = await _httpClient.GetAsync($"{BaseUrl}{ApiRoutes.Ping}", cancellationToken);

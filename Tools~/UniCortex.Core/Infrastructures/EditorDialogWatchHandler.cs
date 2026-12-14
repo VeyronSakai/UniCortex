@@ -17,7 +17,9 @@ public class EditorDialogWatchHandler(
     IUnityEditorProcessProvider processProvider,
     IEditorDialogAccessor dialogAccessor) : DelegatingHandler
 {
-    // Most requests finish within this time, so the dialogs are not read for them.
+    /// <summary>
+    /// Most requests finish within this time, so the dialogs are not read for them.
+    /// </summary>
     internal TimeSpan FirstCheckDelay { get; init; } = TimeSpan.FromSeconds(5);
     internal TimeSpan CheckInterval { get; init; } = TimeSpan.FromSeconds(2);
 

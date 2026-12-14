@@ -25,8 +25,10 @@ namespace UniCortex.Editor.UseCases
             _playModeViewOperations = playModeViewOperations;
         }
 
-        // deviceFrame draws the device frame of the Simulator view. When null, the frame is drawn in the
-        // Simulator view only.
+        /// <summary>
+        /// deviceFrame draws the device frame of the Simulator view. When null, the frame is drawn in the
+        /// Simulator view only.
+        /// </summary>
         public async Task<byte[]> ExecuteAsync(bool drawSafeArea, bool? deviceFrame,
             CancellationToken cancellationToken = default)
         {

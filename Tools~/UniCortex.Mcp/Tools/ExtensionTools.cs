@@ -8,8 +8,16 @@ using UniCortex.Core.UseCases;
 
 namespace UniCortex.Mcp.Tools;
 
+/// <summary>
+/// List and call handlers for the extension tools that the Unity project defines, which are fetched from the
+/// Unity Editor at request time instead of being registered from this assembly.
+/// </summary>
 internal static class ExtensionTools
 {
+    /// <summary>
+    /// Lists the extension tools. Never fails: an extension whose input schema cannot be parsed is skipped, and an
+    /// empty list is returned when listing them from the Editor fails; both are logged as warnings.
+    /// </summary>
     internal static async ValueTask<ListToolsResult> ListToolsAsync(
         RequestContext<ListToolsRequestParams> context, CancellationToken cancellationToken)
     {
@@ -61,6 +69,9 @@ internal static class ExtensionTools
         return new ListToolsResult { Tools = tools };
     }
 
+    /// <summary>
+    /// Calls an extension tool by name, queued on the sequencer like the built-in tools.
+    /// </summary>
     internal static async ValueTask<CallToolResult> CallToolAsync(
         RequestContext<CallToolRequestParams> context, CancellationToken cancellationToken)
     {

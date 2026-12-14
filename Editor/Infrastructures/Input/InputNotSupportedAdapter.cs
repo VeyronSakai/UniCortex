@@ -3,7 +3,9 @@ using UniCortex.Editor.Domains.Interfaces;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Fallback used when the Input System package (com.unity.inputsystem) is not installed.
+    /// <summary>
+    /// Fallback used when the Input System package (com.unity.inputsystem) is not installed.
+    /// </summary>
     internal sealed class InputNotSupportedAdapter : IInputOperations
     {
         public void PressKeys(string[] keys) => throw CreateException();
@@ -20,14 +22,18 @@ namespace UniCortex.Editor.Infrastructures
 
         public void BlockPhysicalKeyboard() => throw CreateException();
 
-        // Does nothing so that it can be called after a failed operation.
+        /// <summary>
+        /// Does nothing so that it can be called after a failed operation.
+        /// </summary>
         public void UnblockPhysicalKeyboard()
         {
         }
 
         public void BlockPhysicalMouse() => throw CreateException();
 
-        // Does nothing so that it can be called after a failed operation.
+        /// <summary>
+        /// Does nothing so that it can be called after a failed operation.
+        /// </summary>
         public void UnblockPhysicalMouse()
         {
         }

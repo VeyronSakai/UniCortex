@@ -54,6 +54,10 @@ namespace UniCortex.Editor.UseCases
             return true;
         }
 
+        /// <summary>
+        /// Throws ArgumentException when nothing is to be changed, a call stack kind is unknown, or a module is
+        /// both activated and deactivated.
+        /// </summary>
         private static void Validate(SetProfilerSettingsRequest request)
         {
             if (request.deepProfiling == null && request.callStacks == null && request.activateModules == null &&

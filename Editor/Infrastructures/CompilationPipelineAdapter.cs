@@ -5,10 +5,16 @@ using UnityEditor.Compilation;
 
 namespace UniCortex.Editor.Infrastructures
 {
+    /// <summary>
+    /// All members run on the main thread: RequestScriptCompilationAsync is called through the dispatcher,
+    /// the compilation events are raised there, and NotifyBeforeAssemblyReload is called from beforeAssemblyReload.
+    /// </summary>
     internal sealed class CompilationPipelineAdapter : ICompilationPipeline
     {
-        // All members run on the main thread: RequestScriptCompilationAsync is called through the dispatcher,
-        // the compilation events are raised there, and NotifyBeforeAssemblyReload is called from beforeAssemblyReload.
+        /// <summary>
+        /// Completed with false when the requested compilation fails, or with true just before the domain reload
+        /// that follows a successful one.
+        /// </summary>
         private TaskCompletionSource<bool> _pendingCompilationSource;
 
         /// <summary>
@@ -49,8 +55,10 @@ namespace UniCortex.Editor.Infrastructures
             return _pendingReloadSource.Task;
         }
 
-        // Called before the server stops for a domain reload, so that a pending request learns that the
-        // compilation succeeded and can respond before the server closes.
+        /// <summary>
+        /// Called before the server stops for a domain reload, so that a pending request learns that the
+        /// compilation succeeded and can respond before the server closes.
+        /// </summary>
         public void NotifyBeforeAssemblyReload()
         {
             CompletePendingCompilation(true);

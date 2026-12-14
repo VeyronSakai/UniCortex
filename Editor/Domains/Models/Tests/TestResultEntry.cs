@@ -9,7 +9,12 @@ namespace UniCortex.Editor.Domains.Models
     {
         public string name;
         public string status;
+
+        /// <summary>
+        /// Run time of the test in seconds.
+        /// </summary>
         public float duration;
+
         public string message;
 
         public TestResultEntry(string name, string status, float duration, string message = "")

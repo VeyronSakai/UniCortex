@@ -1,12 +1,18 @@
 namespace UniCortex.Editor.Domains.Models
 {
-    // Unpack modes of a prefab instance, matching the names of UnityEditor.PrefabUnpackMode.
+    /// <summary>
+    /// Unpack modes of a prefab instance, matching the names of UnityEditor.PrefabUnpackMode.
+    /// </summary>
     public static class PrefabUnpackModes
     {
-        // Unpacks only the outermost prefab instance. Nested prefab instances inside it stay linked to their prefabs.
+        /// <summary>
+        /// Unpacks only the outermost prefab instance. Nested prefab instances inside it stay linked to their prefabs.
+        /// </summary>
         public const string OutermostRoot = "OutermostRoot";
 
-        // Unpacks the prefab instance and every nested prefab instance inside it.
+        /// <summary>
+        /// Unpacks the prefab instance and every nested prefab instance inside it.
+        /// </summary>
         public const string Completely = "Completely";
     }
 }

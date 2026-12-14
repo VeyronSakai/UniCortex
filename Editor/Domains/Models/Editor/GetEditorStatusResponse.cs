@@ -10,8 +10,10 @@ namespace UniCortex.Editor.Domains.Models
         public bool isPlaying;
         public bool isPaused;
 
-        // Where the Editor is heading: true while it enters play mode (e.g. while scripts compile first), and false
-        // once it is asked to exit play mode, while isPlaying is still true.
+        /// <summary>
+        /// Where the Editor is heading: true while it enters play mode (e.g. while scripts compile first), and false
+        /// once it is asked to exit play mode, while isPlaying is still true.
+        /// </summary>
         public bool isPlayingOrWillChangePlaymode;
 
         public GetEditorStatusResponse(bool isPlaying, bool isPaused, bool isPlayingOrWillChangePlaymode)

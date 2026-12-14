@@ -24,7 +24,9 @@ namespace UniCortex.Editor.Handlers.Input
             router.Register(HttpMethodType.Post, ApiRoutes.InputMouseDrag, HandleAsync);
         }
 
-        // Non-nullable fields for JsonUtility (see PointerRequestParser).
+        /// <summary>
+        /// Non-nullable fields for JsonUtility (see PointerRequestParser).
+        /// </summary>
         [Serializable]
         private class RawDragMouseRequest
         {

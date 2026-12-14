@@ -9,10 +9,14 @@ namespace UniCortex.Editor.Domains.Models
     {
         public string viewType = "";
 
-        // Name of the simulated device. Empty in the Game view.
+        /// <summary>
+        /// Name of the simulated device. Empty in the Game view.
+        /// </summary>
         public string deviceName = "";
 
-        // Simulated screen orientation (e.g. "Portrait", "LandscapeLeft"). Empty in the Game view.
+        /// <summary>
+        /// Simulated screen orientation (e.g. "Portrait", "LandscapeLeft"). Empty in the Game view.
+        /// </summary>
         public string orientation = "";
 
         public int screenWidth;

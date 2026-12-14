@@ -32,8 +32,10 @@ namespace UniCortex.Editor
     [InitializeOnLoad]
     internal static class EntryPoint
     {
-        // How many free ports the server tries before it gives up: another process can take a port between
-        // FindFreePort() and the start of the server.
+        /// <summary>
+        /// How many free ports the server tries before it gives up: another process can take a port between
+        /// FindFreePort() and the start of the server.
+        /// </summary>
         private const int MaxStartAttempts = 3;
 
         private const string TestResultJsonKey = "UniCortex.TestResultJson";
@@ -62,6 +64,10 @@ namespace UniCortex.Editor
             EditorApplication.quitting += OnQuit;
         }
 
+        /// <summary>
+        /// Starts the server on a free port, trying up to MaxStartAttempts ports. When every attempt fails, the
+        /// returned server is not running.
+        /// </summary>
         private static HttpListenerServer StartServer(IMainThreadDispatcher dispatcher,
             IPlayerLoopDispatcher playerLoopDispatcher, ICompilationPipeline compilationPipeline)
         {
@@ -620,6 +626,9 @@ namespace UniCortex.Editor
             extensionExecuteHandler.Register(router);
         }
 
+        /// <summary>
+        /// Returns a loopback port that is free now. Another process can still take it before the server listens.
+        /// </summary>
         private static int FindFreePort()
         {
             var listener = new System.Net.Sockets.TcpListener(
@@ -649,10 +658,13 @@ namespace UniCortex.Editor
             ServerConfigFile.Delete(ServerConfigFile.DefaultPath);
         }
 
-        // Registers the callbacks that record the results of runs started through POST /tests/run.
-        // Registered callbacks are discarded by a domain reload, so this runs in every domain, including the one
-        // that continues a run after a reload. Must be called only once per domain (it is reached only from the static
-        // constructor via StartServer); a second call would register another set of callbacks and record every result twice.
+        /// <summary>
+        /// Registers the callbacks that record the results of runs started through POST /tests/run.
+        /// Registered callbacks are discarded by a domain reload, so this runs in every domain, including the one
+        /// that continues a run after a reload. Must be called only once per domain (it is reached only from the
+        /// static constructor via StartServer); a second call would register another set of callbacks and record
+        /// every result twice.
+        /// </summary>
         private static void RegisterTestCallbacks(ITestResultStore testResultStore)
         {
             var api = ScriptableObject.CreateInstance<TestRunnerApi>();

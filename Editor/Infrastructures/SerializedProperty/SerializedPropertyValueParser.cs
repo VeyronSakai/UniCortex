@@ -124,7 +124,6 @@ namespace UniCortex.Editor.Infrastructures
                     float[] cf, sf;
                     if (stripped.IndexOf("center:", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        // Nested format — extract each labeled group separately.
                         var centerStr = ExtractNestedGroup(stripped, "center");
                         var sizeStr = ExtractNestedGroup(stripped, "size");
                         cf = ParseFloats(centerStr, 3);
@@ -286,7 +285,6 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         private static void ApplyEnumValue(SerializedProperty property, string value)
         {
-            // Numeric index takes priority — allows setting by raw index.
             if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture,
                     out var enumIdx))
             {
@@ -294,7 +292,6 @@ namespace UniCortex.Editor.Infrastructures
                 return;
             }
 
-            // Fall back to display name matching (case-insensitive).
             var names = property.enumDisplayNames;
             for (var i = 0; i < names.Length; i++)
             {
@@ -443,14 +440,9 @@ namespace UniCortex.Editor.Infrastructures
         ///
         /// Example: given "center:(1, 2, 3), size:(4, 5, 6)" with label "center",
         ///          returns "1, 2, 3" (the content inside the parentheses after "center:").
-        ///
-        /// Uses depth tracking to correctly match the closing parenthesis,
-        /// handling cases where values themselves might not contain nested parens
-        /// but ensuring robustness.
         /// </summary>
         private static string ExtractNestedGroup(string s, string label)
         {
-            // Find "label:" in the string.
             var labelIdx = s.IndexOf(label + ":", StringComparison.OrdinalIgnoreCase);
             if (labelIdx < 0)
                 throw new ArgumentException($"Label '{label}' not found in '{s}'.");

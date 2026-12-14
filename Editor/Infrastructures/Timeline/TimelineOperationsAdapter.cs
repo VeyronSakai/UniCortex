@@ -14,7 +14,9 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class TimelineOperationsAdapter : ITimelineOperations
     {
-        // TimelineClip exposes the extrapolation modes with internal setters only.
+        /// <summary>
+        /// TimelineClip exposes the extrapolation modes with internal setters only.
+        /// </summary>
         private static readonly MethodInfo s_preExtrapolationSetter = typeof(TimelineClip)
             .GetProperty(nameof(TimelineClip.preExtrapolationMode))?.GetSetMethod(true);
 

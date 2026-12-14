@@ -6,7 +6,9 @@ using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Editor.UseCases
 {
-    // Converts a PointerPosition into Game View coordinates.
+    /// <summary>
+    /// Converts a PointerPosition into Game View coordinates.
+    /// </summary>
     internal sealed class PointerPositionResolver
     {
         private readonly IMainThreadDispatcher _dispatcher;
@@ -19,6 +21,10 @@ namespace UniCortex.Editor.UseCases
             _uiPointerTargetOperations = uiPointerTargetOperations;
         }
 
+        /// <summary>
+        /// Returns Coordinates as they are. For a Target, goes to the main thread to look up the center of its UI
+        /// object.
+        /// </summary>
         public async Task<(float x, float y)> ResolveAsync(PointerPosition position,
             CancellationToken cancellationToken)
         {

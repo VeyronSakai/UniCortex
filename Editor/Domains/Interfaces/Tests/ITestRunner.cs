@@ -6,7 +6,10 @@ namespace UniCortex.Editor.Domains.Interfaces
 {
     internal interface ITestRunner
     {
-        // Starts a test run and returns once it has started. The results are stored in ITestResultStore when it finishes.
+        /// <summary>
+        /// Starts a test run and returns once it has started. The results are stored in ITestResultStore when it
+        /// finishes.
+        /// </summary>
         Task StartAsync(RunTestsRequest request, CancellationToken cancellationToken);
     }
 }

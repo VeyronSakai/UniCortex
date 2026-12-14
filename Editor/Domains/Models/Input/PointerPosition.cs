@@ -1,14 +1,18 @@
 namespace UniCortex.Editor.Domains.Models
 {
-    // Position of a pointer event: either Game View coordinates or the center of a UI object.
-    // The constructor is private, so Coordinates and Target are the only kinds.
+    /// <summary>
+    /// Position of a pointer event: either Game View coordinates or the center of a UI object.
+    /// The constructor is private, so Coordinates and Target are the only kinds.
+    /// </summary>
     public abstract class PointerPosition
     {
         private PointerPosition()
         {
         }
 
-        // Game View coordinates (origin at the bottom-left).
+        /// <summary>
+        /// Game View coordinates (origin at the bottom-left).
+        /// </summary>
         public sealed class Coordinates : PointerPosition
         {
             public float X { get; }
@@ -21,7 +25,9 @@ namespace UniCortex.Editor.Domains.Models
             }
         }
 
-        // The center of the UI object with the given instanceId.
+        /// <summary>
+        /// The center of the UI object with the given instanceId.
+        /// </summary>
         public sealed class Target : PointerPosition
         {
             public int InstanceId { get; }

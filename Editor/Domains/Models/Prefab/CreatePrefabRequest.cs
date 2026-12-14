@@ -8,7 +8,9 @@ namespace UniCortex.Editor.Domains.Models
         public int instanceId;
         public string assetPath;
 
-        // Replaces the source GameObject with an instance of the new Prefab, so that it stays linked to it.
+        /// <summary>
+        /// Replaces the source GameObject with an instance of the new Prefab, so that it stays linked to it.
+        /// </summary>
         public bool connect;
     }
 }

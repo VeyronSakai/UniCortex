@@ -15,7 +15,9 @@ public class GameViewUseCase(IUnityEditorClient client)
         return "Game View focused successfully.";
     }
 
-    // deviceFrame: null draws the device frame in the Simulator view only.
+    /// <summary>
+    /// Returns the Game View as PNG bytes. A null deviceFrame draws the device frame in the Simulator view only.
+    /// </summary>
     public async ValueTask<byte[]> CaptureAsync(bool drawSafeArea, bool? deviceFrame,
         CancellationToken cancellationToken)
     {

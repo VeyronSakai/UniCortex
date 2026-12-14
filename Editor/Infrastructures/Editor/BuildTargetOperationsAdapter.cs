@@ -9,8 +9,10 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class BuildTargetOperationsAdapter : IBuildTargetOperations
     {
-        // Obsolete aliases (e.g. iPhone) share values with current names, and Enum.ToString() may return
-        // either name for such a value, so build targets are named only by their non-obsolete names.
+        /// <summary>
+        /// Obsolete aliases (e.g. iPhone) share values with current names, and Enum.ToString() may return
+        /// either name for such a value, so build targets are named only by their non-obsolete names.
+        /// </summary>
         private static readonly KeyValuePair<string, BuildTarget>[] s_buildTargets = typeof(BuildTarget)
             .GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(field => !field.IsDefined(typeof(ObsoleteAttribute), false))

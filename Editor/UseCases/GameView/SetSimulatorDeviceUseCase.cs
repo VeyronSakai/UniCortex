@@ -8,7 +8,9 @@ namespace UniCortex.Editor.UseCases
 {
     internal sealed class SetSimulatorDeviceUseCase
     {
-        // Value of an omitted index or rotation, which keeps the current one.
+        /// <summary>
+        /// Value of an omitted index or rotation, which keeps the current one.
+        /// </summary>
         public const int Unchanged = -1;
 
         private readonly IMainThreadDispatcher _dispatcher;

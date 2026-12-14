@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Extension
 {
+    /// <summary>
+    /// The ExtensionHandler subclasses found through TypeCache, by name. A handler that cannot be created, or whose
+    /// name is empty or already taken, is skipped with a warning.
+    /// </summary>
     internal sealed class ExtensionRegistry
     {
         private readonly SortedDictionary<string, ExtensionHandler> _handlers = new(StringComparer.Ordinal);
@@ -13,6 +17,9 @@ namespace UniCortex.Editor.Handlers.Extension
         {
         }
 
+        /// <summary>
+        /// With discover false the registry starts empty, so that tests can add handlers with RegisterForTest.
+        /// </summary>
         internal ExtensionRegistry(bool discover)
         {
             if (discover) DiscoverHandlers();

@@ -14,6 +14,10 @@ public class EditorUseCase(IUnityEditorClient client)
         return ping.message;
     }
 
+    /// <summary>
+    /// Enters play mode and polls the Editor status until it is in play mode, with no time limit. Throws
+    /// <see cref="InvalidOperationException"/> when the Editor stops heading for play mode (e.g. compile errors).
+    /// </summary>
     public async ValueTask<string> EnterPlayModeAsync(CancellationToken cancellationToken)
     {
         await client.WaitForServerAsync(cancellationToken);
@@ -29,6 +33,9 @@ public class EditorUseCase(IUnityEditorClient client)
         return "Play mode started successfully.";
     }
 
+    /// <summary>
+    /// Exits play mode and polls the Editor status until it is no longer in play mode.
+    /// </summary>
     public async ValueTask<string> ExitPlayModeAsync(CancellationToken cancellationToken)
     {
         if (!await GetIsPlayingAsync(cancellationToken))
@@ -107,12 +114,14 @@ public class EditorUseCase(IUnityEditorClient client)
         return "Saved successfully.";
     }
 
+    /// <summary>
+    /// Recompiles scripts and returns once the server of the new domain answers. Throws when the compilation fails,
+    /// in which case the domain is not reloaded.
+    /// </summary>
     public async ValueTask<string> ReloadDomainAsync(CancellationToken cancellationToken)
     {
-        // Wait for the server to become available before triggering domain reload.
-        // If Unity is already auto-recompiling (e.g. after a .cs file change),
-        // the server will be unavailable; this prevents a double RequestScriptCompilation() call
-        // that can freeze Unity.
+        // If Unity is already auto-recompiling (e.g. after a .cs file change), the server is unavailable until it
+        // finishes. Waiting first prevents a double RequestScriptCompilation() call, which can freeze Unity.
         await client.WaitForServerAsync(cancellationToken);
 
         // The server responds when the compilation has finished: right before the domain reload starts,
@@ -134,6 +143,9 @@ public class EditorUseCase(IUnityEditorClient client)
         return $"Active platform: {response.activeBuildTarget}";
     }
 
+    /// <summary>
+    /// Switches the build target and, when it changed, returns once the server of the new domain answers.
+    /// </summary>
     public async ValueTask<string> SwitchPlatformAsync(string buildTarget, CancellationToken cancellationToken)
     {
         // Same as ReloadDomainAsync: avoid starting a switch while Unity is recompiling.
@@ -161,13 +173,16 @@ public class EditorUseCase(IUnityEditorClient client)
         return status.isPlaying;
     }
 
-    // There is no time limit, since entering play mode can take long: scripts that are still compiling are compiled
-    // first, and the Editor answers requests meanwhile. While entering play mode, isPlayingOrWillChangePlaymode tells
-    // whether the Editor is still heading for it, so that entering play mode that the Editor refused (e.g. with compile
-    // errors) fails at once.
-    // Exiting play mode is not checked so: isPlayingOrWillChangePlaymode stays true after isPlaying is set to false,
-    // until the Editor starts exiting at a later frame (ExitingPlayMode), which can be more than a poll interval later.
-    // While exiting, it cannot tell a request that has not started yet from one that was refused.
+    /// <summary>
+    /// Polls the Editor status until isPlaying equals expectedPlaying.
+    /// There is no time limit, since entering play mode can take long: scripts that are still compiling are compiled
+    /// first, and the Editor answers requests meanwhile. While entering play mode, isPlayingOrWillChangePlaymode
+    /// tells whether the Editor is still heading for it, so that entering play mode that the Editor refused (e.g. with
+    /// compile errors) fails at once.
+    /// Exiting play mode is not checked so: isPlayingOrWillChangePlaymode stays true after isPlaying is set to false,
+    /// until the Editor starts exiting at a later frame (ExitingPlayMode), which can be more than a poll interval
+    /// later. While exiting, it cannot tell a request that has not started yet from one that was refused.
+    /// </summary>
     private async ValueTask WaitForPlayModeStateAsync(bool expectedPlaying,
         CancellationToken cancellationToken)
     {

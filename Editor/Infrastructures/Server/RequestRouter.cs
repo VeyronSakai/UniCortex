@@ -20,6 +20,11 @@ namespace UniCortex.Editor.Infrastructures
             _handlers[(method, normalized)] = handler;
         }
 
+        /// <summary>
+        /// Runs the handler registered for the method and path (ignoring a trailing slash), answering 404 when there
+        /// is none, 400 when the handler throws ArgumentException and 500 for other exceptions. Cancellation is
+        /// rethrown to the server.
+        /// </summary>
         public async Task HandleRequestAsync(IRequestContext context, CancellationToken cancellationToken)
         {
             var method = context.HttpMethod;

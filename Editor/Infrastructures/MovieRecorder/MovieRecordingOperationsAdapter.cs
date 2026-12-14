@@ -174,7 +174,9 @@ namespace UniCortex.Editor.Infrastructures
                 $"Unknown encoding quality: '{quality}'. Available: {MovieRecorderEncodingQuality.Low}, {MovieRecorderEncodingQuality.Medium}, {MovieRecorderEncodingQuality.High}");
         }
 
-        // Registered to EditorApplication.playModeStateChanged by EntryPoint.
+        /// <summary>
+        /// Registered to EditorApplication.playModeStateChanged by EntryPoint.
+        /// </summary>
         internal void OnPlayModeStateChanged(PlayModeStateChange state)
         {
             if (state == PlayModeStateChange.ExitingPlayMode && _controller != null)

@@ -12,7 +12,9 @@ namespace UniCortex.Core.UseCases;
 /// </summary>
 public class EditorDialogUseCase(IUnityEditorProcessProvider processProvider, IEditorDialogAccessor dialogAccessor)
 {
-    // Dialog texts are shown as they are, e.g. in Japanese, instead of escaping non-ASCII characters.
+    /// <summary>
+    /// Dialog texts are shown as they are, e.g. in Japanese, instead of escaping non-ASCII characters.
+    /// </summary>
     private static readonly JsonSerializerOptions s_jsonOptions = new(JsonOptions.Default)
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -28,6 +30,11 @@ public class EditorDialogUseCase(IUnityEditorProcessProvider processProvider, IE
         return ValueTask.FromResult(JsonSerializer.Serialize(response, s_jsonOptions));
     }
 
+    /// <summary>
+    /// Clicks the button with the label (case and surrounding spaces ignored). Throws
+    /// <see cref="InvalidOperationException"/> when no dialog is open or no dialog has the button; the message lists
+    /// the buttons that could be read.
+    /// </summary>
     public ValueTask<string> ClickButtonAsync(string buttonLabel, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

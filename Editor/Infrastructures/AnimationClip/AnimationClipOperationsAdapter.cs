@@ -154,11 +154,13 @@ namespace UniCortex.Editor.Infrastructures
             return curve;
         }
 
-        // Unity represents stepped (Constant) tangents as ±Infinity, but JSON has no literal for infinity:
-        // JsonUtility emits a bare "Infinity" token that standard JSON parsers reject, and it silently reads a
-        // quoted "Infinity" as 0. Infinite tangents are therefore exchanged as ±float.MaxValue and converted
-        // back on input. The reverse conversion is required: a finite float.MaxValue tangent is not treated as
-        // a step by Unity and makes AnimationCurve.Evaluate return NaN.
+        /// <summary>
+        /// Unity represents stepped (Constant) tangents as ±Infinity, but JSON has no literal for infinity:
+        /// JsonUtility emits a bare "Infinity" token that standard JSON parsers reject, and it silently reads a
+        /// quoted "Infinity" as 0. Infinite tangents are therefore exchanged as ±float.MaxValue and converted
+        /// back on input. The reverse conversion is required: a finite float.MaxValue tangent is not treated as
+        /// a step by Unity and makes AnimationCurve.Evaluate return NaN.
+        /// </summary>
         internal static float ToSerializableTangent(float tangent)
         {
             if (float.IsPositiveInfinity(tangent))

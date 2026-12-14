@@ -18,26 +18,34 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
         "Allow the app that runs UniCortex (e.g. your terminal or AI agent app) in " +
         "System Settings > Privacy & Security > Accessibility, then restart it.";
 
-    // Title bar buttons of a window, which are not the buttons of the dialog itself.
+    /// <summary>
+    /// Title bar buttons of a window, which are not the buttons of the dialog itself.
+    /// </summary>
     private static readonly string[] s_windowControlSubroles =
         ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"];
 
     private const int MaxDepth = 6;
     private const float MessagingTimeoutSeconds = 2f;
 
-    // Element ids are given in order, about one for each new window: the Editor used about 40 while it started,
-    // and none for a domain reload. The ids of closed windows have no element, so the scan goes on past them and
-    // stops only after this many ids in a row without an element.
+    /// <summary>
+    /// Element ids are given in order, about one for each new window: the Editor used about 40 while it started,
+    /// and none for a domain reload. The ids of closed windows have no element, so the scan goes on past them and
+    /// stops only after this many ids in a row without an element.
+    /// </summary>
     private const long MaxIdsWithoutElement = 1000;
 
-    // While a modal dialog blocks the Editor, its modal loop answers each id within 2 milliseconds, so a scan of
-    // about 1100 ids ended within a second. An Editor that is not blocked answers only about every 100 milliseconds
-    // while it is in the background, and the same scan took about a minute. No modal dialog is open then, so the scan
-    // stops after this time.
+    /// <summary>
+    /// While a modal dialog blocks the Editor, its modal loop answers each id within 2 milliseconds, so a scan of
+    /// about 1100 ids ended within a second. An Editor that is not blocked answers only about every 100 milliseconds
+    /// while it is in the background, and the same scan took about a minute. No modal dialog is open then, so the scan
+    /// stops after this time.
+    /// </summary>
     private const long MaxScanMilliseconds = 3000;
 
-    // After the Editor is brought to the front, the dialogs are read again until the buttons of the save panel are
-    // read (the Space switches with an animation first), or until this time.
+    /// <summary>
+    /// After the Editor is brought to the front, the dialogs are read again until the buttons of the save panel are
+    /// read (the Space switches with an animation first), or until this time.
+    /// </summary>
     private const int ReadAgainIntervalMilliseconds = 100;
     private const long MaxReadAgainMilliseconds = 3000;
 
@@ -132,8 +140,11 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
         return null;
     }
 
-    // Activating the Editor with NSRunningApplication from another process did not make it the frontmost
-    // application, but setting AXFrontmost did.
+    /// <summary>
+    /// Makes the Editor the frontmost application and raises the dialogs. Returns false when AXFrontmost could not be
+    /// set. Activating the Editor with NSRunningApplication from another process did not make it the frontmost
+    /// application, but setting AXFrontmost did.
+    /// </summary>
     private static bool BringToFront(int processId, List<FoundDialog> dialogs, CFScope scope)
     {
         var application = scope.Own(AXUIElementCreateApplication(processId));
@@ -230,9 +241,11 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
         return dialogs.Where(found => !found.HasProgressIndicator).ToList();
     }
 
-    // Finds the windows of the process in every Space by creating its AX elements from their ids with the private
-    // _AXUIElementCreateWithRemoteToken, as window switchers do. No public attribute of the application leads to a
-    // window that is in another Space and is not the focused window.
+    /// <summary>
+    /// Finds the windows of the process in every Space by creating its AX elements from their ids with the private
+    /// _AXUIElementCreateWithRemoteToken, as window switchers do. No public attribute of the application leads to a
+    /// window that is in another Space and is not the focused window.
+    /// </summary>
     private static List<IntPtr> FindWindowsByElementId(int processId, CFScope scope)
     {
         var windows = new List<IntPtr>();
@@ -309,9 +322,11 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
         return windows;
     }
 
-    // The dialogs that block the Editor (EditorUtility.DisplayDialog, the save panel, EditorWindow.ShowModal, etc.) have
-    // AXModal true. The subrole is not used: some windows that do not block the Editor (e.g. the "New Scene" window)
-    // have the AXDialog subrole, and the Editor keeps answering requests while they are open.
+    /// <summary>
+    /// The dialogs that block the Editor (EditorUtility.DisplayDialog, the save panel, EditorWindow.ShowModal, etc.)
+    /// have AXModal true. The subrole is not used: some windows that do not block the Editor (e.g. the "New Scene"
+    /// window) have the AXDialog subrole, and the Editor keeps answering requests while they are open.
+    /// </summary>
     private static bool IsModal(IntPtr window, CFScope scope)
     {
         return GetBool(window, "AXModal", scope);
@@ -421,7 +436,9 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
         return ToElements(value);
     }
 
-    // The elements are owned by the array, which the scope keeps alive.
+    /// <summary>
+    /// The elements are owned by the array, which the scope keeps alive.
+    /// </summary>
     private static List<IntPtr> ToElements(IntPtr array)
     {
         var elements = new List<IntPtr>();
@@ -452,7 +469,9 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
         public readonly List<IntPtr> ButtonElements = new();
         public readonly IntPtr Element = element;
 
-        // False when the dialog was found outside AXWindows (in another Space) or the Editor is hidden.
+        /// <summary>
+        /// False when the dialog was found outside AXWindows (in another Space) or the Editor is hidden.
+        /// </summary>
         public readonly bool IsShown = isShown;
         public bool HasProgressIndicator;
     }
@@ -534,7 +553,9 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
     [DllImport(ApplicationServices)]
     private static extern int AXUIElementPerformAction(IntPtr element, IntPtr action);
 
-    // Private API: not in the SDK headers, and may be removed in a future version of macOS.
+    /// <summary>
+    /// Private API: not in the SDK headers, and may be removed in a future version of macOS.
+    /// </summary>
     [DllImport(ApplicationServices)]
     private static extern IntPtr _AXUIElementCreateWithRemoteToken(IntPtr data);
 
@@ -547,7 +568,9 @@ public sealed class MacEditorDialogAccessor : IEditorDialogAccessor
     [DllImport(CoreFoundation)]
     private static extern nint CFStringGetLength(IntPtr str);
 
-    // UniChar is UTF-16, so the buffer must not be marshaled as ANSI characters.
+    /// <summary>
+    /// UniChar is UTF-16, so the buffer must not be marshaled as ANSI characters.
+    /// </summary>
     [DllImport(CoreFoundation, CharSet = CharSet.Unicode)]
     private static extern void CFStringGetCharacters(IntPtr str, CFRange range, [Out] char[] buffer);
 

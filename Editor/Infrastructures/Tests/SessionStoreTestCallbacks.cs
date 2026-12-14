@@ -7,9 +7,11 @@ using UnityEngine;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Records the results of runs started through POST /tests/run into the store, which GET /tests/result reads.
-    // Registered once per domain and kept registered, so it also receives events of other runs
-    // (e.g. started from the Test Runner window); those are ignored because no run is pending then.
+    /// <summary>
+    /// Records the results of runs started through POST /tests/run into the store, which GET /tests/result reads.
+    /// Registered once per domain and kept registered, so it also receives events of other runs
+    /// (e.g. started from the Test Runner window); those are ignored because no run is pending then.
+    /// </summary>
     internal sealed class SessionStoreTestCallbacks : ICallbacks
     {
         private readonly ITestResultStore _store;

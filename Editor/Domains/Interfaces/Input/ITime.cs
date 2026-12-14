@@ -1,9 +1,13 @@
 namespace UniCortex.Editor.Domains.Interfaces
 {
-    // Abstraction over UnityEngine.Time.
+    /// <summary>
+    /// Abstraction over UnityEngine.Time.
+    /// </summary>
     internal interface ITime
     {
-        // Time at the beginning of the current frame in seconds, not affected by Time.timeScale.
+        /// <summary>
+        /// Time at the beginning of the current frame in seconds, not affected by Time.timeScale.
+        /// </summary>
         double UnscaledTime { get; }
     }
 }

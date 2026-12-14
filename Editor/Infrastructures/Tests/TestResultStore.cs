@@ -7,20 +7,26 @@ using UnityEngine;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Keeps test run state in SessionState so that it survives domain reloads during a run.
+    /// <summary>
+    /// Keeps test run state in SessionState so that it survives domain reloads during a run.
+    /// </summary>
     internal sealed class TestResultStore : ITestResultStore
     {
         private readonly string _resultJsonKey;
         private readonly string _pendingResultsJsonKey;
 
-        // The keys are injected so that tests can use their own keys without touching the state of an ongoing run.
+        /// <summary>
+        /// The keys are injected so that tests can use their own keys without touching the state of an ongoing run.
+        /// </summary>
         public TestResultStore(string resultJsonKey, string pendingResultsJsonKey)
         {
             _resultJsonKey = resultJsonKey;
             _pendingResultsJsonKey = pendingResultsJsonKey;
         }
 
-        // Pending results exist exactly while a run is pending: MarkPending writes them and StoreResult erases them.
+        /// <summary>
+        /// Pending results exist exactly while a run is pending: MarkPending writes them and StoreResult erases them.
+        /// </summary>
         public bool IsPending => !string.IsNullOrEmpty(SessionState.GetString(_pendingResultsJsonKey, ""));
 
         public void MarkPending()

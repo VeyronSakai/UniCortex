@@ -19,9 +19,6 @@ namespace UniCortex.Editor.Domains.Models
         /// </summary>
         public List<AudioMixerSnapshotEntry> snapshots;
 
-        /// <summary>
-        /// The exposed parameters.
-        /// </summary>
         public List<AudioMixerExposedParameterEntry> exposedParameters;
 
         public GetAudioMixerResponse(List<AudioMixerGroupEntry> groups, List<AudioMixerSnapshotEntry> snapshots,

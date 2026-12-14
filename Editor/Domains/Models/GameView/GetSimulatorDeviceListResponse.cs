@@ -10,7 +10,9 @@ namespace UniCortex.Editor.Domains.Models
         public SimulatorDeviceEntry[] devices = Array.Empty<SimulatorDeviceEntry>();
         public int selectedIndex;
 
-        // Clockwise rotation of the simulated device in degrees (0, 90, 180 or 270).
+        /// <summary>
+        /// Clockwise rotation of the simulated device in degrees (0, 90, 180 or 270).
+        /// </summary>
         public int rotation;
     }
 }

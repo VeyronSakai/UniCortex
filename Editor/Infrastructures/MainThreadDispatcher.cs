@@ -10,6 +10,9 @@ namespace UniCortex.Editor.Infrastructures
     {
         private readonly ConcurrentQueue<Action> _queue = new();
 
+        /// <summary>
+        /// Runs the queued functions. Registered to EditorApplication.update by EntryPoint.
+        /// </summary>
         internal void OnUpdate()
         {
             while (_queue.TryDequeue(out var action))

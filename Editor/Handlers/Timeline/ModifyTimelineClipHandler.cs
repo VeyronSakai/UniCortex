@@ -23,8 +23,10 @@ namespace UniCortex.Editor.Handlers.Timeline
             router.Register(HttpMethodType.Post, ApiRoutes.TimelineModifyClip, HandleAsync);
         }
 
-        // JsonUtility does not support Nullable<T>, so use a non-nullable helper for deserialization.
-        // Field presence is detected from the JSON body; this class is only used for value extraction.
+        /// <summary>
+        /// JsonUtility does not support Nullable&lt;T&gt;, so use a non-nullable helper for deserialization.
+        /// Field presence is detected from the JSON body; this class is only used for value extraction.
+        /// </summary>
         [Serializable]
         private class RawModifyTimelineClipRequest
         {

@@ -22,7 +22,9 @@ namespace UniCortex.Editor.UseCases
             _sceneManager = sceneManager;
         }
 
-        // Starts the run and returns once it has started; the results are obtained from GET /tests/result.
+        /// <summary>
+        /// Starts the run and returns once it has started; the results are obtained from GET /tests/result.
+        /// </summary>
         public async Task ExecuteAsync(RunTestsRequest request, CancellationToken cancellationToken)
         {
             await _dispatcher.RunOnMainThreadAsync(() =>

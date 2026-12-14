@@ -19,9 +19,6 @@ namespace UniCortex.Editor.Handlers.AudioMixer
             _useCase = useCase;
         }
 
-        /// <summary>
-        /// Registers POST /audio-mixer/parameter/value.
-        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Post, ApiRoutes.AudioMixerParameterValue, HandleAsync);

@@ -7,7 +7,9 @@ using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Fallback used when the uGUI package (com.unity.ugui) is not installed.
+    /// <summary>
+    /// Fallback used when the uGUI package (com.unity.ugui) is not installed.
+    /// </summary>
     internal sealed class UIPointerTargetNotSupportedAdapter : IUIPointerTargetOperations
     {
         public Task<List<UIPointerTargetEntry>> GetUIPointerTargetsAsync(CancellationToken cancellationToken)

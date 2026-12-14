@@ -44,7 +44,6 @@ namespace UniCortex.Editor.Infrastructures
             var serializedObject = new SerializedObject(asset);
             var properties = new List<SerializedPropertyEntry>();
 
-            // Iterate over all visible serialized properties.
             // enterChildren=true on the first call to enter the root,
             // then false to stay at the top level (skip child properties of compound types).
             var iterator = serializedObject.GetIterator();

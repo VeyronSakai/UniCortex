@@ -7,7 +7,9 @@ namespace UniCortex.Editor.Domains.Models
     {
         public bool success;
 
-        // GUID of the saved Prefab asset.
+        /// <summary>
+        /// GUID of the saved Prefab asset.
+        /// </summary>
         public string guid;
 
         public CreatePrefabResponse(bool success, string guid)

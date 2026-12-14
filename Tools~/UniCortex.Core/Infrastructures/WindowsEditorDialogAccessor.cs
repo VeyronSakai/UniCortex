@@ -89,8 +89,10 @@ public sealed class WindowsEditorDialogAccessor : IEditorDialogAccessor
         return dialogs;
     }
 
-    // Returns null for a progress window (e.g. EditorUtility.DisplayCancelableProgressBar), which has a Cancel button
-    // but does not wait for a choice.
+    /// <summary>
+    /// Returns null for a progress window (e.g. EditorUtility.DisplayCancelableProgressBar), which has a Cancel button
+    /// but does not wait for a choice.
+    /// </summary>
     private static FoundDialog? ReadDialog(IntPtr window)
     {
         var found = new FoundDialog(window);
@@ -153,7 +155,9 @@ public sealed class WindowsEditorDialogAccessor : IEditorDialogAccessor
         return found;
     }
 
-    // Reads the text of a control in another process with WM_GETTEXT. Returns "" if the control does not answer.
+    /// <summary>
+    /// Reads the text of a control in another process with WM_GETTEXT. Returns "" if the control does not answer.
+    /// </summary>
     private static string GetControlText(IntPtr control)
     {
         if (SendMessageTimeout(control, WmGetTextLength, IntPtr.Zero, IntPtr.Zero, SmtoAbortIfHung,
@@ -178,7 +182,10 @@ public sealed class WindowsEditorDialogAccessor : IEditorDialogAccessor
         return buffer.ToString();
     }
 
-    // "&Save" is shown as "Save" with an underlined S, and "&&" is shown as "&".
+    /// <summary>
+    /// Removes the mnemonic markers from a button label: "&amp;Save" is shown as "Save" with an underlined S, and
+    /// "&amp;&amp;" is shown as "&amp;".
+    /// </summary>
     private static string RemoveMnemonic(string text)
     {
         var builder = new StringBuilder(text.Length);
@@ -287,7 +294,9 @@ public sealed class WindowsEditorDialogAccessor : IEditorDialogAccessor
     private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam,
         uint flags, uint timeoutMilliseconds, out IntPtr result);
 
-    // The W version, so that WM_GETTEXT fills the buffer with UTF-16 text.
+    /// <summary>
+    /// The W version, so that WM_GETTEXT fills the buffer with UTF-16 text.
+    /// </summary>
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")]
     private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, StringBuilder lParam,
         uint flags, uint timeoutMilliseconds, out IntPtr result);

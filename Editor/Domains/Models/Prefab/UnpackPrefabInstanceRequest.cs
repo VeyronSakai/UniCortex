@@ -5,10 +5,14 @@ namespace UniCortex.Editor.Domains.Models
     [Serializable]
     public class UnpackPrefabInstanceRequest
     {
-        // The outermost root of the prefab instance to unpack.
+        /// <summary>
+        /// The outermost root of the prefab instance to unpack.
+        /// </summary>
         public int instanceId;
 
-        // A PrefabUnpackModes value. Empty means OutermostRoot.
+        /// <summary>
+        /// A PrefabUnpackModes value. Empty means OutermostRoot.
+        /// </summary>
         public string mode = "";
     }
 }

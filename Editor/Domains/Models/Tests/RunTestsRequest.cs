@@ -8,7 +8,11 @@ namespace UniCortex.Editor.Domains.Models
     [Serializable]
     public class RunTestsRequest
     {
+        /// <summary>
+        /// A TestModes value. Empty means EditMode.
+        /// </summary>
         public string testMode;
+
         public List<string>? testNames;
         public List<string>? groupNames;
         public List<string>? categoryNames;

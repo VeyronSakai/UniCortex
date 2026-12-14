@@ -2,7 +2,9 @@ using System;
 
 namespace UniCortex.Editor.Domains.Models
 {
-    // Response of POST /tests/run. The run's results are obtained from GET /tests/result.
+    /// <summary>
+    /// Response of POST /tests/run. The run's results are obtained from GET /tests/result.
+    /// </summary>
     [Serializable]
     public class RunTestsAcceptedResponse
     {

@@ -3,12 +3,18 @@ using UniCortex.Core.Domains.Interfaces;
 
 namespace UniCortex.Mcp.Tools;
 
+/// <summary>
+/// Runs the body of an MCP tool call and turns its result or exception into a <see cref="CallToolResult"/>.
+/// </summary>
 internal static class McpToolExecution
 {
-    // Serialize whole MCP tool calls at the MCP boundary rather than relying only on
-    // Unity-side HTTP request ordering. A single tool call can span multiple HTTP
-    // requests (wait-for-server, polling, follow-up fetches), so request-level FIFO
-    // inside Unity does not guarantee FIFO completion order between tool calls.
+    /// <summary>
+    /// Runs the operation after every earlier tool call queued on the sequencer has finished, and returns an
+    /// exception thrown by the operation as an error result instead of throwing it.
+    /// Whole MCP tool calls are serialized here rather than relying only on Unity-side HTTP request ordering:
+    /// a single tool call can span multiple HTTP requests (wait-for-server, polling, follow-up fetches), so
+    /// request-level FIFO inside Unity does not guarantee FIFO completion order between tool calls.
+    /// </summary>
     internal static ValueTask<CallToolResult> ExecuteAsync(
         IAsyncOperationSequencer sequencer,
         Func<CancellationToken, ValueTask<CallToolResult>> operation,
@@ -27,6 +33,9 @@ internal static class McpToolExecution
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Same as <see cref="ExecuteAsync"/>, returning the operation's string as a single text block.
+    /// </summary>
     internal static ValueTask<CallToolResult> ExecuteTextAsync(
         IAsyncOperationSequencer sequencer,
         Func<CancellationToken, ValueTask<string>> operation,
@@ -35,8 +44,11 @@ internal static class McpToolExecution
         return ExecuteAsync(sequencer, async ct => CreateTextResult(await operation(ct)), cancellationToken);
     }
 
-    // For tools that do not talk to the Unity Editor's HTTP server, so they must not wait behind tool calls that
-    // the blocked Editor does not answer.
+    /// <summary>
+    /// Same as <see cref="ExecuteTextAsync"/>, but runs at once instead of queuing on the sequencer. For tools that
+    /// do not talk to the Unity Editor's HTTP server, so they must not wait behind tool calls that the blocked
+    /// Editor does not answer.
+    /// </summary>
     internal static async ValueTask<CallToolResult> ExecuteTextWithoutSequencingAsync(
         Func<CancellationToken, ValueTask<string>> operation,
         CancellationToken cancellationToken = default)

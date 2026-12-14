@@ -3,20 +3,27 @@ using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Editor.Handlers.Input
 {
-    // JsonUtility does not support Nullable<T>, so the pointer handlers deserialize into non-nullable fields and
-    // detect the presence of a field by matching the body, because 0 is a valid coordinate.
+    /// <summary>
+    /// JsonUtility does not support Nullable&lt;T&gt;, so the pointer handlers deserialize into non-nullable fields and
+    /// detect the presence of a field by matching the body, because 0 is a valid coordinate.
+    /// </summary>
     internal static class PointerRequestParser
     {
         public const string PositionRequiredMessage = "Specify either x and y, or instanceId.";
 
-        // Matches the key followed by a colon so that a string value such as "x" is not taken as the key.
+        /// <summary>
+        /// Returns whether the JSON body has the field. Matches the key followed by a colon so that a string value
+        /// such as "x" is not taken as the key.
+        /// </summary>
         public static bool HasField(string body, string name)
         {
             return Regex.IsMatch(body, $"\"{name}\"\\s*:");
         }
 
-        // Returns the position given by exactly one of the coordinates (xName and yName) or the target (targetName).
-        // Returns null and sets error when the fields are not given that way.
+        /// <summary>
+        /// Returns the position given by exactly one of the coordinates (xName and yName) or the target (targetName).
+        /// Returns null and sets error when the fields are not given that way.
+        /// </summary>
         public static PointerPosition ParsePosition(string body, float x, float y, int instanceId,
             string xName, string yName, string targetName, out string error)
         {
