@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Editor
 {
@@ -26,8 +25,7 @@ namespace UniCortex.Editor.Handlers.Editor
             // Write the response before executing the use case.
             // Setting isPlaying = false triggers a domain reload, which can invalidate
             // the HTTP context before WriteResponseAsync is called.
-            var json = JsonUtility.ToJson(new StopResponse(success: true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new StopResponse(success: true));
             await _useCase.ExecuteAsync(cancellationToken);
         }
     }

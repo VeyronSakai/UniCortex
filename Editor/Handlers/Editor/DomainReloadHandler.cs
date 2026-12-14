@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Editor
 {
@@ -36,20 +35,17 @@ namespace UniCortex.Editor.Handlers.Editor
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
             if (!reloading)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(CompilationFailedMessage));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(CompilationFailedMessage);
                 return;
             }
 
-            var json = JsonUtility.ToJson(new DomainReloadResponse(success: true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new DomainReloadResponse(success: true));
         }
     }
 }

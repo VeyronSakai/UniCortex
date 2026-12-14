@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.AnimationClip
 {
@@ -23,39 +22,33 @@ namespace UniCortex.Editor.Handlers.AnimationClip
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<SetAnimationCurveRequest>();
+            if (request == null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(SetAnimationCurveRequest.assetPath)}, {nameof(SetAnimationCurveRequest.componentType)}, {nameof(SetAnimationCurveRequest.assemblyName)}, {nameof(SetAnimationCurveRequest.propertyName)}, and {nameof(SetAnimationCurveRequest.keys)} are required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(SetAnimationCurveRequest.assetPath)}, {nameof(SetAnimationCurveRequest.componentType)}, {nameof(SetAnimationCurveRequest.assemblyName)}, {nameof(SetAnimationCurveRequest.propertyName)}, and {nameof(SetAnimationCurveRequest.keys)} are required.");
                 return;
             }
 
-            var request = JsonUtility.FromJson<SetAnimationCurveRequest>(body);
 
             var missingField = AnimationCurveRequestValidator.FindMissingField(request.assetPath,
                 request.componentType, request.assemblyName, request.propertyName);
             if (missingField != null)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse($"{missingField} is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync($"{missingField} is required.");
                 return;
             }
 
             if (request.keys == null || request.keys.Count == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(
-                    $"{nameof(SetAnimationCurveRequest.keys)} must contain at least one key."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(
+                    $"{nameof(SetAnimationCurveRequest.keys)} must contain at least one key.");
                 return;
             }
 
             await _useCase.ExecuteAsync(request.assetPath, request.animatorRelativePath, request.componentType,
                 request.assemblyName, request.propertyName, request.keys, cancellationToken);
-            var json = JsonUtility.ToJson(new SetAnimationCurveResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new SetAnimationCurveResponse(true));
         }
     }
 }

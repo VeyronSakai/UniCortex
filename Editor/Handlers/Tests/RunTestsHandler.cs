@@ -45,13 +45,11 @@ namespace UniCortex.Editor.Handlers.Tests
             try
             {
                 await _useCase.ExecuteAsync(request, cancellationToken);
-                var json = JsonUtility.ToJson(new RunTestsAcceptedResponse(true));
-                await context.WriteResponseAsync(HttpStatusCodes.Accepted, json);
+                await context.WriteJsonAsync(HttpStatusCodes.Accepted, new RunTestsAcceptedResponse(true));
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

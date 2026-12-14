@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Editor
 {
@@ -24,13 +23,11 @@ namespace UniCortex.Editor.Handlers.Editor
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-            var request = string.IsNullOrEmpty(body) ? null : JsonUtility.FromJson<SwitchPlatformRequest>(body);
+            var request = await context.ReadJsonBodyAsync<SwitchPlatformRequest>();
 
             if (request == null || string.IsNullOrEmpty(request.buildTarget))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("buildTarget is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("buildTarget is required.");
                 return;
             }
 
@@ -41,13 +38,11 @@ namespace UniCortex.Editor.Handlers.Editor
             }
             catch (InvalidOperationException ex)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

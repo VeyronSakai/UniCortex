@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.CSharp
 {
@@ -27,8 +26,7 @@ namespace UniCortex.Editor.Handlers.CSharp
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-            var request = string.IsNullOrEmpty(body) ? null : JsonUtility.FromJson<ExecuteCSharpRequest>(body);
+            var request = await context.ReadJsonBodyAsync<ExecuteCSharpRequest>();
             if (string.IsNullOrEmpty(request?.assembly))
             {
                 throw new ArgumentException("assembly is required.");
@@ -46,7 +44,7 @@ namespace UniCortex.Editor.Handlers.CSharp
 
             // The code's exception is part of a 200 response, so that the logs it emitted are returned with it.
             var response = await _useCase.ExecuteAsync(assembly, cancellationToken);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(response));
+            await context.WriteOkAsync(response);
         }
     }
 }

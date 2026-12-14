@@ -43,8 +43,7 @@ namespace UniCortex.Editor.Handlers.GameObject
 
             if (string.IsNullOrEmpty(body))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId is required.");
                 return;
             }
 
@@ -52,8 +51,7 @@ namespace UniCortex.Editor.Handlers.GameObject
 
             if (raw.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId is required.");
                 return;
             }
 
@@ -69,15 +67,13 @@ namespace UniCortex.Editor.Handlers.GameObject
 
             if (modifySiblingIndex < 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("siblingIndex must be 0 or greater."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("siblingIndex must be 0 or greater.");
                 return;
             }
 
             await _useCase.ExecuteAsync(raw.instanceId, modifyName, modifyActiveSelf, modifyTag, modifyLayer,
                 modifyParent, modifySiblingIndex, worldPositionStays, cancellationToken);
-            var json = JsonUtility.ToJson(new ModifyGameObjectResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new ModifyGameObjectResponse(true));
         }
     }
 }

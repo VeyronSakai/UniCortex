@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.GameObject
 {
@@ -23,27 +22,15 @@ namespace UniCortex.Editor.Handlers.GameObject
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-
-            if (string.IsNullOrEmpty(body))
+            var request = await context.ReadJsonBodyAsync<DeleteGameObjectRequest>();
+            if (request == null || request.instanceId == 0)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
-                return;
-            }
-
-            var request = JsonUtility.FromJson<DeleteGameObjectRequest>(body);
-
-            if (request.instanceId == 0)
-            {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId is required.");
                 return;
             }
 
             await _useCase.ExecuteAsync(request.instanceId, cancellationToken);
-            var json = JsonUtility.ToJson(new DeleteGameObjectResponse(true));
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(new DeleteGameObjectResponse(true));
         }
     }
 }

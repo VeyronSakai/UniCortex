@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Profiler
 {
@@ -34,8 +33,7 @@ namespace UniCortex.Editor.Handlers.Profiler
             if (!TryGetCount(context, "markerCount", DefaultMarkerCount, out var markerCount, out var error) ||
                 !TryGetCount(context, "callStackCount", DefaultCallStackCount, out var callStackCount, out error))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(error));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(error);
                 return;
             }
 
@@ -58,13 +56,12 @@ namespace UniCortex.Editor.Handlers.Profiler
                 // which the router answers with 400.
                 var summary = await _useCase.ExecuteAsync(markerCount, threadName, counterNames, callStackCount,
                     cancellationToken);
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(summary));
+                await context.WriteOkAsync(summary);
             }
             catch (InvalidOperationException ex)
             {
                 // No frames are recorded.
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
 

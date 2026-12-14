@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Scene
 {
@@ -32,16 +31,14 @@ namespace UniCortex.Editor.Handlers.Scene
                         OptionalQueryParameters.ParseNonNegativeInt(context, DepthName, out depth);
             if (error != null)
             {
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest,
-                    JsonUtility.ToJson(new ErrorResponse(error)));
+                await context.WriteBadRequestAsync(error);
                 return;
             }
 
             // A parentInstanceId that is not a GameObject in a loaded scene throws ArgumentException, which the router
             // answers with 400.
             var result = await _useCase.ExecuteAsync(parentInstanceId, depth, cancellationToken);
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

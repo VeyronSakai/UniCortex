@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Component
 {
@@ -26,24 +25,21 @@ namespace UniCortex.Editor.Handlers.Component
             var instanceIdParam = context.GetQueryParameter("instanceId");
             if (string.IsNullOrEmpty(instanceIdParam) || !int.TryParse(instanceIdParam, out var instanceId))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("instanceId query parameter is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("instanceId query parameter is required.");
                 return;
             }
 
             var componentType = context.GetQueryParameter("componentType");
             if (string.IsNullOrEmpty(componentType))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("componentType query parameter is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("componentType query parameter is required.");
                 return;
             }
 
             var assemblyName = context.GetQueryParameter("assemblyName");
             if (string.IsNullOrEmpty(assemblyName))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("assemblyName query parameter is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("assemblyName query parameter is required.");
                 return;
             }
 
@@ -61,8 +57,7 @@ namespace UniCortex.Editor.Handlers.Component
             {
                 if (!int.TryParse(depthParam, out var parsedDepth))
                 {
-                    var errorJson = JsonUtility.ToJson(new ErrorResponse($"depth must be an integer (got '{depthParam}')."));
-                    await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                    await context.WriteBadRequestAsync($"depth must be an integer (got '{depthParam}').");
                     return;
                 }
 
@@ -72,8 +67,7 @@ namespace UniCortex.Editor.Handlers.Component
             // A negative depth throws ArgumentException, which the router answers with 400.
             var result = await _useCase.ExecuteAsync(instanceId, componentType, assemblyName, componentIndex, depth,
                 cancellationToken);
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }

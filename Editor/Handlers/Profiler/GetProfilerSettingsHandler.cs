@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.Profiler
 {
@@ -30,13 +29,12 @@ namespace UniCortex.Editor.Handlers.Profiler
             try
             {
                 var settings = await _useCase.ExecuteAsync(cancellationToken);
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, JsonUtility.ToJson(settings));
+                await context.WriteOkAsync(settings);
             }
             catch (InvalidOperationException ex)
             {
                 // An unsupported Unity version.
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

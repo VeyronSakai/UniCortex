@@ -60,14 +60,12 @@ namespace UniCortex.Editor.Handlers.Profiler
             {
                 // Nothing to change, and unknown names, throw ArgumentException, which the router answers with 400.
                 var domainReloading = await _useCase.ExecuteAsync(request, cancellationToken);
-                var json = JsonUtility.ToJson(new SetProfilerSettingsResponse { domainReloading = domainReloading });
-                await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+                await context.WriteOkAsync(new SetProfilerSettingsResponse { domainReloading = domainReloading });
             }
             catch (InvalidOperationException ex)
             {
                 // Deep Profile changed in Play Mode, or an unsupported Unity version.
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
             }
         }
     }

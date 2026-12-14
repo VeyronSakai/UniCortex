@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.UseCases;
-using UnityEngine;
 
 namespace UniCortex.Editor.Handlers.GameView
 {
@@ -24,13 +23,11 @@ namespace UniCortex.Editor.Handlers.GameView
 
         private async Task HandleAsync(IRequestContext context, CancellationToken cancellationToken)
         {
-            var body = await context.ReadBodyAsync();
-            var request = string.IsNullOrEmpty(body) ? null : JsonUtility.FromJson<SetPlayModeViewTypeRequest>(body);
+            var request = await context.ReadJsonBodyAsync<SetPlayModeViewTypeRequest>();
 
             if (request == null || string.IsNullOrEmpty(request.viewType))
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse("viewType is required."));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync("viewType is required.");
                 return;
             }
 
@@ -41,13 +38,11 @@ namespace UniCortex.Editor.Handlers.GameView
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
-                var errorJson = JsonUtility.ToJson(new ErrorResponse(ex.Message));
-                await context.WriteResponseAsync(HttpStatusCodes.BadRequest, errorJson);
+                await context.WriteBadRequestAsync(ex.Message);
                 return;
             }
 
-            var json = JsonUtility.ToJson(result);
-            await context.WriteResponseAsync(HttpStatusCodes.Ok, json);
+            await context.WriteOkAsync(result);
         }
     }
 }
