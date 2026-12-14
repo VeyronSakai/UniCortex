@@ -123,8 +123,23 @@ public class EditorUseCaseTest
         }
         finally
         {
-            await editor.UnpauseAsync(CancellationToken.None);
-            await editor.ExitPlayModeAsync(CancellationToken.None);
+            // When EnterPlayModeAsync or PauseAsync is cancelled, the Editor can still be changing play mode here.
+            await _fixture.EnsureEditModeAsync();
         }
+    }
+
+    [Test, CancelAfter(300_000)]
+    public async ValueTask EnsureEditModeAsync_ReturnsInEditMode_WhenCalledWhileEnteringPlayMode()
+    {
+        // Arrange: ask the Editor to enter play mode without waiting until it is there.
+        await _fixture.CSharpUseCase.ExecuteAsync("EditorApplication.EnterPlaymode();", CancellationToken.None);
+
+        // Act
+        await _fixture.EnsureEditModeAsync();
+
+        // Assert
+        var status = await _fixture.EditorUseCase.GetStatusAsync(CancellationToken.None);
+        Assert.That(status.isPlaying, Is.False);
+        Assert.That(status.isPlayingOrWillChangePlaymode, Is.False);
     }
 }
