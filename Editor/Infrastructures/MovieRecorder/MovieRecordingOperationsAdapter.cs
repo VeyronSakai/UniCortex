@@ -26,38 +26,54 @@ namespace UniCortex.Editor.Infrastructures
             string encodingQuality = MovieRecorderEncodingQuality.Low,
             bool captureAudio = false)
         {
+            var encoderSettings = CreateEncoderSettings(encoder, encodingQuality);
             var settings = RecorderControllerSettings.GetGlobalSettings();
-            var recorder = ScriptableObject.CreateInstance<MovieRecorderSettings>();
-            recorder.Enabled = true;
-            recorder.name = name;
+            try
+            {
+                var recorder = ScriptableObject.CreateInstance<MovieRecorderSettings>();
+                recorder.Enabled = true;
+                recorder.name = name;
 
-            recorder.OutputFile = Path.ChangeExtension(outputPath, null);
-            recorder.CaptureAudio = captureAudio;
-            recorder.ImageInputSettings = new GameViewInputSettings();
-            recorder.EncoderSettings = CreateEncoderSettings(encoder, encodingQuality);
+                recorder.OutputFile = Path.ChangeExtension(outputPath, null);
+                recorder.CaptureAudio = captureAudio;
+                recorder.ImageInputSettings = new GameViewInputSettings();
+                recorder.EncoderSettings = encoderSettings;
 
-            settings.AddRecorderSettings(recorder);
+                // Saves the settings with the new recorder to recorder.pref, so they can be released below.
+                settings.AddRecorderSettings(recorder);
 
-            return recorder.name;
+                return recorder.name;
+            }
+            finally
+            {
+                GlobalRecorderSettings.Release(settings);
+            }
         }
 
         public void RemoveMovieRecorder(int index)
         {
             var settings = RecorderControllerSettings.GetGlobalSettings();
-            var allRecorders = settings.RecorderSettings.ToArray();
-            if (index < 0 || index >= allRecorders.Length)
+            try
             {
-                throw new InvalidOperationException(
-                    $"Recorder index {index} is out of range (0..{allRecorders.Length - 1}).");
-            }
+                var allRecorders = settings.RecorderSettings.ToArray();
+                if (index < 0 || index >= allRecorders.Length)
+                {
+                    throw new InvalidOperationException(
+                        $"Recorder index {index} is out of range (0..{allRecorders.Length - 1}).");
+                }
 
-            if (allRecorders[index] is not MovieRecorderSettings)
+                if (allRecorders[index] is not MovieRecorderSettings)
+                {
+                    throw new InvalidOperationException(
+                        $"Recorder at index {index} is not a MovieRecorderSettings (actual: {allRecorders[index].GetType().Name}).");
+                }
+
+                settings.RemoveRecorder(allRecorders[index]);
+            }
+            finally
             {
-                throw new InvalidOperationException(
-                    $"Recorder at index {index} is not a MovieRecorderSettings (actual: {allRecorders[index].GetType().Name}).");
+                GlobalRecorderSettings.Release(settings);
             }
-
-            settings.RemoveRecorder(allRecorders[index]);
         }
 
         public void StartMovieRecording(int index, int fps = RecorderFps.Default)
@@ -77,51 +93,62 @@ namespace UniCortex.Editor.Infrastructures
             // Use a single GetGlobalSettings() call to avoid instance mismatch
             // (each call may return a different deserialized instance).
             var settings = RecorderControllerSettings.GetGlobalSettings();
-            var allRecorders = settings.RecorderSettings.ToArray();
-            if (index < 0 || index >= allRecorders.Length)
-            {
-                throw new InvalidOperationException(
-                    $"Recorder index {index} is out of range (0..{allRecorders.Length - 1}).");
-            }
-
-            if (allRecorders[index] is not MovieRecorderSettings movie)
-            {
-                throw new InvalidOperationException(
-                    $"Recorder at index {index} is not a MovieRecorderSettings (actual: {allRecorders[index].GetType().Name}).");
-            }
-
-            var errors = RecorderErrorHelper.GetErrors(movie);
-            if (errors.Count > 0)
-            {
-                throw new InvalidOperationException(
-                    $"Recorder at index {index} has errors: {string.Join("; ", errors)}");
-            }
-
-            _activeRecorderSettings = movie;
-            _activeControllerSettings = settings;
-
-            _savedFrameRate = settings.FrameRate;
-            _savedFrameRatePlayback = settings.FrameRatePlayback;
-            _savedCapFrameRate = settings.CapFrameRate;
-
-            settings.FrameRate = fps;
-            settings.FrameRatePlayback = FrameRatePlayback.Constant;
-            settings.CapFrameRate = true;
-            settings.SetRecordModeToManual();
-
-            var controller = new RecorderController(settings);
             try
             {
-                controller.PrepareRecording();
-                controller.StartRecording();
-            }
-            catch
-            {
-                CleanupRecordingState();
-                throw;
-            }
+                var allRecorders = settings.RecorderSettings.ToArray();
+                if (index < 0 || index >= allRecorders.Length)
+                {
+                    throw new InvalidOperationException(
+                        $"Recorder index {index} is out of range (0..{allRecorders.Length - 1}).");
+                }
 
-            _controller = controller;
+                if (allRecorders[index] is not MovieRecorderSettings movie)
+                {
+                    throw new InvalidOperationException(
+                        $"Recorder at index {index} is not a MovieRecorderSettings (actual: {allRecorders[index].GetType().Name}).");
+                }
+
+                var errors = RecorderErrorHelper.GetErrors(movie);
+                if (errors.Count > 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Recorder at index {index} has errors: {string.Join("; ", errors)}");
+                }
+
+                _activeRecorderSettings = movie;
+                _activeControllerSettings = settings;
+
+                _savedFrameRate = settings.FrameRate;
+                _savedFrameRatePlayback = settings.FrameRatePlayback;
+                _savedCapFrameRate = settings.CapFrameRate;
+
+                settings.FrameRate = fps;
+                settings.FrameRatePlayback = FrameRatePlayback.Constant;
+                settings.CapFrameRate = true;
+                settings.SetRecordModeToManual();
+
+                var controller = new RecorderController(settings);
+                try
+                {
+                    controller.PrepareRecording();
+                    controller.StartRecording();
+                }
+                catch
+                {
+                    CleanupRecordingState();
+                    throw;
+                }
+
+                _controller = controller;
+            }
+            finally
+            {
+                // A started recording keeps the settings until CleanupRecordingState releases them.
+                if (_activeControllerSettings != settings)
+                {
+                    GlobalRecorderSettings.Release(settings);
+                }
+            }
         }
 
         public string StopMovieRecording()
@@ -187,6 +214,7 @@ namespace UniCortex.Editor.Infrastructures
         private void CleanupRecordingState()
         {
             RestoreGlobalSettings();
+            GlobalRecorderSettings.Release(_activeControllerSettings);
             _controller = null;
             _activeRecorderSettings = null;
             _activeControllerSettings = null;
