@@ -67,6 +67,33 @@ public class ToolInputSchemaTest
             """{"type":"object","properties":{"value":{"type":["string","number"]}}}"""));
     }
 
+    [Test]
+    public void Compact_KeepsATypeList_ThatHasNullOnly()
+    {
+        // Arrange
+        var schema = Parse("""{"type":"object","properties":{"value":{"type":["null"]}}}""");
+
+        // Act
+        var compact = ToolInputSchema.Compact(schema);
+
+        // Assert
+        Assert.That(compact.GetRawText(), Is.EqualTo(
+            """{"type":"object","properties":{"value":{"type":["null"]}}}"""));
+    }
+
+    [Test]
+    public void Compact_ShortensSchemasNestedInArrays()
+    {
+        // Arrange
+        var schema = Parse("""{"anyOf":[{"type":["string","null"],"default":null},{"type":"integer"}]}""");
+
+        // Act
+        var compact = ToolInputSchema.Compact(schema);
+
+        // Assert
+        Assert.That(compact.GetRawText(), Is.EqualTo("""{"anyOf":[{"type":"string"},{"type":"integer"}]}"""));
+    }
+
     private static JsonElement Parse(string json)
     {
         return JsonSerializer.Deserialize<JsonElement>(json);

@@ -52,25 +52,53 @@ public static class ToolInputSchema
 
         if (obj[TypeKey] is JsonArray types)
         {
-            var nonNullTypes = types
-                .Select(type => type?.GetValue<string>())
-                .Where(type => type != NullType)
-                .ToList();
-
-            // A list of "null" only has no other type to keep, so it is left as it is.
-            if (nonNullTypes.Count == 1)
-            {
-                obj[TypeKey] = nonNullTypes[0];
-            }
-            else if (nonNullTypes.Count > 1 && nonNullTypes.Count < types.Count)
-            {
-                obj[TypeKey] = new JsonArray(nonNullTypes.Select(type => (JsonNode?)JsonValue.Create(type)).ToArray());
-            }
+            RemoveNullType(obj, types);
         }
 
-        foreach (var property in obj.ToList())
+        // By index: the enumerator of JsonObject is a class, so foreach would allocate it.
+        for (var i = 0; i < obj.Count; i++)
         {
-            CompactNode(property.Value);
+            CompactNode(obj.GetAt(i).Value);
         }
+    }
+
+    /// <summary>
+    /// Removes "null" from the type list of the object, and writes a list left with one type as that type.
+    /// A list of "null" only has no other type to keep, so it is left as it is.
+    /// </summary>
+    private static void RemoveNullType(JsonObject obj, JsonArray types)
+    {
+        var nonNullCount = 0;
+        for (var i = 0; i < types.Count; i++)
+        {
+            if (!IsNullType(types[i]))
+            {
+                nonNullCount++;
+            }
+        }
+
+        if (nonNullCount == 0)
+        {
+            return;
+        }
+
+        // From the end, so that removing an item does not move the ones still to be looked at.
+        for (var i = types.Count - 1; i >= 0; i--)
+        {
+            if (IsNullType(types[i]))
+            {
+                types.RemoveAt(i);
+            }
+        }
+
+        if (types.Count == 1)
+        {
+            obj[TypeKey] = types[0]?.GetValue<string>();
+        }
+    }
+
+    private static bool IsNullType(JsonNode? type)
+    {
+        return type is JsonValue value && value.TryGetValue<string>(out var name) && name == NullType;
     }
 }
