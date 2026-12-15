@@ -130,6 +130,38 @@ public sealed class UnityEditorFixture
         pingResponse.EnsureSuccessStatusCode();
         await Task.Delay(3000);
 
-        return new UnityEditorFixture(provider, baseUrl);
+        var fixture = new UnityEditorFixture(provider, baseUrl);
+        // Start every test class in edit mode, so that play mode left by an earlier class does not fail this one.
+        await fixture.EnsureEditModeAsync();
+        return fixture;
+    }
+
+    /// <summary>
+    /// Brings the Editor back to edit mode and returns once it has settled there: it leaves play mode when the Editor
+    /// is in it, and waits while the Editor is still changing play mode (isPlayingOrWillChangePlaymode). A test that
+    /// was cancelled while the Editor was slow to enter play mode once left it in play mode after its own clean-up,
+    /// and the tests after it failed. Throws after five minutes.
+    /// </summary>
+    public async ValueTask EnsureEditModeAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var ct = timeout.Token;
+        while (true)
+        {
+            var status = await EditorUseCase.GetStatusAsync(ct);
+            if (status.isPlaying)
+            {
+                await EditorUseCase.UnpauseAsync(ct);
+                await EditorUseCase.ExitPlayModeAsync(ct);
+                continue;
+            }
+
+            if (!status.isPlayingOrWillChangePlaymode)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+        }
     }
 }
