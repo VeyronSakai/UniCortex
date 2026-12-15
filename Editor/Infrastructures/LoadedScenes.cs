@@ -17,13 +17,14 @@ namespace UniCortex.Editor.Infrastructures
             "GetDontDestroyOnLoadScene", BindingFlags.NonPublic | BindingFlags.Static, null, Type.EmptyTypes, null);
 
         /// <summary>
-        /// Returns every loaded scene in Hierarchy window order.
+        /// Adds every loaded scene to the list in Hierarchy window order.
         /// In Play Mode the DontDestroyOnLoad scene is appended when it has any root objects.
+        /// The caller passes the list, usually one from ListPool, so that a call allocates none.
         /// </summary>
-        public static List<Scene> Get()
+        public static void Get(List<Scene> scenes)
         {
-            var scenes = new List<Scene>();
-            for (var i = 0; i < SceneManager.sceneCount; i++)
+            var sceneCount = SceneManager.sceneCount;
+            for (var i = 0; i < sceneCount; i++)
             {
                 var scene = SceneManager.GetSceneAt(i);
                 if (scene.IsValid() && scene.isLoaded)
@@ -40,8 +41,6 @@ namespace UniCortex.Editor.Infrastructures
                     scenes.Add(dontDestroyOnLoadScene);
                 }
             }
-
-            return scenes;
         }
 
         private static Scene GetDontDestroyOnLoadScene()

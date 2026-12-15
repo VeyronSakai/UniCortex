@@ -38,6 +38,13 @@ namespace UniCortex.Editor.Infrastructures
             s_logEntriesType?.GetMethod("SetFilteringText",
                 BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 
+        /// <summary>
+        /// LogEntries.GetLinesAndModeFromEntryInternal, which the Console window draws its rows with. It reads the
+        /// mode of a row with only its first lines, while GetEntryInternal copies the whole message with its stack
+        /// trace (a few KB a row). Null when the method is missing or has another signature.
+        /// </summary>
+        private static readonly GetLinesAndMode s_getLinesAndMode = CreateGetLinesAndMode();
+
         private static readonly FieldInfo s_messageField =
             s_logEntryType?.GetField("message");
 
@@ -73,6 +80,17 @@ namespace UniCortex.Editor.Infrastructures
         private const int InfoMask = Log | ScriptingLog;
         private const int WarningMask = ScriptingWarning | ScriptCompileWarning | AssetImportWarning;
 
+        private delegate void GetLinesAndMode(int row, int numberOfLines, ref int mask, ref string outString);
+
+        private static GetLinesAndMode CreateGetLinesAndMode()
+        {
+            var method = s_logEntriesType?.GetMethod("GetLinesAndModeFromEntryInternal",
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            return method == null
+                ? null
+                : (GetLinesAndMode)Delegate.CreateDelegate(typeof(GetLinesAndMode), method, false);
+        }
+
         /// <summary>
         /// Reads the entries through the internal LogEntries API, and returns an empty list when it is not found.
         /// Changes the Console window so that it lists every entry: its flags are set to only the three log levels,
@@ -98,13 +116,30 @@ namespace UniCortex.Editor.Infrastructures
                     return new List<ConsoleLogEntry>();
                 }
 
-                var result = new List<ConsoleLogEntry>();
+                var result = new List<ConsoleLogEntry>(Math.Min(count, totalRows));
                 var entry = Activator.CreateInstance(s_logEntryType);
+                var getEntryArguments = new[] { null, entry };
+
+                // When a level is left out, the rows of that level are skipped by their mode alone, so that their
+                // messages are not copied: asking only for errors would otherwise copy every log of the Console.
+                var skipsByMode = s_getLinesAndMode != null && !(showLog && showWarning && showError);
 
                 // Iterate from the end to collect the most recent entries first
                 for (var i = totalRows - 1; i >= 0 && result.Count < count; i--)
                 {
-                    var success = (bool)s_getEntryMethod.Invoke(null, new[] { i, entry });
+                    if (skipsByMode)
+                    {
+                        var rowMode = 0;
+                        string firstLine = null;
+                        s_getLinesAndMode(i, 1, ref rowMode, ref firstLine);
+                        if (!ShouldInclude(MapMode(rowMode), showLog, showWarning, showError))
+                        {
+                            continue;
+                        }
+                    }
+
+                    getEntryArguments[0] = i;
+                    var success = (bool)s_getEntryMethod.Invoke(null, getEntryArguments);
                     if (!success)
                     {
                         continue;

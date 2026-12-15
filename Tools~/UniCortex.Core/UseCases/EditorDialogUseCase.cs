@@ -1,4 +1,3 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using UniCortex.Core.Domains;
 using UniCortex.Core.Domains.Interfaces;
@@ -12,14 +11,6 @@ namespace UniCortex.Core.UseCases;
 /// </summary>
 public class EditorDialogUseCase(IUnityEditorProcessProvider processProvider, IEditorDialogAccessor dialogAccessor)
 {
-    /// <summary>
-    /// Dialog texts are shown as they are, e.g. in Japanese, instead of escaping non-ASCII characters.
-    /// </summary>
-    private static readonly JsonSerializerOptions s_jsonOptions = new(JsonOptions.Default)
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
-
     public ValueTask<string> GetDialogsAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -27,7 +18,7 @@ public class EditorDialogUseCase(IUnityEditorProcessProvider processProvider, IE
         {
             dialogs = dialogAccessor.GetDialogs(processProvider.GetProcessId()).ToList()
         };
-        return ValueTask.FromResult(JsonSerializer.Serialize(response, s_jsonOptions));
+        return ValueTask.FromResult(JsonSerializer.Serialize(response, JsonOptions.Default));
     }
 
     /// <summary>

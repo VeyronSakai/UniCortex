@@ -7,6 +7,9 @@ namespace UniCortex.Core.UseCases;
 
 public class AnimationClipUseCase(IUnityEditorClient client)
 {
+    private static readonly JsonSerializerOptions s_keysJsonOptions =
+        new(JsonOptions.Default) { PropertyNameCaseInsensitive = true };
+
     public async ValueTask<string> CreateAsync(string assetPath, bool loop, float frameRate,
         CancellationToken cancellationToken = default)
     {
@@ -74,8 +77,7 @@ public class AnimationClipUseCase(IUnityEditorClient client)
     /// </summary>
     public static List<AnimationCurveKeyInput> ParseKeys(string keysJson)
     {
-        var options = new JsonSerializerOptions(JsonOptions.Default) { PropertyNameCaseInsensitive = true };
-        return JsonSerializer.Deserialize<List<AnimationCurveKeyInput>>(keysJson, options)
+        return JsonSerializer.Deserialize<List<AnimationCurveKeyInput>>(keysJson, s_keysJsonOptions)
                ?? throw new ArgumentException("keys must be a JSON array.");
     }
 }

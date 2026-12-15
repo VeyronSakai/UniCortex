@@ -95,7 +95,9 @@ public class GameObjectUseCaseTest
         Assert.That(response.gameObjects, Has.Count.EqualTo(1));
         Assert.That(response.gameObjects[0].instanceId, Is.EqualTo(first.instanceId));
         Assert.That(response.gameObjects[0].path, Is.EqualTo("FindScopeParent/FindScopeChild"));
-        Assert.That(response.gameObjects[0].components, Is.Empty);
+        // Without components, the field is left out rather than written as an empty list.
+        Assert.That(response.gameObjects[0].components, Is.Null);
+        Assert.That(json, Does.Not.Contain("components"));
     }
 
     [Test]

@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace UniCortex.Editor.Infrastructures
 {
@@ -48,40 +48,51 @@ namespace UniCortex.Editor.Infrastructures
 
             var results = new List<GameObjectSearchResult>();
             var totalCount = 0;
-            while (property.Next(null))
+
+            // One list for the components of every match, in place of an array for each GameObject.
+            using (ListPool<Component>.Get(out var componentBuffer))
             {
-                // Scene header rows are also returned; they have no GameObject.
-                if (!(property.pptrValue is GameObject go))
+                // Matches come scene by scene, so the name of the last scene is kept: Scene.name allocates a string.
+                var sceneHandle = 0;
+                string sceneName = null;
+                while (property.Next(null))
                 {
-                    continue;
-                }
+                    // Scene header rows are also returned; they have no GameObject.
+                    if (!(property.pptrValue is GameObject go))
+                    {
+                        continue;
+                    }
 
-                // IsChildOf is also true for the parent itself, which is not one of its descendants.
-                if (parent != null && (go.transform == parent || !go.transform.IsChildOf(parent)))
-                {
-                    continue;
-                }
+                    // IsChildOf is also true for the parent itself, which is not one of its descendants.
+                    if (parent != null && (go.transform == parent || !go.transform.IsChildOf(parent)))
+                    {
+                        continue;
+                    }
 
-                // Matches past maxResults are only counted, so that totalCount tells how many were left out.
-                totalCount++;
-                if (maxResults == null || results.Count < maxResults.Value)
-                {
-                    results.Add(BuildSearchResult(go, includeComponents));
+                    // Matches past maxResults are only counted, so that totalCount tells how many were left out.
+                    totalCount++;
+                    if (maxResults != null && results.Count >= maxResults.Value)
+                    {
+                        continue;
+                    }
+
+                    var scene = go.scene;
+                    if (sceneName == null || scene.handle != sceneHandle)
+                    {
+                        sceneHandle = scene.handle;
+                        sceneName = scene.name;
+                    }
+
+                    results.Add(BuildSearchResult(go, includeComponents, sceneName, componentBuffer));
                 }
             }
 
             return new FindGameObjectsResponse(totalCount, results);
         }
 
-        private static GameObjectSearchResult BuildSearchResult(GameObject go, bool includeComponents)
+        private static GameObjectSearchResult BuildSearchResult(GameObject go, bool includeComponents,
+            string sceneName, List<Component> componentBuffer)
         {
-            var components = includeComponents
-                ? go.GetComponents<Component>()
-                    .Where(c => c != null)
-                    .Select(c => c.GetType().FullName)
-                    .ToList()
-                : new List<string>();
-
             return new GameObjectSearchResult(
                 go.name,
                 go.GetInstanceID(),
@@ -90,9 +101,29 @@ namespace UniCortex.Editor.Infrastructures
                 go.layer,
                 go.isStatic,
                 (int)go.hideFlags,
-                components,
-                go.scene.name,
+                includeComponents ? GetComponentTypeNames(go, componentBuffer) : new List<string>(0),
+                sceneName,
                 HierarchyPath.Of(go.transform));
+        }
+
+        /// <summary>
+        /// Returns the full type names of the components of the GameObject. The buffer is refilled by each call.
+        /// </summary>
+        private static List<string> GetComponentTypeNames(GameObject go, List<Component> componentBuffer)
+        {
+            go.GetComponents(componentBuffer);
+            var names = new List<string>(componentBuffer.Count);
+            for (var i = 0; i < componentBuffer.Count; i++)
+            {
+                // A missing script is null.
+                var component = componentBuffer[i];
+                if (component != null)
+                {
+                    names.Add(component.GetType().FullName);
+                }
+            }
+
+            return names;
         }
 
         public CreateGameObjectResponse Create(string name, int parentInstanceId, int? siblingIndex,

@@ -29,22 +29,28 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+            var registration = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
             _queue.Enqueue(() =>
             {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    tcs.TrySetCanceled(cancellationToken);
-                    return;
-                }
-
                 try
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        tcs.TrySetCanceled(cancellationToken);
+                        return;
+                    }
+
                     tcs.TrySetResult(func());
                 }
                 catch (Exception ex)
                 {
                     tcs.TrySetException(ex);
+                }
+                finally
+                {
+                    // The token lives as long as the HTTP server, so a registration left on it would keep the task
+                    // and its result (e.g. a captured image) until the next domain reload.
+                    registration.Dispose();
                 }
             });
             return tcs.Task;
@@ -58,23 +64,28 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+            var registration = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
             _queue.Enqueue(() =>
             {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    tcs.TrySetCanceled(cancellationToken);
-                    return;
-                }
-
                 try
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        tcs.TrySetCanceled(cancellationToken);
+                        return;
+                    }
+
                     action();
                     tcs.TrySetResult(true);
                 }
                 catch (Exception ex)
                 {
                     tcs.TrySetException(ex);
+                }
+                finally
+                {
+                    // See RunOnMainThreadAsync<T>.
+                    registration.Dispose();
                 }
             });
 

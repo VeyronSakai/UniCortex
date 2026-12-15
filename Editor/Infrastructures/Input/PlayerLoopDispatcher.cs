@@ -70,26 +70,36 @@ namespace UniCortex.Editor.Infrastructures
             // Cancel the task as soon as the token is canceled, without waiting for the next player loop update.
             // The token is canceled when the HTTP server stops (e.g. for a domain reload), and the request is then
             // answered with 503 right away. The queued function is skipped later because the task is already done.
-            cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+            // The registration is released when the request leaves the queue: the token lives as long as the HTTP
+            // server, so a registration left on it would keep the task and its result until the next domain reload.
+            var registration = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
             _queue.Enqueue(new Request(
                 () =>
                 {
-                    // Already canceled (see above), so do not run the function.
-                    if (tcs.Task.IsCompleted)
-                    {
-                        return;
-                    }
-
                     try
                     {
+                        // Already canceled (see above), so do not run the function.
+                        if (tcs.Task.IsCompleted)
+                        {
+                            return;
+                        }
+
                         run();
                     }
                     catch (Exception ex)
                     {
                         tcs.TrySetException(ex);
                     }
+                    finally
+                    {
+                        registration.Dispose();
+                    }
                 },
-                ex => tcs.TrySetException(ex)));
+                ex =>
+                {
+                    registration.Dispose();
+                    tcs.TrySetException(ex);
+                }));
         }
 
         /// <summary>

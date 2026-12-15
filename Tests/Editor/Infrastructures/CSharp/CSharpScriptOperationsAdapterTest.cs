@@ -27,6 +27,26 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
+        public void GetReferencePaths_ReturnsTheSamePathsInANewList_OnLaterCalls()
+        {
+            // Arrange
+            var adapter = new CSharpScriptOperationsAdapter();
+            var first = adapter.GetReferencePaths();
+            var expected = first.ToArray();
+
+            // The assemblies found so far are kept by the adapter, so a caller changing its list must not change them.
+            first.Clear();
+
+            // Act
+            var second = adapter.GetReferencePaths();
+
+            // Assert
+            // Assemblies loaded between the calls are added after the ones already found.
+            CollectionAssert.AreEqual(expected, second.Take(expected.Length));
+            CollectionAssert.AllItemsAreUnique(second.Select(Path.GetFileNameWithoutExtension));
+        }
+
+        [Test]
         public void Execute_ThrowsArgumentException_WhenBytesAreNotAnAssembly()
         {
             // Arrange

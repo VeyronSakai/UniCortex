@@ -9,27 +9,52 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class CSharpScriptOperationsAdapter : ICSharpScriptOperations
     {
+        // Assemblies are only added to a domain, never removed, and each /csharp/execute request adds one. Reading
+        // the name and the location of every assembly again for each request allocated hundreds of KB, so the
+        // assemblies examined so far are kept with what was found, and a request examines only the new ones.
+        private readonly object _gate = new object();
+        private readonly HashSet<Assembly> _examined = new HashSet<Assembly>();
+        private readonly HashSet<string> _names = new HashSet<string>();
+        private readonly List<string> _paths = new List<string>();
+
         /// <inheritdoc />
         public List<string> GetReferencePaths()
         {
-            var names = new HashSet<string>();
-            var paths = new List<string>();
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+
+            // Requests come on the HTTP server's threads.
+            lock (_gate)
             {
-                // Assemblies loaded from bytes (e.g. by earlier /csharp/execute requests) have no file.
-                if (assembly.IsDynamic || string.IsNullOrEmpty(assembly.Location) || !File.Exists(assembly.Location))
+                for (var i = 0; i < assemblies.Length; i++)
                 {
-                    continue;
+                    var assembly = assemblies[i];
+                    if (!_examined.Add(assembly))
+                    {
+                        continue;
+                    }
+
+                    // Assemblies loaded from bytes (e.g. by earlier /csharp/execute requests) have no file.
+                    if (assembly.IsDynamic)
+                    {
+                        continue;
+                    }
+
+                    var location = assembly.Location;
+                    if (string.IsNullOrEmpty(location) || !File.Exists(location))
+                    {
+                        continue;
+                    }
+
+                    // A compiler rejects two references with the same assembly name, so keep the first one loaded.
+                    if (_names.Add(assembly.GetName().Name))
+                    {
+                        _paths.Add(location);
+                    }
                 }
 
-                // A compiler rejects two references with the same assembly name, so keep the first one loaded.
-                if (names.Add(assembly.GetName().Name))
-                {
-                    paths.Add(assembly.Location);
-                }
+                // A copy, because the caller serializes the list while another request may add to this one.
+                return new List<string>(_paths);
             }
-
-            return paths;
         }
 
         /// <inheritdoc />

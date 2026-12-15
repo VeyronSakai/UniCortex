@@ -8,6 +8,13 @@ namespace UniCortex.Core.UseCases;
 public class GameObjectUseCase(IUnityEditorClient client)
 {
     /// <summary>
+    /// A search without components (includeComponents false) is asked for to keep a long list small, so the empty
+    /// components of every match are left out too.
+    /// </summary>
+    private static readonly JsonSerializerOptions s_findJsonOptions =
+        JsonOptions.CreateOmittingEmpty<GameObjectSearchResult>(nameof(GameObjectSearchResult.components));
+
+    /// <summary>
     /// Finds GameObjects with the Hierarchy search syntax, optionally only among the descendants of a parent, and
     /// returns at most maxResults matches with the number of every match.
     /// </summary>
@@ -23,7 +30,7 @@ public class GameObjectUseCase(IUnityEditorClient client)
         };
         var response = await client.GetAsync<FindGameObjectsRequest, FindGameObjectsResponse>(
             ApiRoutes.GameObjects, request, cancellationToken);
-        return JsonSerializer.Serialize(response, JsonOptions.Default);
+        return JsonSerializer.Serialize(response, s_findJsonOptions);
     }
 
     public async ValueTask<string> CreateAsync(string name, int? parentInstanceId = null, int? siblingIndex = null,

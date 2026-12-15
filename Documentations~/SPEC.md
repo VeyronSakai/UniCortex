@@ -98,7 +98,19 @@ Unity APIs can only be called from the main thread. Since `HttpListener` callbac
 3. On the main thread (`EditorApplication.update`), dequeue → run `func()` → `tcs.SetResult()`
 4. The HTTP thread awaits completion → returns the response
 
+A request is canceled through the server's token, which lives until the server stops (at the next domain reload). The callback that each request registers on the token is released once the request has run: left registered, it would keep the task and its result (e.g. the PNG of a capture) until the reload. `PlayerLoopDispatcher` does the same.
+
 Some operations must run inside the player loop in Play Mode, because APIs such as `Screen.width` / `Screen.height` return Game View values only there (from `EditorApplication.update` they return the size of another view). For these, `PlayerLoopDispatcher` (`IPlayerLoopDispatcher`) inserts a system at the end of the `PostLateUpdate` phase (after Canvas layout updates and rendering, so that UI positions and raycasts match the frame shown in the Game View) through `IPlayerLoop` (implemented by `PlayerLoopAdapter`, so that tests do not change the real player loop) and runs queued functions there. It is called on the main thread (through `MainThreadDispatcher`) and returns a `Task` that completes in the next frame. It takes a `Func<T>` (the task returns its result) or an `Action`. Each update runs only the requests queued before it, so a request queued during an update runs in the next frame. It fails immediately outside Play Mode and while the Editor is paused (the player loop does not run then), and fails pending requests when Play Mode exits. `EntryPoint` creates it and subscribes it to `EditorApplication.playModeStateChanged`.
+
+### Allocations in the Editor
+
+Code on the main thread that runs once for every GameObject, component, Console row or Profiler sample keeps its garbage small, since a scene can hold tens of thousands of them and the garbage is collected on the Editor's main thread:
+
+- A list that does not leave the method comes from `UnityEngine.Pool` (`ListPool<T>`, `HashSetPool<T>`) and is filled by the Unity API that takes a list (`Scene.GetRootGameObjects(List<GameObject>)`, `GameObject.GetComponents(List<T>)`) in place of the one that returns a new array. The pools are not thread-safe, so they are used on the main thread only (not in `GET /csharp/references`, which is answered on the server's thread)
+- A list that is returned in a response is created with its capacity when the number of entries is known
+- A loop over a `Transform`, an `Array` or an interface such as `IReadOnlyList<T>` uses `for` with an index: `foreach` allocates an enumerator for them. `foreach` over a `List<T>`, an array or a `Dictionary<TKey, TValue>` allocates nothing and stays
+- LINQ and lambdas that capture a variable are avoided there; they stay where they run once for a request (e.g. to build an error message)
+- A value that is the same for many entries is read once (the name of the scene of consecutive search results, the name of a `SerializedPropertyType`, the assembly name of consecutive curve bindings)
 
 ---
 
@@ -110,7 +122,8 @@ Request/response JSON serialization uses DTO classes.
 - `[Serializable]` attribute + public fields (camelCase)
 - Must not contain Unity dependencies (`using UnityEngine`, etc.) since they are shared with the MCP server
 - Unity side: `JsonUtility.ToJson()` / `JsonUtility.FromJson<T>()`
-- MCP server / CLI side: `System.Text.Json` + `JsonSerializerOptions { IncludeFields = true }`
+- MCP server / CLI side: `System.Text.Json` + `JsonOptions.Default` (`IncludeFields = true`, null values left out, and `JavaScriptEncoder.UnsafeRelaxedJsonEscaping`). The relaxed encoder writes characters such as `'` and non-ASCII letters (e.g. Japanese names and log messages) as they are instead of as `\uXXXX`: the output is read by agents and in a terminal, not put into HTML, and an escaped character takes six characters
+- What the MCP server and the CLI return is read by agents as tokens, so they leave out fields that are empty in most entries of a long list: `children` of a GameObject without listed children, `components` of a search result without them, `stackTrace` of a log entry, `message` of a test result and `reference` of a property (`JsonOptions.CreateOmittingEmpty`, see each endpoint). Unity's `JsonUtility` always writes them, as `[]` or `""`
 - The UniCortex.Core .csproj shares source via `<Compile Include="../../Editor/Domains/Models/**/*.cs" LinkBase="Models" />`
 
 ---
@@ -124,7 +137,7 @@ Every request must prove that it knows the session's token (from `Library/UniCor
 Every response to a request with a valid signature carries an `X-UniCortex-Signature` header too: an HMAC-SHA256 with the token over the request's nonce, the status code and the SHA-256 of the body (`UniCortexSignature.SignResponse`), including the error responses that the server writes when a handler throws or the server stops. The MCP server and the CLI pass on only responses with a valid signature, so a process that holds the port cannot answer in the Editor's place: they resend the request (see `HttpRequestHandler`), and an unsigned `401` gets a message of their own, since its body may come from that process. The `403` and `401` responses are not signed.
 An exception that a handler does not answer itself is answered by the router: an `ArgumentException` with `400 Bad Request` and `Invalid request: <message>`, any other exception with `500 Internal Server Error` and `Internal server error: <exception type>: <message>` (e.g. `Internal server error: InvalidOperationException: Failed to duplicate GameObject 'Cube'.`). The message is included so that the caller can tell why the request failed without reading the Unity Console; the full exception, with its stack trace, is also logged to the Console.
 If the server is stopped while handling a request (e.g. by a domain reload), it answers `503 Service Unavailable`. The request has not been run in that case: requests and the server stop both run on the main thread, and the server waits (up to 10 seconds) for the response of a request that has run to be written before it closes.
-The client resends a request until the server answers: on a refused connection, a 503, a dropped connection, an empty response, or a response that is not JSON (every response written by a request handler is JSON; a non-JSON one, such as a `400` written by the listener itself while it is closing, means the request never reached a handler). It stops resending after an hour, e.g. when the Editor is not running.
+The client resends a request, four times a second, until the server answers: on a refused connection, a 503, a dropped connection, an empty response, or a response that is not JSON (every response written by a request handler is JSON; a non-JSON one, such as a `400` written by the listener itself while it is closing, means the request never reached a handler). It stops resending after an hour, e.g. when the Editor is not running.
 On macOS and Windows, while a request waits for its response (including the time spent resending it), the client reads the Editor's modal dialogs with the OS window APIs (see Editor Dialog), first after 5 seconds and then every 2 seconds. If one is open, the Editor cannot respond until it is closed, so the request fails at once with the dialog's title, message, and buttons, and tells the caller to close it with `click_editor_dialog_button`. This covers both a dialog shown while the request waits in the queue (e.g. a scene reload confirmation) and one shown by the request itself (e.g. "Saving failed", or the save panel of an untitled scene). The request is not cancelled in the Editor, so it may still run after the dialog is closed. When the dialogs cannot be read (e.g. without the Accessibility permission on macOS), and on Linux, where they are not read, the request keeps waiting until the dialog is closed. The client has no time limit for a request: a long operation that blocks the main thread (e.g. a platform switch or a large import) cannot be told apart from a dialog, and how long it takes cannot be known in advance. The caller stops waiting by cancelling the request (an MCP cancellation, or Ctrl+C in the CLI). To tell why a request may keep waiting, the MCP server checks the permission when it starts on macOS and, if it is missing, says so and how to grant it in the server's `instructions`. The CLI has no such startup message, so it prints a warning to stderr when it first fails to read the dialogs while a request waits, with the reason and how to grant the permission.
 All scene-mutating operations support Undo.
 Scenes are never saved implicitly. Endpoints that would close the loaded scenes or start the Test Runner (`/scene/create`, `/scene/open`, `/tests/run`) return `400 Bad Request` while a loaded scene has unsaved changes (`Scene.isDirty`): closing the scenes would drop the changes, and the Test Runner would ask to save them in a dialog that blocks the Editor. The error lists the scenes (an untitled one as `Untitled`) and tells the caller to save them with `save` or discard them with `discard_scene_changes`. An untitled scene can be neither saved with `save` (File/Save opens the save panel, which also blocks the Editor) nor discarded (it has no saved state), so when an untitled scene has changes, the error tells the caller to save it to an asset path with `save_scene_as` instead.
@@ -156,7 +169,7 @@ Response:
 #### POST `/editor/play`
 Enters Play mode. `EditorApplication.isPlaying = true`
 
-The client then polls `GET /editor/status` every second until `isPlaying` is `true`, without a time limit: entering play mode waits for a running script compilation, which the Editor runs without blocking requests and which can take minutes in a large project. If `isPlayingOrWillChangePlaymode` is `false` before that, the Editor did not enter play mode (e.g. because of compile errors), and the request fails at once. `POST /editor/stop` is waited for in the same way until `isPlaying` is `false`, without checking `isPlayingOrWillChangePlaymode`: it stays `true` until the Editor starts exiting, so it cannot tell a request that has not started yet from one that was refused.
+The client then polls `GET /editor/status` four times a second until `isPlaying` is `true`, without a time limit: entering play mode waits for a running script compilation, which the Editor runs without blocking requests and which can take minutes in a large project. If `isPlayingOrWillChangePlaymode` is `false` before that, the Editor did not enter play mode (e.g. because of compile errors), and the request fails at once. `POST /editor/stop` is waited for in the same way until `isPlaying` is `false`, without checking `isPlayingOrWillChangePlaymode`: it stays `true` until the Editor starts exiting, so it cannot tell a request that has not started yet from one that was refused.
 
 Response: `{"success": true}`
 
@@ -292,7 +305,7 @@ Query parameters:
 
 Every node has `childCount`, the number of its children including the ones `depth` left out. In a large scene the whole tree can be thousands of nodes, so a caller can list the roots with `depth=0` and then expand the nodes it needs with `parentInstanceId`.
 
-The MCP server and the CLI write `childCount` only on nodes whose children were left out (`childCount` is greater than the length of `children`), so that the full tree is as small as without the field.
+The MCP server and the CLI write `childCount` only on nodes whose children were left out (`childCount` is greater than the length of `children`), and `children` only on nodes that have some listed, so that a leaf is its `name` and `instanceId` only (e.g. `{"name":"Main Camera","instanceId":10200}`): most GameObjects of a large scene are leaves.
 
 Response:
 ```json
@@ -344,7 +357,7 @@ Query parameters:
 - `query`: search query string (required)
 - `parentInstanceId`: search only the descendants of this GameObject, inactive ones included (optional). The GameObject itself is not included. 400 when it is not a GameObject
 - `maxResults`: return at most this many matches (optional, 0 or greater). Omitted returns every match; `0` returns only `totalCount`
-- `includeComponents`: `true` or `false` (optional, default `true`). `false` leaves `components` empty, which is the largest part of each result
+- `includeComponents`: `true` or `false` (optional, default `true`). `false` leaves `components` empty, which is the largest part of each result; the MCP server and the CLI then leave the field out
 
 Uses `HierarchyProperty(HierarchyType.GameObjects)` with `SetSearchFilter(query, SearchMode.All)`, the same search that backs the Hierarchy window. It reads the live scene state on every call, so objects created or loaded at runtime are always included. In Prefab Mode, `SetCustomScenes` restricts the search to the Prefab stage's scene. Scene header rows returned by `HierarchyProperty` are skipped. Results are in Hierarchy order and include inactive objects.
 
@@ -970,6 +983,9 @@ Response:
 ```
 
 - `type`: one of `Log`, `Warning`, `Error`
+- `stackTrace`: empty unless stack traces were asked for. The MCP server and the CLI leave it out of the entries where it is empty
+
+The entries are read from the last row of the Console backwards with the internal `LogEntries.GetEntryInternal`, which copies the whole message of a row with its stack trace (a few KB). When a level is left out (e.g. only errors are asked for), the mode of each row is read first with `LogEntries.GetLinesAndModeFromEntryInternal`, which the Console window draws its rows with, and the rows of the levels left out are skipped without copying their messages. If that method is missing, every row is read with `GetEntryInternal` as before.
 
 #### POST `/console/clear`
 Clears the Unity Console logs. `LogEntries.Clear()`
@@ -1020,7 +1036,7 @@ Response:
 }
 ```
 
-The `run_tests` MCP tool and the `test run` CLI command can leave out the results of passed tests (`includePassed: false` / `--no-passed`), keeping `passed`, `failed` and `skipped`. They filter on their side after reading this response: the Editor stores the result as JSON, and a large suite returns thousands of passed results that a caller rarely reads.
+`message` is empty for a passed test; the MCP server and the CLI leave it out then. The `run_tests` MCP tool and the `test run` CLI command can leave out the results of passed tests (`includePassed: false` / `--no-passed`), keeping `passed`, `failed` and `skipped`. They filter on their side after reading this response: the Editor stores the result as JSON, and a large suite returns thousands of passed results that a caller rarely reads.
 
 ### View
 
@@ -1825,6 +1841,10 @@ The code runs like any other request: once at a time, on the main thread, in Edi
 
 Returns the files of the assemblies loaded in the Editor (`AppDomain.GetAssemblies()`), one per assembly name, without dynamic assemblies and assemblies loaded from bytes (e.g. by earlier `/csharp/execute` requests).
 
+`CSharpScriptOperationsAdapter` keeps the assemblies that it has examined and the files found for them: assemblies are only added to a domain, and each `/csharp/execute` adds one, so a request examines only the assemblies loaded since the last one (reading the name and the location of every assembly again allocated about 440 KB a request). Whether a file exists is therefore checked once, when its assembly is first seen; Core skips files that no longer exist.
+
+Unlike the other endpoints, it is answered on the server's thread, not on the main thread: listing the loaded assemblies calls no Unity API, and a request that waits for the main thread waits for the Editor's next update, which comes only about five times a second while the Editor is in the background in Edit Mode. Every `/csharp/execute` follows this request, so that wait would be paid twice for each code that is run.
+
 Response: `{"assemblyPaths": ["/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents/Managed/UnityEngine/UnityEngine.CoreModule.dll", "..."]}`
 
 #### POST `/csharp/execute`
@@ -1838,13 +1858,15 @@ Response:
 {
   "result": "Main Camera (10500)",
   "logs": [{"type": "Log", "message": "Found 1 camera"}],
-  "exception": ""
+  "exception": "",
+  "omittedLogCount": 0
 }
 ```
 
 - The code runs in its own Undo group (`Undo.IncrementCurrentGroup` / `Undo.CollapseUndoOperations`), so that one Undo reverts what it recorded through the Undo API. The group is not named (`Undo.SetCurrentGroupName` would add an Undo step even for code that records nothing, which a later Undo would revert instead of the change before it); Unity names the step after the last operation recorded
 - `result`: the string that the code returned. The code returns a string, so that it decides the format and the size of what comes back (e.g. names and `GetInstanceID()` to pass to other endpoints). Empty when the code returned nothing or `null`, or threw
-- `logs`: the logs emitted on the main thread while the code ran (`Application.logMessageReceived`), with their type (`Log`, `Warning`, `Error`, `Assert`, `Exception`) and message
+- `logs`: the logs emitted on the main thread while the code ran (`Application.logMessageReceived`), with their type (`Log`, `Warning`, `Error`, `Assert`, `Exception`) and message. At most the last 100 (the default of `/console/logs`): code that logs in a loop can emit tens of thousands of logs, which would all be held in memory, sent, and read by the agent as tokens. The Console still has every log
+- `omittedLogCount`: the number of logs emitted before the ones in `logs`, which were left out. `0` when `logs` has them all
 - `exception`: the exception that the code threw, with its stack trace (`Exception.ToString()`). The stack trace has no line numbers: Mono reads no debug symbols for an assembly loaded from bytes. Empty when the code returned. It is part of a `200` response, so that the logs emitted before it are returned with it
 - Returns 400 if `assembly` is missing, is not Base64 or not an assembly, or has no `public static string UniCortexScript.Run()`
 
@@ -1856,7 +1878,8 @@ Response:
 - Implicit `using` directives: `System`, `System.Collections.Generic`, `System.Linq`, `UnityEngine`, `UnityEngine.SceneManagement`, `UnityEditor`, `UnityEditor.SceneManagement`, plus the aliases `Object = UnityEngine.Object` and `Random = UnityEngine.Random`, which would otherwise be ambiguous between `System` and `UnityEngine`. An alias that the code declares itself replaces the implicit one
 - `#line` directives map compile errors back to the code as it was sent, as `(line,column): error CSxxxx: message`. Errors outside the code (e.g. after an unbalanced brace) have no position
 - The assembly gets a new name each time, since the loaded assemblies stay in the Editor
-- `CSharpUseCase` returns the returned string as it is, followed by the logs (`Logs:` and one `[type] message` line per log) if there are any. When the code returned nothing and logged nothing, it returns `The code ran and returned nothing.` It throws with the compile errors, or with the exception and the logs emitted before it
+- The references to the assembly files are kept from one compilation to the next (`CSharpScriptReferenceCache`): only the metadata of a file is read, and a file is read again when its size or its last write time has changed (a recompiled script assembly keeps its path). The Editor has about 160 assemblies loaded (60 MB of files); reading them for every compilation took about 80 ms against 3 ms with the references kept, and left their contents in native memory until a finalizer ran, so the memory of the MCP server grew with every `execute_csharp`
+- `CSharpUseCase` returns the returned string as it is, followed by the logs (`Logs:` and one `[type] message` line per log) if there are any. When the Editor left earlier logs out, the heading says so (`Logs (the last 100 of 30000; the Console has the earlier ones: get_console_logs, CLI: console logs):`). When the code returned nothing and logged nothing, it returns `The code ran and returned nothing.` It throws with the compile errors, or with the exception and the logs emitted before it
 
 ### Extension
 
@@ -1955,6 +1978,8 @@ To prevent AI agents from getting confused, each tool maps to a clearly distinct
 Each tool is defined as an `[McpServerTool]` method inside a `[McpServerToolType]` class.
 The tool receives the corresponding Core service via constructor DI and wraps the result in a `CallToolResult`.
 Tool and parameter descriptions are kept short because AI agents read them as tokens.
+For the same reason the input schemas are shortened after the SDK has generated them (`ToolSchemaCompactor`, `ToolInputSchema.Compact`): an optional parameter such as `int? depth = null` is generated as `{"type":["integer","null"],"default":null}`, and is listed as `{"type":"integer"}`, which says the same on a parameter that is not required. The tools still accept `null` for it, since the SDK does not check arguments against the schema.
+Tool results are compact JSON (not indented).
 
 #### Editor Control (13)
 

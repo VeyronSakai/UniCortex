@@ -614,7 +614,7 @@ namespace UniCortex.Editor
 
             var csharpScriptOps = new CSharpScriptOperationsAdapter();
             var csharpReferencesHandler =
-                new CSharpReferencesHandler(new GetCSharpReferencesUseCase(dispatcher, csharpScriptOps));
+                new CSharpReferencesHandler(new GetCSharpReferencesUseCase(csharpScriptOps));
             var executeCSharpHandler = new ExecuteCSharpHandler(new ExecuteCSharpUseCase(dispatcher, csharpScriptOps));
             csharpReferencesHandler.Register(router);
             executeCSharpHandler.Register(router);

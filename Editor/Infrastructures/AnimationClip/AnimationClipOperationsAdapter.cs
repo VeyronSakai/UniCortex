@@ -35,9 +35,20 @@ namespace UniCortex.Editor.Infrastructures
         {
             var clip = LoadClip(assetPath);
 
-            var curves = new List<AnimationCurveEntry>();
-            foreach (var binding in AnimationUtility.GetCurveBindings(clip))
+            var bindings = AnimationUtility.GetCurveBindings(clip);
+
+            // Without a filter every binding is listed, so the list is sized once.
+            var listsEveryBinding = animatorRelativePath == null && propertyName == null;
+            var curves = new List<AnimationCurveEntry>(listsEveryBinding ? bindings.Length : 0);
+
+            // Bindings of one component follow each other, so the assembly name of the last type is kept:
+            // Assembly.GetName() allocates an AssemblyName on every call.
+            Type lastType = null;
+            string lastAssemblyName = null;
+            for (var bindingIndex = 0; bindingIndex < bindings.Length; bindingIndex++)
             {
+                var binding = bindings[bindingIndex];
+
                 // Null matches every path or property. "" is a path too: the GameObject with the Animator.
                 if ((animatorRelativePath != null && binding.path != animatorRelativePath) ||
                     (propertyName != null && binding.propertyName != propertyName))
@@ -46,10 +57,11 @@ namespace UniCortex.Editor.Infrastructures
                 }
 
                 var curve = AnimationUtility.GetEditorCurve(clip, binding);
-                var keys = new List<AnimationCurveKeyEntry>();
+                var keyCount = curve?.length ?? 0;
+                var keys = new List<AnimationCurveKeyEntry>(includeKeys ? keyCount : 0);
                 if (curve != null && includeKeys)
                 {
-                    for (var i = 0; i < curve.length; i++)
+                    for (var i = 0; i < keyCount; i++)
                     {
                         var key = curve[i];
                         keys.Add(new AnimationCurveKeyEntry(key.time, key.value,
@@ -59,8 +71,14 @@ namespace UniCortex.Editor.Infrastructures
                     }
                 }
 
-                curves.Add(new AnimationCurveEntry(binding.path, binding.type?.FullName,
-                    binding.type?.Assembly.GetName().Name, binding.propertyName, keys, curve?.length ?? 0));
+                if (binding.type != lastType)
+                {
+                    lastType = binding.type;
+                    lastAssemblyName = lastType?.Assembly.GetName().Name;
+                }
+
+                curves.Add(new AnimationCurveEntry(binding.path, lastType?.FullName, lastAssemblyName,
+                    binding.propertyName, keys, keyCount));
             }
 
             var settings = AnimationUtility.GetAnimationClipSettings(clip);

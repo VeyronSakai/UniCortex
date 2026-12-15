@@ -51,12 +51,20 @@ public class SceneUseCase(IUnityEditorClient client)
     }
 
     /// <summary>
-    /// Writes childCount only for the GameObjects whose children were left out by depth, so that a full tree is as
-    /// small as before and a cut tree still shows where more GameObjects are.
+    /// Writes childCount only for the GameObjects whose children were left out by depth, and children only for the
+    /// GameObjects that have some listed, so that a leaf is its name and instanceId only (most GameObjects of a
+    /// large scene are leaves) and a cut tree still shows where more GameObjects are.
     /// </summary>
     private static readonly JsonSerializerOptions s_hierarchyJsonOptions = new(JsonOptions.Default)
     {
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteChildCountOnlyWhenCut } }
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers =
+            {
+                WriteChildCountOnlyWhenCut,
+                typeInfo => JsonOptions.OmitEmpty(typeInfo, typeof(GameObjectNode), nameof(GameObjectNode.children))
+            }
+        }
     };
 
     private static void WriteChildCountOnlyWhenCut(JsonTypeInfo typeInfo)
@@ -66,8 +74,11 @@ public class SceneUseCase(IUnityEditorClient client)
             return;
         }
 
-        foreach (var property in typeInfo.Properties)
+        // By index: Properties is an interface (IList<T>), so foreach would allocate an enumerator.
+        var properties = typeInfo.Properties;
+        for (var i = 0; i < properties.Count; i++)
         {
+            var property = properties[i];
             if (property.Name == nameof(GameObjectNode.childCount))
             {
                 property.ShouldSerialize = (node, _) =>

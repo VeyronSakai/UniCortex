@@ -7,8 +7,10 @@ public static class SerializedPropertyEntryExtensions
     /// <summary>
     /// Clears the empty <c>reference</c> of the entries that are not object references. Unity's JsonUtility writes
     /// an empty string for it, and a null one is left out of the output.
+    /// Takes the List of a response rather than IEnumerable: foreach over the interface would allocate an
+    /// enumerator.
     /// </summary>
-    public static void OmitEmptyReferences(this IEnumerable<SerializedPropertyEntry>? entries)
+    public static void OmitEmptyReferences(this List<SerializedPropertyEntry>? entries)
     {
         if (entries is null)
         {

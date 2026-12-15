@@ -4,6 +4,7 @@ using System.Reflection;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UnityEditor.SceneManagement;
+using UnityEngine.Pool;
 using UnityEngine.SceneManagement;
 
 namespace UniCortex.Editor.Infrastructures
@@ -48,27 +49,35 @@ namespace UniCortex.Editor.Infrastructures
             if (prefabStage != null)
             {
                 var root = prefabStage.prefabContentsRoot;
-                return new GetHierarchyResponse(new List<SceneHierarchy>
+                return new GetHierarchyResponse(new List<SceneHierarchy>(1)
                 {
                     CreatePrefabStageEntry(prefabStage, GameObjectNodeBuilder.BuildNode(root.transform, depth))
                 });
             }
 
             var activeScene = SceneManager.GetActiveScene();
-            var scenes = new List<SceneHierarchy>();
-
-            foreach (var scene in LoadedScenes.Get())
+            using (ListPool<Scene>.Get(out var loadedScenes))
+            using (ListPool<UnityEngine.GameObject>.Get(out var roots))
             {
-                var nodes = new List<GameObjectNode>();
-                foreach (var go in scene.GetRootGameObjects())
+                LoadedScenes.Get(loadedScenes);
+                var scenes = new List<SceneHierarchy>(loadedScenes.Count);
+                for (var i = 0; i < loadedScenes.Count; i++)
                 {
-                    nodes.Add(GameObjectNodeBuilder.BuildNode(go.transform, depth));
+                    var scene = loadedScenes[i];
+
+                    // Fills the pooled list in place of allocating the array of GetRootGameObjects().
+                    scene.GetRootGameObjects(roots);
+                    var nodes = new List<GameObjectNode>(roots.Count);
+                    for (var j = 0; j < roots.Count; j++)
+                    {
+                        nodes.Add(GameObjectNodeBuilder.BuildNode(roots[j].transform, depth));
+                    }
+
+                    scenes.Add(new SceneHierarchy(scene.name, scene.path, scene == activeScene, nodes));
                 }
 
-                scenes.Add(new SceneHierarchy(scene.name, scene.path, scene == activeScene, nodes));
+                return new GetHierarchyResponse(scenes);
             }
-
-            return new GetHierarchyResponse(scenes);
         }
 
         /// <summary>
@@ -93,8 +102,8 @@ namespace UniCortex.Editor.Infrastructures
             var entry = prefabStage != null && scene == prefabStage.scene
                 ? CreatePrefabStageEntry(prefabStage, node)
                 : new SceneHierarchy(scene.name, scene.path, scene == SceneManager.GetActiveScene(),
-                    new List<GameObjectNode> { node });
-            return new GetHierarchyResponse(new List<SceneHierarchy> { entry });
+                    new List<GameObjectNode>(1) { node });
+            return new GetHierarchyResponse(new List<SceneHierarchy>(1) { entry });
         }
 
         /// <summary>
@@ -103,7 +112,7 @@ namespace UniCortex.Editor.Infrastructures
         private static SceneHierarchy CreatePrefabStageEntry(PrefabStage prefabStage, GameObjectNode node)
         {
             return new SceneHierarchy(prefabStage.prefabContentsRoot.name, prefabStage.assetPath, true,
-                new List<GameObjectNode> { node });
+                new List<GameObjectNode>(1) { node });
         }
 
         public IReadOnlyList<string> GetDirtyScenePaths()
@@ -130,33 +139,37 @@ namespace UniCortex.Editor.Infrastructures
         public void DiscardChanges()
         {
             // Collect the scenes first: reloading a scene may change the loaded scene list.
-            var dirtyScenes = new List<Scene>();
-            for (var i = 0; i < SceneManager.sceneCount; i++)
+            using (ListPool<Scene>.Get(out var dirtyScenes))
             {
-                var scene = SceneManager.GetSceneAt(i);
-                if (scene.isDirty && !string.IsNullOrEmpty(scene.path))
+                var sceneCount = SceneManager.sceneCount;
+                for (var i = 0; i < sceneCount; i++)
                 {
-                    dirtyScenes.Add(scene);
+                    var scene = SceneManager.GetSceneAt(i);
+                    if (scene.isDirty && !string.IsNullOrEmpty(scene.path))
+                    {
+                        dirtyScenes.Add(scene);
+                    }
                 }
-            }
 
-            if (dirtyScenes.Count == 0)
-            {
-                return;
-            }
-
-            if (s_reloadScene == null)
-            {
-                throw new System.InvalidOperationException(
-                    "Discarding scene changes is not supported in this Unity version " +
-                    "(EditorSceneManager.ReloadScene was not found).");
-            }
-
-            foreach (var scene in dirtyScenes)
-            {
-                if (!(bool)s_reloadScene.Invoke(null, new object[] { scene }))
+                if (dirtyScenes.Count == 0)
                 {
-                    throw new System.InvalidOperationException($"Failed to reload scene '{scene.path}'.");
+                    return;
+                }
+
+                if (s_reloadScene == null)
+                {
+                    throw new System.InvalidOperationException(
+                        "Discarding scene changes is not supported in this Unity version " +
+                        "(EditorSceneManager.ReloadScene was not found).");
+                }
+
+                for (var i = 0; i < dirtyScenes.Count; i++)
+                {
+                    var scene = dirtyScenes[i];
+                    if (!(bool)s_reloadScene.Invoke(null, new object[] { scene }))
+                    {
+                        throw new System.InvalidOperationException($"Failed to reload scene '{scene.path}'.");
+                    }
                 }
             }
         }

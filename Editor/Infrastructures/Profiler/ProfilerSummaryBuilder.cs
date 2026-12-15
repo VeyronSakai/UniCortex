@@ -45,8 +45,11 @@ namespace UniCortex.Editor.Infrastructures
             _frames.Add(new FrameStats(frameIndex, cpuFrameTimeMs, gcAllocBytes));
 
             _frameSelfTimes.Clear();
-            foreach (var sample in samples)
+
+            // By index: foreach over the interface would allocate an enumerator for every frame.
+            for (var i = 0; i < samples.Count; i++)
             {
+                var sample = samples[i];
                 if (!_markers.TryGetValue(sample.Name, out var totals))
                 {
                     totals = new MarkerTotals();
@@ -108,8 +111,11 @@ namespace UniCortex.Editor.Infrastructures
         public void AddCallStackSample(string marker, IReadOnlyList<ProfilerStackFrame> frames, long bytes)
         {
             _keyBuilder.Clear().Append(marker);
-            foreach (var frame in frames)
+
+            // By index: foreach over the interface would allocate an enumerator for every sample.
+            for (var i = 0; i < frames.Count; i++)
             {
+                var frame = frames[i];
                 _keyBuilder.Append('\n').Append(frame.method).Append('\t').Append(frame.file).Append('\t')
                     .Append(frame.line);
             }

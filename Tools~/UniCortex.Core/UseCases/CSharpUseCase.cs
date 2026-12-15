@@ -48,47 +48,63 @@ public class CSharpUseCase(IUnityEditorClient client)
         };
         var response = await client.PostAsync<ExecuteCSharpRequest, ExecuteCSharpResponse>(ApiRoutes.CSharpExecute,
             request, cancellationToken);
-        var logs = response.logs ?? [];
         if (!string.IsNullOrEmpty(response.exception))
         {
-            throw new InvalidOperationException(FormatException(response.exception, logs));
+            throw new InvalidOperationException(FormatException(response));
         }
 
-        return FormatResult(response.result, logs);
+        return FormatResult(response);
     }
 
     /// <summary>
     /// Writes the returned string as it is, so that the code decides the format, and the logs after it.
     /// JsonUtility writes a null string as "", so returning null, returning "" and returning nothing look the same.
     /// </summary>
-    private static string FormatResult(string result, List<CSharpLogEntry> logs)
+    internal static string FormatResult(ExecuteCSharpResponse response)
     {
+        var logs = response.logs ?? [];
         if (logs.Count == 0)
         {
-            return string.IsNullOrEmpty(result) ? NoResultMessage : result;
+            return string.IsNullOrEmpty(response.result) ? NoResultMessage : response.result;
         }
 
         var builder = new StringBuilder();
-        if (!string.IsNullOrEmpty(result))
+        if (!string.IsNullOrEmpty(response.result))
         {
-            builder.Append(result).Append("\n\n");
+            builder.Append(response.result).Append("\n\n");
         }
 
-        builder.Append("Logs:");
+        builder.Append("Logs").Append(DescribeOmittedLogs(response)).Append(':');
         AppendLogs(builder, logs);
         return builder.ToString();
     }
 
-    private static string FormatException(string exception, List<CSharpLogEntry> logs)
+    internal static string FormatException(ExecuteCSharpResponse response)
     {
-        var builder = new StringBuilder("The code threw an exception:\n").Append(exception);
+        var logs = response.logs ?? [];
+        var builder = new StringBuilder("The code threw an exception:\n").Append(response.exception);
         if (logs.Count > 0)
         {
-            builder.Append("\n\nLogs before the exception:");
+            builder.Append("\n\nLogs before the exception").Append(DescribeOmittedLogs(response)).Append(':');
             AppendLogs(builder, logs);
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// Says that only the last logs are listed, when the Editor left the earlier ones out; empty otherwise.
+    /// </summary>
+    private static string DescribeOmittedLogs(ExecuteCSharpResponse response)
+    {
+        if (response.omittedLogCount <= 0)
+        {
+            return "";
+        }
+
+        var listed = response.logs.Count;
+        return $" (the last {listed} of {listed + response.omittedLogCount}; the Console has the earlier ones: " +
+               "get_console_logs, CLI: console logs)";
     }
 
     private static void AppendLogs(StringBuilder builder, List<CSharpLogEntry> logs)

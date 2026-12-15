@@ -30,7 +30,11 @@ namespace UniCortex.Editor.Handlers.Extension
             return _handlers.TryGetValue(name, out handler);
         }
 
-        internal IReadOnlyDictionary<string, ExtensionHandler> Handlers => _handlers;
+        /// <summary>
+        /// The handlers in the order of their names. The concrete collection rather than an interface: foreach
+        /// over an interface would allocate an enumerator.
+        /// </summary>
+        internal SortedDictionary<string, ExtensionHandler>.ValueCollection Handlers => _handlers.Values;
 
         internal void RegisterForTest(ExtensionHandler handler)
         {

@@ -84,8 +84,10 @@ public class EditorDialogWatchHandler(
         var builder = new StringBuilder();
         builder.AppendLine(
             "The Unity Editor is blocked by a modal dialog, so it cannot respond until the dialog is closed.");
-        foreach (var dialog in dialogs)
+        // By index: foreach over the interface would allocate an enumerator.
+        for (var i = 0; i < dialogs.Count; i++)
         {
+            var dialog = dialogs[i];
             builder.AppendLine();
             builder.AppendLine($"Title: {dialog.title}");
             if (dialog.message.Length > 0)

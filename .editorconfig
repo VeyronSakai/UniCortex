@@ -263,6 +263,10 @@ csharp_style_var_for_built_in_types = true:warning
 csharp_style_var_when_type_is_apparent = true:warning
 csharp_style_var_elsewhere = true:warning
 
+# Rider: do not suggest turning a for loop into foreach. Loops over an interface (IReadOnlyList<T>, IList<T>),
+# an Array or a Transform go by index on purpose: foreach allocates an enumerator for them.
+resharper_for_can_be_converted_to_foreach_highlighting = none
+
 # Shared DTOs are compiled by both Unity (nullable disabled) and UniCortex.Core (nullable enabled).
 # Their JsonUtility-style fields have no initializers, so silence CS8618 for them in .NET builds.
 [Editor/Domains/Models/**.cs]
