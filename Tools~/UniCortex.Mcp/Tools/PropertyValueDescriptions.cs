@@ -1,5 +1,8 @@
 namespace UniCortex.Mcp.Tools;
 
+/// <summary>
+/// [Description] text shared by the parameters of several tools that set a serialized property value.
+/// </summary>
 internal static class PropertyValueDescriptions
 {
     internal const string ObjectReference =

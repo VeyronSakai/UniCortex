@@ -16,7 +16,9 @@ namespace UniCortex.Editor.Domains.Models
         public int? toInstanceId;
 
         public string button;
-        // Seconds to move from the start to the end.
+        /// <summary>
+        /// Seconds to move from the start to the end.
+        /// </summary>
         public float? duration;
     }
 }

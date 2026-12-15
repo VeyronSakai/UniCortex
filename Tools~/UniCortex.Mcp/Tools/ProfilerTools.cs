@@ -7,15 +7,9 @@ using UniCortex.Core.UseCases;
 
 namespace UniCortex.Mcp.Tools;
 
-/// <summary>
-/// MCP tools that record with the Unity Profiler, summarize what it recorded and change what it records.
-/// </summary>
 [McpServerToolType, UsedImplicitly]
 public class ProfilerTools(ProfilerUseCase profilerUseCase, IAsyncOperationSequencer sequencer)
 {
-    /// <summary>
-    /// Starts recording with the Profiler (start_profiler_recording).
-    /// </summary>
     [McpServerTool(Name = "start_profiler_recording", ReadOnly = false),
      Description("Start recording with the Unity Profiler through the Profiler window (opened if closed), " +
                  "clearing the frames recorded before. Keeps the target selected in the window; " +
@@ -25,9 +19,6 @@ public class ProfilerTools(ProfilerUseCase profilerUseCase, IAsyncOperationSeque
     public ValueTask<CallToolResult> StartProfilerRecordingAsync(CancellationToken cancellationToken)
         => McpToolExecution.ExecuteTextAsync(sequencer, profilerUseCase.StartRecordingAsync, cancellationToken);
 
-    /// <summary>
-    /// Stops recording with the Profiler, optionally saving the frames (stop_profiler_recording).
-    /// </summary>
     [McpServerTool(Name = "stop_profiler_recording", ReadOnly = false),
      Description("Stop recording with the Unity Profiler, optionally saving the recorded frames to a .data file " +
                  "that the Profiler window can load."),
@@ -40,9 +31,6 @@ public class ProfilerTools(ProfilerUseCase profilerUseCase, IAsyncOperationSeque
         => McpToolExecution.ExecuteTextAsync(sequencer,
             ct => profilerUseCase.StopRecordingAsync(savePath, ct), cancellationToken);
 
-    /// <summary>
-    /// Summarizes the recorded frames (get_profiler_summary).
-    /// </summary>
     [McpServerTool(Name = "get_profiler_summary", ReadOnly = true),
      Description("Summarize one thread of the frames the Profiler keeps: CPU time of the whole frame (average, " +
                  "p95, max and the slowest frame), the thread's GC Alloc per frame and markers with the most self " +
@@ -67,9 +55,6 @@ public class ProfilerTools(ProfilerUseCase profilerUseCase, IAsyncOperationSeque
             ct => profilerUseCase.GetSummaryAsync(markerCount, threadName, counters, callStackCount, ct),
             cancellationToken);
 
-    /// <summary>
-    /// Gets what the Profiler records (get_profiler_settings).
-    /// </summary>
     [McpServerTool(Name = "get_profiler_settings", ReadOnly = true),
      Description("Get what the Unity Profiler records: whether it is recording, the target (PlayMode, EditMode " +
                  "or Player), Deep Profile, the kinds of samples recorded with call stacks (Call Stacks), and " +
@@ -79,9 +64,6 @@ public class ProfilerTools(ProfilerUseCase profilerUseCase, IAsyncOperationSeque
     public ValueTask<CallToolResult> GetProfilerSettingsAsync(CancellationToken cancellationToken)
         => McpToolExecution.ExecuteTextAsync(sequencer, profilerUseCase.GetSettingsAsync, cancellationToken);
 
-    /// <summary>
-    /// Changes what the Profiler records (set_profiler_settings).
-    /// </summary>
     [McpServerTool(Name = "set_profiler_settings", ReadOnly = false),
      Description("Change what the Unity Profiler records, for the frames recorded afterwards. Only the " +
                  "arguments given are changed. Changing Deep Profile of the Editor reloads scripts (waits for " +

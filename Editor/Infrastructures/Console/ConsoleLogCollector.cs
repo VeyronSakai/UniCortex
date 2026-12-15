@@ -47,7 +47,7 @@ namespace UniCortex.Editor.Infrastructures
         private static readonly FieldInfo s_callstackStartField =
             s_logEntryType?.GetField("callstackTextStartUTF16");
 
-        // LogMessageFlags bit masks
+        // Bits of LogEntry.mode (LogMessageFlags in the Unity source).
         private const int Error = 1 << 0;
         private const int Assert = 1 << 1;
         private const int Log = 1 << 2;
@@ -62,6 +62,7 @@ namespace UniCortex.Editor.Infrastructures
         private const int ScriptingException = 1 << 17;
         private const int ScriptingAssertion = 1 << 21;
 
+        // Bits of LogEntries.consoleFlags (ConsoleFlags in the Unity source) that show logs, warnings and errors.
         private const int LogLevelLog = 1 << 7;
         private const int LogLevelWarning = 1 << 8;
         private const int LogLevelError = 1 << 9;
@@ -72,6 +73,11 @@ namespace UniCortex.Editor.Infrastructures
         private const int InfoMask = Log | ScriptingLog;
         private const int WarningMask = ScriptingWarning | ScriptCompileWarning | AssetImportWarning;
 
+        /// <summary>
+        /// Reads the entries through the internal LogEntries API, and returns an empty list when it is not found.
+        /// Changes the Console window so that it lists every entry: its flags are set to only the three log levels,
+        /// which turns off the others such as Collapse, and its search text is cleared.
+        /// </summary>
         public List<ConsoleLogEntry> GetLogs(int count, bool includeStackTrace = false,
             bool showLog = true, bool showWarning = true, bool showError = true)
         {

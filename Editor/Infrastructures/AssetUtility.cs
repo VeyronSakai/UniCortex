@@ -5,8 +5,10 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal static class AssetUtility
     {
-        // Creates every missing folder between the project root and the asset, one level at a time,
-        // because AssetDatabase.CreateAsset and friends fail when the parent folder does not exist.
+        /// <summary>
+        /// Creates every missing folder between the project root and the asset, one level at a time,
+        /// because AssetDatabase.CreateAsset and friends fail when the parent folder does not exist.
+        /// </summary>
         public static void EnsureParentFolderExists(string assetPath)
         {
             if (string.IsNullOrEmpty(assetPath))
@@ -55,8 +57,10 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Creates the parent folders, then the asset, and reports a failure as an invalid request
-        // instead of letting UnityException surface as an internal server error.
+        /// <summary>
+        /// Creates the parent folders, then the asset, and reports a failure as an invalid request
+        /// instead of letting UnityException surface as an internal server error.
+        /// </summary>
         public static void CreateAsset(UnityEngine.Object asset, string assetPath)
         {
             EnsureParentFolderExists(assetPath);

@@ -9,7 +9,9 @@ namespace UniCortex.Editor.Domains.Models
     {
         public int index;
 
-        // false when an entry with the same name and size already existed, which is returned instead.
+        /// <summary>
+        /// false when an entry with the same name and size already existed, which is returned instead.
+        /// </summary>
         public bool added;
 
         public AddGameViewSizeResponse(int index, bool added)

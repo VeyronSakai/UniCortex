@@ -20,8 +20,10 @@ namespace UniCortex.Editor.UseCases
             _editorApplication = editorApplication;
         }
 
-        // Returns true when the compilation succeeded and the domain is about to be reloaded,
-        // or false when the compilation failed with errors.
+        /// <summary>
+        /// Returns true when the compilation succeeded and the domain is about to be reloaded,
+        /// or false when the compilation failed with errors.
+        /// </summary>
         public async Task<bool> ExecuteAsync(CancellationToken cancellationToken = default)
         {
             var compilation = await _dispatcher.RunOnMainThreadAsync(() =>

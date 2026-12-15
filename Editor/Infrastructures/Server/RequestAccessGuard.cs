@@ -31,8 +31,10 @@ namespace UniCortex.Editor.Infrastructures
         private readonly IRequestRouter _router;
         private readonly string _token;
 
-        // The nonces of the requests accepted since the server started. The token changes with every start, so a
-        // nonce accepted before cannot be signed with this token anyway.
+        /// <summary>
+        /// The nonces of the requests accepted since the server started. The token changes with every start, so a
+        /// nonce accepted before cannot be signed with this token anyway.
+        /// </summary>
         private readonly HashSet<string> _acceptedNonces = new();
 
         public RequestAccessGuard(IRequestRouter router, string token)

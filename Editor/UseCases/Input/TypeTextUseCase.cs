@@ -5,8 +5,10 @@ using UniCortex.Editor.Domains.Interfaces;
 
 namespace UniCortex.Editor.UseCases
 {
-    // Types the text into the focused text field in one frame.
-    // Completes after the text has been processed, so the next request sees the result.
+    /// <summary>
+    /// Types the text into the focused text field in one frame.
+    /// Completes after the text has been processed, so the next request sees the result.
+    /// </summary>
     internal sealed class TypeTextUseCase
     {
         internal const string TextRequiredMessage = "text is required.";

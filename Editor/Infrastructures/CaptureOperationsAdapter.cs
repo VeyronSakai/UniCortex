@@ -11,12 +11,16 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class CaptureOperationsAdapter : ICaptureOperations
     {
-        // PlayModeView.m_TargetTexture holds the rendered game image at the Game View resolution.
+        /// <summary>
+        /// PlayModeView.m_TargetTexture holds the rendered game image at the Game View resolution.
+        /// </summary>
         private static readonly FieldInfo? s_targetTextureField =
             PlayModeViewUtility.PlayModeViewType
                 ?.GetField("m_TargetTexture", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        // Same color as the safe area highlight of the Simulator view.
+        /// <summary>
+        /// Same color as the safe area highlight of the Simulator view.
+        /// </summary>
         private static readonly Color s_safeAreaColor = new Color(0.95f, 1f, 0f);
         private static readonly Color s_cutoutColor = new Color(1f, 0f, 0f, 0.5f);
 
@@ -146,8 +150,10 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Draws the cutouts filled with translucent red and the outline of the safe area onto the texture.
-        // Both are in screen coordinates (origin at the bottom-left), the same as the texture's pixel coordinates.
+        /// <summary>
+        /// Draws the cutouts filled with translucent red and the outline of the safe area onto the texture.
+        /// Both are in screen coordinates (origin at the bottom-left), the same as the texture's pixel coordinates.
+        /// </summary>
         private static void DrawSafeArea(Texture2D texture, GetScreenSafeAreaResponse safeArea)
         {
             // The screen size may differ slightly from the texture size (e.g. fractional Game View sizes).

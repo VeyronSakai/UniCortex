@@ -20,9 +20,6 @@ namespace UniCortex.Editor.Handlers.Profiler
             _useCase = useCase;
         }
 
-        /// <summary>
-        /// Registers GET /profiler/summary.
-        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Get, ApiRoutes.ProfilerSummary, HandleAsync);

@@ -5,8 +5,10 @@ using UniCortex.Editor.Domains.Interfaces;
 
 namespace UniCortex.Editor.UseCases
 {
-    // Presses the keys together, keeps them pressed for holdDuration seconds, and releases them.
-    // Completes after the release has been processed, so the next request sees the result.
+    /// <summary>
+    /// Presses the keys together, keeps them pressed for holdDuration seconds, and releases them.
+    /// Completes after the release has been processed, so the next request sees the result.
+    /// </summary>
     internal sealed class PressKeyUseCase
     {
         internal const string KeysRequiredMessage = "keys is required.";
@@ -57,14 +59,18 @@ namespace UniCortex.Editor.UseCases
             }
         }
 
-        // Presses the keys and returns the time of the frame.
+        /// <summary>
+        /// Presses the keys and returns the time of the frame.
+        /// </summary>
         private double Press(string[] keys)
         {
             _operations.PressKeys(keys);
             return _time.UnscaledTime;
         }
 
-        // Releases the keys when holdDuration seconds have passed since pressedAt, and returns whether it did.
+        /// <summary>
+        /// Releases the keys when holdDuration seconds have passed since pressedAt, and returns whether it did.
+        /// </summary>
         private bool ReleaseIfHeld(string[] keys, double pressedAt, float holdDuration)
         {
             if (_time.UnscaledTime - pressedAt < holdDuration)

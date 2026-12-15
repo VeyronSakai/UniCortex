@@ -5,6 +5,10 @@ namespace UniCortex.Editor.Domains.Interfaces
 {
     internal interface IEditorSceneManager
     {
+        /// <summary>
+        /// Creates an empty scene in place of the loaded scenes and saves it at scenePath, creating missing folders.
+        /// Returns true; throws ArgumentException when the scene cannot be saved.
+        /// </summary>
         bool CreateScene(string scenePath);
         void OpenScene(string scenePath);
 
@@ -14,19 +18,27 @@ namespace UniCortex.Editor.Domains.Interfaces
         /// </summary>
         GetHierarchyResponse GetHierarchy(int? parentInstanceId, int? depth);
 
-        // Returns the paths of the loaded scenes that have unsaved changes (an empty string for an untitled scene).
+        /// <summary>
+        /// Returns the paths of the loaded scenes that have unsaved changes (an empty string for an untitled scene).
+        /// </summary>
         IReadOnlyList<string> GetDirtyScenePaths();
 
-        // Returns the asset path of the Prefab open in Prefab Mode if it has unsaved changes, or null.
-        // With Auto Save on, the changes are saved as they are made, so it has none.
+        /// <summary>
+        /// Returns the asset path of the Prefab open in Prefab Mode if it has unsaved changes, or null.
+        /// With Auto Save on, the changes are saved as they are made, so it has none.
+        /// </summary>
         string GetDirtyPrefabStagePath();
 
-        // Reloads every loaded scene that has a path and unsaved changes from disk, dropping the changes.
-        // Untitled scenes are left as they are, since they have no saved state to go back to.
+        /// <summary>
+        /// Reloads every loaded scene that has a path and unsaved changes from disk, dropping the changes.
+        /// Untitled scenes are left as they are, since they have no saved state to go back to.
+        /// </summary>
         void DiscardChanges();
 
-        // Saves the active scene to the given path without the save panel, like File > Save As.
-        // The scene then refers to the new path. Fails if another file already exists at the path.
+        /// <summary>
+        /// Saves the active scene to the given path without the save panel, like File &gt; Save As.
+        /// The scene then refers to the new path. Fails if another file already exists at the path.
+        /// </summary>
         void SaveActiveSceneAs(string scenePath);
     }
 }

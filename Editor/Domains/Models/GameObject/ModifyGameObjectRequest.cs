@@ -12,6 +12,11 @@ namespace UniCortex.Editor.Domains.Models
         public int? layer;
         public int? parentInstanceId;
         public int? siblingIndex;
+
+        /// <summary>
+        /// Whether reparenting keeps the world transform. Null means true, as when reparenting in the Hierarchy
+        /// window.
+        /// </summary>
         public bool? worldPositionStays;
     }
 }

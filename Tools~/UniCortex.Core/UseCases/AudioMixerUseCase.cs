@@ -52,9 +52,6 @@ public class AudioMixerUseCase(IUnityEditorClient client)
         return $"Group '{response.path}' added.";
     }
 
-    /// <summary>
-    /// Renames a group.
-    /// </summary>
     public async ValueTask<string> RenameGroupAsync(string assetPath, string group, string newName,
         CancellationToken cancellationToken = default)
     {

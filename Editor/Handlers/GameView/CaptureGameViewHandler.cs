@@ -38,6 +38,9 @@ namespace UniCortex.Editor.Handlers.GameView
             }
         }
 
+        /// <summary>
+        /// Returns null when the value is omitted or is not "true" or "false" (case-insensitive).
+        /// </summary>
         private static bool? ParseBool(string value)
         {
             return bool.TryParse(value, out var parsed) ? parsed : (bool?)null;

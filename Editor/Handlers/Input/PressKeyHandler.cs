@@ -22,7 +22,9 @@ namespace UniCortex.Editor.Handlers.Input
             router.Register(HttpMethodType.Post, ApiRoutes.InputKeyPress, HandleAsync);
         }
 
-        // Non-nullable fields for JsonUtility, which does not support nullable types.
+        /// <summary>
+        /// Non-nullable fields for JsonUtility, which does not support nullable types.
+        /// </summary>
         [Serializable]
         private class RawPressKeyRequest
         {

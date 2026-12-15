@@ -8,7 +8,9 @@ namespace UniCortex.Editor.Domains.Models
         public string path;
         public int instanceId;
 
-        // Game View coordinates (origin at the bottom-left), same as the mouse tools (click_mouse, etc.).
+        /// <summary>
+        /// Game View coordinates (origin at the bottom-left), same as the mouse tools (click_mouse, etc.).
+        /// </summary>
         public ScreenRect rect;
 
         public UIPointerTargetEntry(string path, int instanceId, ScreenRect rect)

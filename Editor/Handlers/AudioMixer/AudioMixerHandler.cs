@@ -18,9 +18,6 @@ namespace UniCortex.Editor.Handlers.AudioMixer
             _useCase = useCase;
         }
 
-        /// <summary>
-        /// Registers GET /audio-mixer.
-        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Get, ApiRoutes.AudioMixer, HandleAsync);

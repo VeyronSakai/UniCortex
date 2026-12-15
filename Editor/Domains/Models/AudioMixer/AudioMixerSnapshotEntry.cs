@@ -8,9 +8,6 @@ namespace UniCortex.Editor.Domains.Models
     [Serializable]
     public class AudioMixerSnapshotEntry
     {
-        /// <summary>
-        /// Snapshot name.
-        /// </summary>
         public string name;
 
         /// <summary>

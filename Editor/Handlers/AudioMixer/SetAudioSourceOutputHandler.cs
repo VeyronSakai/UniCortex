@@ -19,9 +19,6 @@ namespace UniCortex.Editor.Handlers.AudioMixer
             _useCase = useCase;
         }
 
-        /// <summary>
-        /// Registers POST /audio-source/output/set.
-        /// </summary>
         public void Register(IRequestRouter router)
         {
             router.Register(HttpMethodType.Post, ApiRoutes.AudioSourceSetOutput, HandleAsync);

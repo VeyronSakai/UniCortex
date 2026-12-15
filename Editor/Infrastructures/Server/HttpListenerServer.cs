@@ -10,10 +10,12 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class HttpListenerServer : IHttpServer
     {
-        // Upper bound for letting the current request write its response (e.g. 503 after cancellation)
-        // before the listener is closed. The request usually finishes within milliseconds once cancelled;
-        // the timeout only keeps a stuck handler from blocking the domain reload forever. It is generous because
-        // clients resend a request whose response is lost, which could run it twice.
+        /// <summary>
+        /// Upper bound for letting the current request write its response (e.g. 503 after cancellation)
+        /// before the listener is closed. The request usually finishes within milliseconds once cancelled;
+        /// the timeout only keeps a stuck handler from blocking the domain reload forever. It is generous because
+        /// clients resend a request whose response is lost, which could run it twice.
+        /// </summary>
         private static readonly TimeSpan s_currentRequestTaskTimeout = TimeSpan.FromSeconds(10);
 
         /// <summary>
@@ -31,10 +33,12 @@ namespace UniCortex.Editor.Infrastructures
         private HttpListener _listener;
         private CancellationTokenSource _cts;
 
-        // Completes when the handling of the current request (including writing its response) ends.
-        // The listen loop handles one request at a time, so there is at most one such task.
-        // Written by the listen loop and read by Stop() on the main thread, so it is guarded by _gate.
         private readonly object _gate = new();
+        /// <summary>
+        /// Completes when the handling of the current request (including writing its response) ends.
+        /// The listen loop handles one request at a time, so there is at most one such task.
+        /// Written by the listen loop and read by Stop() on the main thread, so it is guarded by _gate.
+        /// </summary>
         private Task _currentRequestTask = Task.CompletedTask;
 
         public HttpListenerServer(IRequestRouter router, int port)

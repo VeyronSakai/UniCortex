@@ -9,13 +9,17 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal static class LoadedScenes
     {
-        // EditorSceneManager.GetDontDestroyOnLoadScene() is internal, so call it through reflection.
-        // If it is missing in a future Unity version, the DontDestroyOnLoad scene is simply skipped.
+        /// <summary>
+        /// EditorSceneManager.GetDontDestroyOnLoadScene() is internal, so call it through reflection.
+        /// If it is missing in a future Unity version, the DontDestroyOnLoad scene is simply skipped.
+        /// </summary>
         private static readonly MethodInfo s_getDontDestroyOnLoadScene = typeof(EditorSceneManager).GetMethod(
             "GetDontDestroyOnLoadScene", BindingFlags.NonPublic | BindingFlags.Static, null, Type.EmptyTypes, null);
 
-        // Returns every loaded scene in Hierarchy window order.
-        // In Play Mode the DontDestroyOnLoad scene is appended when it has any root objects.
+        /// <summary>
+        /// Returns every loaded scene in Hierarchy window order.
+        /// In Play Mode the DontDestroyOnLoad scene is appended when it has any root objects.
+        /// </summary>
         public static List<Scene> Get()
         {
             var scenes = new List<Scene>();

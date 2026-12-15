@@ -24,7 +24,9 @@ namespace UniCortex.Editor.Infrastructures
         private const string ReceiveEffect = "Receive";
         private const string DuckVolumeEffect = "Duck Volume";
 
-        // The range of the pitch slider in the Audio Mixer window (private constants of AudioMixerEffectView).
+        /// <summary>
+        /// The range of the pitch slider in the Audio Mixer window (private constants of AudioMixerEffectView).
+        /// </summary>
         private const float MinPitch = 0.01f;
         private const float MaxPitch = 10f;
 
@@ -459,6 +461,9 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
+        /// <summary>
+        /// Returns the effect type name as Unity spells it, matched ignoring case. Attenuation cannot be added.
+        /// </summary>
         private static string ResolveEffectType(string effect)
         {
             if (string.IsNullOrEmpty(effect))
@@ -674,6 +679,9 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
+        /// <summary>
+        /// Finds a snapshot by name. An empty name means the start snapshot.
+        /// </summary>
         private static AudioMixerSnapshot ResolveSnapshot(AudioMixer mixer, string snapshot, string assetPath)
         {
             if (string.IsNullOrEmpty(snapshot))
@@ -777,7 +785,9 @@ namespace UniCortex.Editor.Infrastructures
             return new AudioMixerExposedParameterEntry(parameter.Name, string.Empty, -1, AudioMixerParameters.Other);
         }
 
-        // Returns the name of the effect's parameter with the GUID, or null.
+        /// <summary>
+        /// Returns the name of the effect's parameter with the GUID, or null.
+        /// </summary>
         private static string FindEffectParameter(Object effect, GUID guid)
         {
             if (AudioMixerControllerReflection.GetMixLevelGuid(effect) == guid)

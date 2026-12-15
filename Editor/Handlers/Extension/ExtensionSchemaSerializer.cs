@@ -6,6 +6,9 @@ namespace UniCortex.Editor.Handlers.Extension
 {
     internal static class ExtensionSchemaSerializer
     {
+        /// <summary>
+        /// Builds the JSON Schema object of the parameters, or returns null when the schema has no properties.
+        /// </summary>
         internal static string? ToJsonSchema(ExtensionSchema? schema)
         {
             if (schema == null || schema.Properties == null || schema.Properties.Length == 0)

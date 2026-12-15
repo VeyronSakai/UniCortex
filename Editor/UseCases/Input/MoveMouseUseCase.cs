@@ -5,7 +5,9 @@ using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Editor.UseCases
 {
-    // Moves the mouse to the position without changing the button state.
+    /// <summary>
+    /// Moves the mouse to the position without changing the button state.
+    /// </summary>
     internal sealed class MoveMouseUseCase
     {
         private readonly IMainThreadDispatcher _dispatcher;

@@ -352,6 +352,9 @@ namespace UniCortex.Editor.Infrastructures
             return s_isConnectionEditor == null || (bool)s_isConnectionEditor.Invoke(null, null);
         }
 
+        /// <summary>
+        /// Returns what the Profiler records, a <see cref="ProfilerTargets"/> value.
+        /// </summary>
         private static string GetTarget()
         {
             if (!IsConnectionEditor())

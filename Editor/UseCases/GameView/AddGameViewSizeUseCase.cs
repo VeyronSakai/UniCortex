@@ -64,6 +64,9 @@ namespace UniCortex.Editor.UseCases
             }
         }
 
+        /// <summary>
+        /// Returns the index of the fixed resolution entry with the name and size, or -1 when there is none.
+        /// </summary>
         private static int FindFixedResolution(GameViewSizeEntry[] sizes, string name, int width, int height)
         {
             foreach (var size in sizes)

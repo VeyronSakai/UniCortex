@@ -2,8 +2,10 @@ using System;
 
 namespace UniCortex.Editor.Domains.Exceptions
 {
-    // Thrown when an operation would leave Prefab Mode while the Prefab has unsaved changes. With Auto Save off,
-    // Unity would ask whether to save them in a dialog that blocks the Editor.
+    /// <summary>
+    /// Thrown when an operation would leave Prefab Mode while the Prefab has unsaved changes. With Auto Save off,
+    /// Unity would ask whether to save them in a dialog that blocks the Editor.
+    /// </summary>
     internal sealed class UnsavedPrefabChangesException : InvalidOperationException
     {
         public UnsavedPrefabChangesException(string operation, string prefabAssetPath)

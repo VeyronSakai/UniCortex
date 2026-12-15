@@ -22,8 +22,10 @@ namespace UniCortex.Editor.Handlers.GameObject
             router.Register(HttpMethodType.Post, ApiRoutes.GameObjectModify, HandleAsync);
         }
 
-        // JsonUtility does not support Nullable<T>, so use a non-nullable helper for deserialization.
-        // Field presence is detected via string matching; this class is only used for value extraction.
+        /// <summary>
+        /// JsonUtility does not support Nullable&lt;T&gt;, so use a non-nullable helper for deserialization.
+        /// Field presence is detected via string matching; this class is only used for value extraction.
+        /// </summary>
         [Serializable]
         private class RawModifyRequest
         {

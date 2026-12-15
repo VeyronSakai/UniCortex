@@ -31,7 +31,9 @@ namespace UniCortex.Editor.Infrastructures
             typeof(IScrollHandler),
         };
 
-        // EventTrigger implements every handler interface, so its registered entries are checked instead.
+        /// <summary>
+        /// EventTrigger implements every handler interface, so its registered entries are checked instead.
+        /// </summary>
         private static readonly HashSet<EventTriggerType> s_pointerEventTriggerTypes = new()
         {
             EventTriggerType.PointerEnter,
@@ -95,8 +97,10 @@ namespace UniCortex.Editor.Infrastructures
             return (center.x, center.y);
         }
 
-        // Collects objects that can be pressed now: active, interactable, handling pointer events,
-        // and hit first by the EventSystem raycast at their center.
+        /// <summary>
+        /// Collects objects that can be pressed now: active, interactable, handling pointer events,
+        /// and hit first by the EventSystem raycast at their center.
+        /// </summary>
         private static void CollectTargets(Transform transform, EventSystem eventSystem,
             List<UIPointerTargetEntry> targets)
         {
@@ -152,7 +156,9 @@ namespace UniCortex.Editor.Infrastructures
             return false;
         }
 
-        // Selectable.IsInteractable() also takes CanvasGroup.interactable into account.
+        /// <summary>
+        /// Selectable.IsInteractable() also takes CanvasGroup.interactable into account.
+        /// </summary>
         private static bool IsInteractable(GameObject gameObject)
         {
             var selectable = gameObject.GetComponent<Selectable>();
@@ -184,9 +190,11 @@ namespace UniCortex.Editor.Infrastructures
             return new ScreenRect(min.x, min.y, max.x - min.x, max.y - min.y);
         }
 
-        // True when a pointer event at the position reaches the target, that is, when the topmost EventSystem
-        // raycast hit there is the target or its child (the EventSystem looks for a handler from the hit object
-        // up through its parents).
+        /// <summary>
+        /// True when a pointer event at the position reaches the target, that is, when the topmost EventSystem
+        /// raycast hit there is the target or its child (the EventSystem looks for a handler from the hit object
+        /// up through its parents).
+        /// </summary>
         private static bool ReceivesPointer(GameObject target, Vector2 position, EventSystem eventSystem)
         {
             using var _ = ListPool<RaycastResult>.Get(out var raycastResults);
@@ -200,7 +208,9 @@ namespace UniCortex.Editor.Infrastructures
             return canvas != null ? canvas.rootCanvas : null;
         }
 
-        // Same camera the Canvas's raycaster uses to convert between world and screen space.
+        /// <summary>
+        /// Same camera the Canvas's raycaster uses to convert between world and screen space.
+        /// </summary>
         private static Camera GetEventCamera(Canvas canvas)
         {
             var raycaster = canvas.GetComponent<BaseRaycaster>();

@@ -9,9 +9,6 @@ namespace UniCortex.Editor.Domains.Models
     [Serializable]
     public class AudioMixerGroupEntry
     {
-        /// <summary>
-        /// Group name.
-        /// </summary>
         public string name;
 
         /// <summary>

@@ -13,8 +13,10 @@ namespace UniCortex.Editor.Infrastructures
     {
         private const string ModifyParentUndoName = "Modify GameObject Parent";
 
-        // Uses the same search as the Hierarchy window's search field (SearchableEditorWindow.SearchMode.All),
-        // which covers every loaded scene, including the DontDestroyOnLoad scene in Play Mode.
+        /// <summary>
+        /// Uses the same search as the Hierarchy window's search field (SearchableEditorWindow.SearchMode.All),
+        /// which covers every loaded scene, including the DontDestroyOnLoad scene in Play Mode.
+        /// </summary>
         private const int HierarchySearchModeAll = 0;
 
         public FindGameObjectsResponse Get(string query, int? parentInstanceId, int? maxResults,
@@ -218,10 +220,12 @@ namespace UniCortex.Editor.Infrastructures
             return new DuplicateGameObjectResponse(clone.name, clone.GetInstanceID());
         }
 
-        // Runs the Editor's own "Duplicate" command (Ctrl+D). Unlike Object.Instantiate, it keeps
-        // prefab instances (including nested ones) linked to their prefab, with their overrides.
-        // It also places the clone right after the source, names it, and registers Undo.
-        // The command works on the selection, so the caller's selection is restored afterwards.
+        /// <summary>
+        /// Runs the Editor's own "Duplicate" command (Ctrl+D). Unlike Object.Instantiate, it keeps
+        /// prefab instances (including nested ones) linked to their prefab, with their overrides.
+        /// It also places the clone right after the source, names it, and registers Undo.
+        /// The command works on the selection, so the caller's selection is restored afterwards.
+        /// </summary>
         private static GameObject DuplicateLikeEditor(GameObject source)
         {
             var previousSelection = Selection.objects;

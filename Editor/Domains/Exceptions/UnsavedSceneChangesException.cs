@@ -4,8 +4,10 @@ using System.Linq;
 
 namespace UniCortex.Editor.Domains.Exceptions
 {
-    // Thrown when an operation would have to save or drop unsaved scene changes.
-    // UniCortex never saves scenes on its own, so the caller has to save or discard them first.
+    /// <summary>
+    /// Thrown when an operation would have to save or drop unsaved scene changes.
+    /// UniCortex never saves scenes on its own, so the caller has to save or discard them first.
+    /// </summary>
     internal sealed class UnsavedSceneChangesException : InvalidOperationException
     {
         public UnsavedSceneChangesException(string operation, IReadOnlyList<string> dirtyScenePaths)

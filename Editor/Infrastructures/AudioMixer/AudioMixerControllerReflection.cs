@@ -603,6 +603,10 @@ namespace UniCortex.Editor.Infrastructures
                    throw NotSupported($"{type.FullName}.{name}");
         }
 
+        /// <summary>
+        /// Invokes the method and rethrows the exception it throws, instead of the TargetInvocationException that
+        /// reflection wraps it in.
+        /// </summary>
         private static object InvokeMethod(MethodInfo method, object target, object[] args)
         {
             try
@@ -616,7 +620,10 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // InvalidOperationException, which the handlers answer with 400, so that the reason reaches the caller.
+        /// <summary>
+        /// The error for a missing internal member: an InvalidOperationException, which the handlers answer with
+        /// 400, so that the reason reaches the caller.
+        /// </summary>
         private static InvalidOperationException NotSupported(string member)
         {
             return new InvalidOperationException(

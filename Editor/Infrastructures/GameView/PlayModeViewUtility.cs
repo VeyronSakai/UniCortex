@@ -5,7 +5,9 @@ using UnityEngine;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Accesses the main Play Mode view (the Game view or the Simulator view) through internal Unity APIs.
+    /// <summary>
+    /// Accesses the main Play Mode view (the Game view or the Simulator view) through internal Unity APIs.
+    /// </summary>
     internal static class PlayModeViewUtility
     {
         public static readonly Type PlayModeViewType =
@@ -19,7 +21,9 @@ namespace UniCortex.Editor.Infrastructures
         private static readonly MethodInfo s_getMainPlayModeView =
             PlayModeViewType?.GetMethod("GetMainPlayModeView", BindingFlags.NonPublic | BindingFlags.Static);
 
-        // Returns the Play Mode view that the game renders to, or null when none is open.
+        /// <summary>
+        /// Returns the Play Mode view that the game renders to, or null when none is open.
+        /// </summary>
         public static EditorWindow GetMainPlayModeView()
         {
             if (s_getMainPlayModeView == null)
@@ -31,7 +35,9 @@ namespace UniCortex.Editor.Infrastructures
             return s_getMainPlayModeView.Invoke(null, null) as EditorWindow;
         }
 
-        // Returns the DeviceSimulatorMain of the Simulator view, which holds the simulated device and screen.
+        /// <summary>
+        /// Returns the DeviceSimulatorMain of the Simulator view, which holds the simulated device and screen.
+        /// </summary>
         public static object GetSimulatorMain(out EditorWindow window)
         {
             window = GetMainPlayModeView();
@@ -56,8 +62,10 @@ namespace UniCortex.Editor.Infrastructures
             return (int)GetMemberValue(GetMemberValue(main, "userInterface"), "Rotation");
         }
 
-        // Returns the simulated screen (ScreenSimulation) after applying pending changes. The Simulator view
-        // applies orientation and resolution changes only when it repaints, so apply them now.
+        /// <summary>
+        /// Returns the simulated screen (ScreenSimulation) after applying pending changes. The Simulator view
+        /// applies orientation and resolution changes only when it repaints, so apply them now.
+        /// </summary>
         public static object GetScreenSimulation(object main)
         {
             var screenSimulation = GetMemberValue(main, "ScreenSimulation");
@@ -68,7 +76,9 @@ namespace UniCortex.Editor.Infrastructures
             return screenSimulation;
         }
 
-        // Returns what the Simulator view draws around the game image: the device frame and its layout.
+        /// <summary>
+        /// Returns what the Simulator view draws around the game image: the device frame and its layout.
+        /// </summary>
         public static DeviceFrame GetDeviceFrame()
         {
             var main = GetSimulatorMain(out _);
@@ -95,6 +105,10 @@ namespace UniCortex.Editor.Infrastructures
                 GetRotation(main));
         }
 
+        /// <summary>
+        /// Reads a property, or a field when there is no property, of any visibility.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Neither is found.</exception>
         public static object GetMemberValue(object target, string name)
         {
             var type = target.GetType();
@@ -113,6 +127,10 @@ namespace UniCortex.Editor.Infrastructures
             throw CreateMemberNotFoundException(type, name);
         }
 
+        /// <summary>
+        /// Sets a property through its setter of any visibility. Fields are not supported.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The property or its setter is not found.</exception>
         public static void SetMemberValue(object target, string name, object value)
         {
             var type = target.GetType();

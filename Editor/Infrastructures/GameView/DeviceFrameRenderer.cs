@@ -2,16 +2,22 @@ using UnityEngine;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Composes a captured game image with the device frame, the way the Simulator view draws them
-    // (see UnityEditor.DeviceSimulation.DeviceView): the game image is placed on the device screen in
-    // portrait layout, the frame is drawn over it, and the whole device is rotated.
+    /// <summary>
+    /// Composes a captured game image with the device frame, the way the Simulator view draws them
+    /// (see UnityEditor.DeviceSimulation.DeviceView): the game image is placed on the device screen in
+    /// portrait layout, the frame is drawn over it, and the whole device is rotated.
+    /// </summary>
     internal static class DeviceFrameRenderer
     {
-        // Frame drawn for devices without a frame image, same as the Simulator view in the light skin.
+        /// <summary>
+        /// Frame drawn for devices without a frame image, same as the Simulator view in the light skin.
+        /// </summary>
         private static readonly Color32 s_proceduralFrameColor = new Color32(100, 100, 100, 255);
         private const int ProceduralFrameThickness = 10;
 
-        // Returns a new texture. The caller is responsible for destroying it.
+        /// <summary>
+        /// Returns a new texture. The caller is responsible for destroying it.
+        /// </summary>
         public static Texture2D Render(Texture2D gameImage, DeviceFrame frame)
         {
             var screen = new Image(gameImage.GetPixels32(), gameImage.width, gameImage.height);
@@ -49,8 +55,10 @@ namespace UniCortex.Editor.Infrastructures
             return texture;
         }
 
-        // The screen image is in the screen orientation. Returns how many clockwise quarter turns bring it to
-        // the device's portrait layout, mirroring the UV mapping of DeviceView.CreateScreenMesh.
+        /// <summary>
+        /// The screen image is in the screen orientation. Returns how many clockwise quarter turns bring it to
+        /// the device's portrait layout, mirroring the UV mapping of DeviceView.CreateScreenMesh.
+        /// </summary>
         private static int GetQuarterTurnsToPortrait(ScreenOrientation orientation)
         {
             switch (orientation)
@@ -86,8 +94,10 @@ namespace UniCortex.Editor.Infrastructures
             return image;
         }
 
-        // Draws the source image scaled to fit the destination rect (nearest neighbor).
-        // The simulated resolution can differ from the native screen resolution of the device.
+        /// <summary>
+        /// Draws the source image scaled to fit the destination rect (nearest neighbor).
+        /// The simulated resolution can differ from the native screen resolution of the device.
+        /// </summary>
         private static void DrawScaled(Image destination, Image source, RectInt rect)
         {
             if (rect.width <= 0 || rect.height <= 0)
@@ -136,8 +146,10 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Reads a texture scaled to the given size. Frame images are usually not readable, so render them
-        // into a temporary render texture and read it back.
+        /// <summary>
+        /// Reads a texture scaled to the given size. Frame images are usually not readable, so render them
+        /// into a temporary render texture and read it back.
+        /// </summary>
         private static Color32[] ReadTexture(Texture source, int width, int height)
         {
             var renderTexture = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
@@ -159,7 +171,9 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Pixels in the layout of Texture2D (rows from the bottom), accessed with a top-left origin.
+        /// <summary>
+        /// Pixels in the layout of Texture2D (rows from the bottom), accessed with a top-left origin.
+        /// </summary>
         private sealed class Image
         {
             public Color32[] Pixels { get; }

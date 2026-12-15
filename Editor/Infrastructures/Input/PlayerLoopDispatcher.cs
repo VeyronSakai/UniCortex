@@ -92,7 +92,9 @@ namespace UniCortex.Editor.Infrastructures
                 ex => tcs.TrySetException(ex)));
         }
 
-        // Called from the system inserted into the player loop.
+        /// <summary>
+        /// Called from the system inserted into the player loop.
+        /// </summary>
         private void OnPlayerLoopUpdate()
         {
             // Run only the requests queued before this update, so that a request queued by a function run here waits
@@ -119,10 +121,12 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Runs at the end of PostLateUpdate, after Canvas layout updates and rendering, so that UI positions and
-        // raycasts match what the Game View shows for the frame. Before rendering, UI changed in the frame is not
-        // laid out yet, and Graphics shown for the first time have no depth, so GraphicRaycaster does not hit them.
-        // The player loop may be replaced (e.g. on entering Play Mode or by user code), so check on every request.
+        /// <summary>
+        /// Runs at the end of PostLateUpdate, after Canvas layout updates and rendering, so that UI positions and
+        /// raycasts match what the Game View shows for the frame. Before rendering, UI changed in the frame is not
+        /// laid out yet, and Graphics shown for the first time have no depth, so GraphicRaycaster does not hit them.
+        /// The player loop may be replaced (e.g. on entering Play Mode or by user code), so check on every request.
+        /// </summary>
         private void EnsureInstalled()
         {
             Action update = OnPlayerLoopUpdate;

@@ -13,8 +13,10 @@ namespace UniCortex.Editor.Domains.Models
         public float inTangent;
         public float outTangent;
 
-        // One of AnimationTangentModes. Empty means Free.
-        // Applied to both sides of the key (left = in side, right = out side).
+        /// <summary>
+        /// One of AnimationTangentModes. Empty means Free.
+        /// Applied to both sides of the key (left = in side, right = out side).
+        /// </summary>
         public string tangentMode;
     }
 }

@@ -14,30 +14,40 @@ using MouseButtonConst = UniCortex.Editor.Domains.Models.MouseButton;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Sends the simulated input to virtual devices instead of the physical ones, so that events from the physical
-    // devices do not overwrite the simulated state (see BlockPhysicalMouse / BlockPhysicalKeyboard).
+    /// <summary>
+    /// Sends the simulated input to virtual devices instead of the physical ones, so that events from the physical
+    /// devices do not overwrite the simulated state (see BlockPhysicalMouse / BlockPhysicalKeyboard).
+    /// </summary>
     internal sealed class InputOperationsAdapter : IInputOperations
     {
-        // Names of the virtual devices. The devices are found by name, because the Input System keeps them over a
-        // domain reload while this adapter is created again.
+        /// <summary>
+        /// Names of the virtual devices. The devices are found by name, because the Input System keeps them over a
+        /// domain reload while this adapter is created again.
+        /// </summary>
         private const string VirtualMouseName = "UniCortexMouse";
         private const string VirtualKeyboardName = "UniCortexKeyboard";
 
-        // EditorGUIUtility.QueueGameViewInputEvent(Event), internal. See QueueGameViewInputEvent.
+        /// <summary>
+        /// EditorGUIUtility.QueueGameViewInputEvent(Event), internal. See QueueGameViewInputEvent.
+        /// </summary>
         private static readonly MethodInfo s_queueGameViewInputEvent = typeof(EditorGUIUtility).GetMethod(
             "QueueGameViewInputEvent", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, null,
             new[] { typeof(Event) }, null);
 
-        // Track queued key/button state ourselves instead of calling InputSystem.Update()
-        // between events. Forcing InputSystem.Update() from an HTTP handler would process
-        // all pending events outside the normal player loop, causing input to be consumed
-        // at unpredictable times and potentially breaking frame-dependent logic such as
-        // wasPressedThisFrame / wasReleasedThisFrame in MonoBehaviour.Update().
+        /// <summary>
+        /// Track queued key/button state ourselves instead of calling InputSystem.Update()
+        /// between events. Forcing InputSystem.Update() from an HTTP handler would process
+        /// all pending events outside the normal player loop, causing input to be consumed
+        /// at unpredictable times and potentially breaking frame-dependent logic such as
+        /// wasPressedThisFrame / wasReleasedThisFrame in MonoBehaviour.Update().
+        /// </summary>
         private readonly HashSet<Key> _pressedKeys = new();
         private readonly HashSet<string> _pressedMouseButtons = new(StringComparer.OrdinalIgnoreCase);
 
-        // Number of operations blocking the physical devices. Changed from any thread with Interlocked.
-        // Not kept over a domain reload, so the physical devices cannot stay blocked after one.
+        /// <summary>
+        /// Number of operations blocking the physical devices. Changed from any thread with Interlocked.
+        /// Not kept over a domain reload, so the physical devices cannot stay blocked after one.
+        /// </summary>
         private int _physicalKeyboardBlockCount;
         private int _physicalMouseBlockCount;
 
@@ -46,7 +56,9 @@ namespace UniCortex.Editor.Infrastructures
             InputSystem.onEvent += OnInputEvent;
         }
 
-        // Registered to EditorApplication.playModeStateChanged by EntryPoint.
+        /// <summary>
+        /// Registered to EditorApplication.playModeStateChanged by EntryPoint.
+        /// </summary>
         internal void OnPlayModeStateChanged(PlayModeStateChange state)
         {
             switch (state)
@@ -188,11 +200,13 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Sends each character in two ways, because text fields do not read it from the Input System:
-        // - An IMGUI KeyDown event with the character, queued to the game through the Game View. uGUI InputField,
-        //   TextMeshPro TMP_InputField and UI Toolkit TextField read characters with Event.PopEvent.
-        // - A TextEvent to the virtual keyboard, for code reading Keyboard.onTextInput.
-        // The two do not reach the same reader, so a character is not typed twice.
+        /// <summary>
+        /// Sends each character in two ways, because text fields do not read it from the Input System:
+        /// - An IMGUI KeyDown event with the character, queued to the game through the Game View. uGUI InputField,
+        ///   TextMeshPro TMP_InputField and UI Toolkit TextField read characters with Event.PopEvent.
+        /// - A TextEvent to the virtual keyboard, for code reading Keyboard.onTextInput.
+        /// The two do not reach the same reader, so a character is not typed twice.
+        /// </summary>
         public void TypeText(string text)
         {
             if (!EditorApplication.isPlaying)
@@ -213,8 +227,10 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // EditorGUIUtility.QueueGameViewInputEvent is internal. The Game View uses it to pass the IMGUI events of
-        // the Editor to the game, where Event.PopEvent returns them.
+        /// <summary>
+        /// EditorGUIUtility.QueueGameViewInputEvent is internal. The Game View uses it to pass the IMGUI events of
+        /// the Editor to the game, where Event.PopEvent returns them.
+        /// </summary>
         private static void QueueGameViewInputEvent(Event evt)
         {
             if (s_queueGameViewInputEvent == null)
@@ -329,16 +345,18 @@ namespace UniCortex.Editor.Infrastructures
             Interlocked.Decrement(ref _physicalMouseBlockCount);
         }
 
-        // Drops the events of the physical devices while they are blocked.
-        //
-        // The Input System calls InputSystem.onEvent listeners for each event before it applies the event to the
-        // device. When a listener marks the event as handled, the Input System skips the event: the state of the
-        // device (e.g. the position and the buttons of the mouse) is not changed, so actions and uGUI never see it.
-        // Without this, an event of the physical mouse such as "at (-799, 252), no button pressed" would move the
-        // simulated pointer and release the simulated button.
-        //
-        // The physical devices are not disabled with InputSystem.DisableDevice, because a disabled device would
-        // stay disabled when a domain reload happens before it is enabled again.
+        /// <summary>
+        /// Drops the events of the physical devices while they are blocked.
+        ///
+        /// The Input System calls InputSystem.onEvent listeners for each event before it applies the event to the
+        /// device. When a listener marks the event as handled, the Input System skips the event: the state of the
+        /// device (e.g. the position and the buttons of the mouse) is not changed, so actions and uGUI never see it.
+        /// Without this, an event of the physical mouse such as "at (-799, 252), no button pressed" would move the
+        /// simulated pointer and release the simulated button.
+        ///
+        /// The physical devices are not disabled with InputSystem.DisableDevice, because a disabled device would
+        /// stay disabled when a domain reload happens before it is enabled again.
+        /// </summary>
         private void OnInputEvent(InputEventPtr eventPtr, InputDevice device)
         {
             // Devices added by code (our virtual devices, and those of the game such as VirtualMouseInput) are
@@ -365,22 +383,26 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        // Whether the event writes to the state of the device, which is what overwrites the simulated state.
-        // The state of a device is a block of memory with a fixed layout (e.g. MouseState: position at bytes 0-7,
-        // buttons at bytes 24-25, ...).
-        // - StateEvent: writes the whole block (e.g. the position and all the buttons of a mouse)
-        // - DeltaStateEvent: writes only a range of the block, given by an offset and the bytes to write
-        //   (e.g. only the position). Both have to be dropped, since either can overwrite the simulated state.
-        // Other events are not about the state (e.g. DeviceRemoveEvent when a device is unplugged, or
-        // DeviceConfigurationEvent when the keyboard layout changes). They are not dropped, because the Input
-        // System would otherwise miss changes of the devices themselves.
+        /// <summary>
+        /// Whether the event writes to the state of the device, which is what overwrites the simulated state.
+        /// The state of a device is a block of memory with a fixed layout (e.g. MouseState: position at bytes 0-7,
+        /// buttons at bytes 24-25, ...).
+        /// - StateEvent: writes the whole block (e.g. the position and all the buttons of a mouse)
+        /// - DeltaStateEvent: writes only a range of the block, given by an offset and the bytes to write
+        ///   (e.g. only the position). Both have to be dropped, since either can overwrite the simulated state.
+        /// Other events are not about the state (e.g. DeviceRemoveEvent when a device is unplugged, or
+        /// DeviceConfigurationEvent when the keyboard layout changes). They are not dropped, because the Input
+        /// System would otherwise miss changes of the devices themselves.
+        /// </summary>
         private static bool IsStateEvent(InputEventPtr eventPtr)
         {
             return eventPtr.IsA<StateEvent>() || eventPtr.IsA<DeltaStateEvent>();
         }
 
-        // Returns the virtual device, adding it when it does not exist yet, and makes it current so that code
-        // reading Mouse.current / Keyboard.current sees the simulated state.
+        /// <summary>
+        /// Returns the virtual device, adding it when it does not exist yet, and makes it current so that code
+        /// reading Mouse.current / Keyboard.current sees the simulated state.
+        /// </summary>
         private static TDevice GetOrAddVirtualDevice<TDevice>(string name) where TDevice : InputDevice
         {
             var device = FindVirtualDevice<TDevice>(name) ?? InputSystem.AddDevice<TDevice>(name);

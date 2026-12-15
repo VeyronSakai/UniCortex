@@ -6,8 +6,10 @@ using UniCortex.Core.UseCases;
 
 namespace UniCortex.Mcp.Tools;
 
-// These tools read the dialogs through the OS window APIs, not the Unity Editor's HTTP server, so they are not
-// serialized with the other tools: they must run while another tool call waits for the blocked Editor.
+/// <summary>
+/// These tools read the dialogs through the OS window APIs, not the Unity Editor's HTTP server, so they are not
+/// serialized with the other tools: they must run while another tool call waits for the blocked Editor.
+/// </summary>
 [McpServerToolType, UsedImplicitly]
 public class EditorDialogTools(EditorDialogUseCase editorDialogUseCase)
 {

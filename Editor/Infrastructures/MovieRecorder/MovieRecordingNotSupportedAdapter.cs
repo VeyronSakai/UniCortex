@@ -4,7 +4,9 @@ using UniCortex.Editor.Domains.Models;
 
 namespace UniCortex.Editor.Infrastructures
 {
-    // Fallback used when the Unity Recorder package (com.unity.recorder) is not installed.
+    /// <summary>
+    /// Fallback used when the Unity Recorder package (com.unity.recorder) is not installed.
+    /// </summary>
     internal sealed class MovieRecordingNotSupportedAdapter : IMovieRecordingOperations
     {
         private const string Message =

@@ -10,7 +10,9 @@ namespace UniCortex.Editor.Domains.Models
         public int? instanceId;
         public string button;
 
-        // Seconds to keep the button pressed before releasing it, e.g. for a long press.
+        /// <summary>
+        /// Seconds to keep the button pressed before releasing it, e.g. for a long press.
+        /// </summary>
         public float? holdDuration;
     }
 }

@@ -10,8 +10,10 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class EditorSceneManagerAdapter : IEditorSceneManager
     {
-        // EditorSceneManager.ReloadScene(Scene) is internal, so call it through reflection. It is what the
-        // "Discard changes" item of the Hierarchy window's scene context menu calls (after its confirmation dialog).
+        /// <summary>
+        /// EditorSceneManager.ReloadScene(Scene) is internal, so call it through reflection. It is what the
+        /// "Discard changes" item of the Hierarchy window's scene context menu calls (after its confirmation dialog).
+        /// </summary>
         private static readonly MethodInfo s_reloadScene = typeof(UnityEditor.SceneManagement.EditorSceneManager)
             .GetMethod("ReloadScene", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(Scene) },
                 null);
