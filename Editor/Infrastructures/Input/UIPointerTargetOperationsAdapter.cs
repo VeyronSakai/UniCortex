@@ -1,7 +1,6 @@
 #if UNICORTEX_UGUI
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
@@ -10,6 +9,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Pool;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace UniCortex.Editor.Infrastructures
@@ -49,6 +49,11 @@ namespace UniCortex.Editor.Infrastructures
             EventTriggerType.Scroll,
         };
 
+        /// <summary>
+        /// The world corners of the rect being measured. Reused by every call, which all run on the main thread.
+        /// </summary>
+        private static readonly Vector3[] s_corners = new Vector3[4];
+
         private readonly IPlayerLoopDispatcher _playerLoopDispatcher;
 
         public UIPointerTargetOperationsAdapter(IPlayerLoopDispatcher playerLoopDispatcher)
@@ -71,12 +76,22 @@ namespace UniCortex.Editor.Infrastructures
         {
             var eventSystem = GetEventSystem();
 
+            // One event data for every raycast of the call: only its position changes.
+            var pointer = new PointerEventData(eventSystem);
             var targets = new List<UIPointerTargetEntry>();
-            foreach (var scene in LoadedScenes.Get())
+            using (ListPool<Scene>.Get(out var scenes))
+            using (ListPool<GameObject>.Get(out var roots))
+            using (ListPool<MonoBehaviour>.Get(out var behaviours))
             {
-                foreach (var root in scene.GetRootGameObjects())
+                LoadedScenes.Get(scenes);
+                for (var i = 0; i < scenes.Count; i++)
                 {
-                    CollectTargets(root.transform, eventSystem, targets);
+                    // Fills the pooled list in place of allocating the array of GetRootGameObjects().
+                    scenes[i].GetRootGameObjects(roots);
+                    for (var j = 0; j < roots.Count; j++)
+                    {
+                        CollectTargets(roots[j].transform, eventSystem, pointer, behaviours, targets);
+                    }
                 }
             }
 
@@ -101,8 +116,8 @@ namespace UniCortex.Editor.Infrastructures
         /// Collects objects that can be pressed now: active, interactable, handling pointer events,
         /// and hit first by the EventSystem raycast at their center.
         /// </summary>
-        private static void CollectTargets(Transform transform, EventSystem eventSystem,
-            List<UIPointerTargetEntry> targets)
+        private static void CollectTargets(Transform transform, EventSystem eventSystem, PointerEventData pointer,
+            List<MonoBehaviour> behaviours, List<UIPointerTargetEntry> targets)
         {
             if (!transform.gameObject.activeInHierarchy)
             {
@@ -110,28 +125,35 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             if (transform is RectTransform rectTransform && GetCanvas(rectTransform) != null
-                                                          && HasPointerEventHandler(transform.gameObject)
+                                                          && HasPointerEventHandler(transform.gameObject, behaviours)
                                                           && IsInteractable(transform.gameObject))
             {
                 var center = GetScreenCenter(rectTransform);
-                if (ReceivesPointer(transform.gameObject, center, eventSystem))
+                if (ReceivesPointer(transform.gameObject, center, eventSystem, pointer))
                 {
                     targets.Add(new UIPointerTargetEntry(HierarchyPath.Of(transform),
                         transform.gameObject.GetInstanceID(), GetScreenRect(rectTransform)));
                 }
             }
 
-            foreach (Transform child in transform)
+            // Iterating a Transform with foreach allocates an enumerator for every GameObject.
+            var childCount = transform.childCount;
+            for (var i = 0; i < childCount; i++)
             {
-                CollectTargets(child, eventSystem, targets);
+                CollectTargets(transform.GetChild(i), eventSystem, pointer, behaviours, targets);
             }
         }
 
-        private static bool HasPointerEventHandler(GameObject gameObject)
+        /// <summary>
+        /// The buffer is refilled with the MonoBehaviours of the GameObject, in place of an array for each one.
+        /// </summary>
+        private static bool HasPointerEventHandler(GameObject gameObject, List<MonoBehaviour> behaviours)
         {
-            foreach (var behaviour in gameObject.GetComponents<MonoBehaviour>())
+            gameObject.GetComponents(behaviours);
+            for (var i = 0; i < behaviours.Count; i++)
             {
                 // Missing scripts are null. Disabled components do not receive events.
+                var behaviour = behaviours[i];
                 if (behaviour == null || !behaviour.enabled)
                 {
                     continue;
@@ -139,7 +161,7 @@ namespace UniCortex.Editor.Infrastructures
 
                 if (behaviour is EventTrigger eventTrigger)
                 {
-                    if (eventTrigger.triggers.Any(entry => s_pointerEventTriggerTypes.Contains(entry.eventID)))
+                    if (HasPointerEntry(eventTrigger))
                     {
                         return true;
                     }
@@ -147,7 +169,34 @@ namespace UniCortex.Editor.Infrastructures
                     continue;
                 }
 
-                if (s_pointerHandlerTypes.Any(type => type.IsInstanceOfType(behaviour)))
+                if (IsPointerHandler(behaviour))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HasPointerEntry(EventTrigger eventTrigger)
+        {
+            var entries = eventTrigger.triggers;
+            for (var i = 0; i < entries.Count; i++)
+            {
+                if (s_pointerEventTriggerTypes.Contains(entries[i].eventID))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsPointerHandler(MonoBehaviour behaviour)
+        {
+            for (var i = 0; i < s_pointerHandlerTypes.Length; i++)
+            {
+                if (s_pointerHandlerTypes[i].IsInstanceOfType(behaviour))
                 {
                     return true;
                 }
@@ -176,13 +225,12 @@ namespace UniCortex.Editor.Infrastructures
         {
             var camera = GetEventCamera(GetCanvas(rectTransform));
 
-            var corners = new Vector3[4];
-            rectTransform.GetWorldCorners(corners);
+            rectTransform.GetWorldCorners(s_corners);
             var min = new Vector2(float.MaxValue, float.MaxValue);
             var max = new Vector2(float.MinValue, float.MinValue);
-            foreach (var corner in corners)
+            for (var i = 0; i < s_corners.Length; i++)
             {
-                var point = RectTransformUtility.WorldToScreenPoint(camera, corner);
+                var point = RectTransformUtility.WorldToScreenPoint(camera, s_corners[i]);
                 min = Vector2.Min(min, point);
                 max = Vector2.Max(max, point);
             }
@@ -195,10 +243,12 @@ namespace UniCortex.Editor.Infrastructures
         /// raycast hit there is the target or its child (the EventSystem looks for a handler from the hit object
         /// up through its parents).
         /// </summary>
-        private static bool ReceivesPointer(GameObject target, Vector2 position, EventSystem eventSystem)
+        private static bool ReceivesPointer(GameObject target, Vector2 position, EventSystem eventSystem,
+            PointerEventData pointer)
         {
             using var _ = ListPool<RaycastResult>.Get(out var raycastResults);
-            eventSystem.RaycastAll(new PointerEventData(eventSystem) { position = position }, raycastResults);
+            pointer.position = position;
+            eventSystem.RaycastAll(pointer, raycastResults);
             return raycastResults.Count > 0 && raycastResults[0].gameObject.transform.IsChildOf(target.transform);
         }
 

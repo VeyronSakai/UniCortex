@@ -108,8 +108,8 @@ namespace UniCortex.Editor.Infrastructures
         {
             var timelineAsset = ResolveTimeline(instanceId, assetPath, out var director);
 
-            var tracks = new List<TimelineTrackEntry>();
             var outputTracks = timelineAsset.GetOutputTracks().ToArray();
+            var tracks = new List<TimelineTrackEntry>(outputTracks.Length);
             for (var i = 0; i < outputTracks.Length; i++)
             {
                 tracks.Add(CreateTrackEntry(outputTracks[i], i, director));

@@ -49,8 +49,11 @@ namespace UniCortex.Editor.Infrastructures
         public void SavePendingResults(IReadOnlyList<TestResultItem> results)
         {
             var entries = new List<TestResultEntry>(results.Count);
-            foreach (var item in results)
+
+            // By index: foreach over the interface would allocate an enumerator.
+            for (var i = 0; i < results.Count; i++)
             {
+                var item = results[i];
                 entries.Add(new TestResultEntry(item.Name, item.Status, item.Duration, item.Message));
             }
 

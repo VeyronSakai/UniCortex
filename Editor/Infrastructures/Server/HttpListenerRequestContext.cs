@@ -10,6 +10,12 @@ namespace UniCortex.Editor.Infrastructures
 {
     internal sealed class HttpListenerRequestContext : IRequestContext
     {
+        /// <summary>
+        /// The body of a request without one, such as every GET: reading the empty stream would allocate the
+        /// buffers of a StreamReader (about 5 KB) for nothing.
+        /// </summary>
+        private static readonly Task<string> s_emptyBody = Task.FromResult(string.Empty);
+
         private readonly HttpListenerContext _context;
         private Task<string> _body;
         private Func<int, byte[], string> _computeSignature;
@@ -42,7 +48,7 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         public Task<string> ReadBodyAsync()
         {
-            return _body ??= ReadBodyFromStreamAsync();
+            return _body ??= _context.Request.HasEntityBody ? ReadBodyFromStreamAsync() : s_emptyBody;
         }
 
         public async Task WriteResponseAsync(int statusCode, string json)

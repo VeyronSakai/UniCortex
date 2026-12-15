@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -144,6 +145,45 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Assert
             var ex = Assert.Throws<ArgumentException>(() => task.GetAwaiter().GetResult());
             Assert.AreEqual("failed", ex.Message);
+        }
+
+        [Test]
+        public void PlayerLoopUpdate_DoesNotKeepResults_WhileTheTokenLives()
+        {
+            // Arrange
+            const int runCount = 20;
+            var playerLoop = new SpyPlayerLoop();
+            var dispatcher = CreateDispatcher(playerLoop);
+            using var cts = new CancellationTokenSource();
+            var results = new List<WeakReference>(runCount);
+
+            // Act
+            for (var i = 0; i < runCount; i++)
+            {
+                results.Add(RunAndForgetResult(dispatcher, playerLoop, cts.Token));
+            }
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            // Assert
+            // The token of the HTTP server lives until the domain reloads, so a result still reachable from it would
+            // stay until then. Mono's collector is conservative and may keep a few, but not all of them.
+            Assert.Less(results.FindAll(result => result.IsAlive).Count, runCount / 2);
+        }
+
+        /// <summary>
+        /// Runs a function through the dispatcher and returns only a weak reference to what it returned.
+        /// Not inlined, so that no local of the test keeps the result reachable.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference RunAndForgetResult(PlayerLoopDispatcher dispatcher, SpyPlayerLoop playerLoop,
+            CancellationToken token)
+        {
+            var task = dispatcher.RunAsync(() => new byte[1024], token);
+            playerLoop.Update();
+            return new WeakReference(task.GetAwaiter().GetResult());
         }
 
         [Test]

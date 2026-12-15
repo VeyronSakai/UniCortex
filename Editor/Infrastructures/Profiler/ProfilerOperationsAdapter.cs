@@ -519,8 +519,10 @@ namespace UniCortex.Editor.Infrastructures
 
             private void AddCounterValues(RawFrameDataView mainThread, int frameIndex)
             {
-                foreach (var name in _counterNames)
+                // By index: foreach over the interface would allocate an enumerator for every frame.
+                for (var i = 0; i < _counterNames.Count; i++)
                 {
+                    var name = _counterNames[i];
                     var markerId = mainThread.GetMarkerId(name);
                     if (markerId == FrameDataView.invalidMarkerId || !mainThread.HasCounterValue(markerId))
                     {

@@ -63,16 +63,25 @@ namespace UniCortex.Editor.Infrastructures
             var groups = CollectGroups(mixer);
             var snapshots = AudioMixerControllerReflection.GetSnapshots(mixer);
 
-            var groupEntries = groups.Select(g => DescribeGroup(mixer, g, groups, snapshots)).ToList();
+            var groupEntries = new List<AudioMixerGroupEntry>(groups.Count);
+            for (var i = 0; i < groups.Count; i++)
+            {
+                groupEntries.Add(DescribeGroup(mixer, groups[i], groups, snapshots));
+            }
 
             var startSnapshot = AudioMixerControllerReflection.GetStartSnapshot(mixer);
-            var snapshotEntries = snapshots
-                .Select(s => new AudioMixerSnapshotEntry(s.name, s == startSnapshot))
-                .ToList();
+            var snapshotEntries = new List<AudioMixerSnapshotEntry>(snapshots.Length);
+            for (var i = 0; i < snapshots.Length; i++)
+            {
+                snapshotEntries.Add(new AudioMixerSnapshotEntry(snapshots[i].name, snapshots[i] == startSnapshot));
+            }
 
-            var parameterEntries = AudioMixerControllerReflection.GetExposedParameters(mixer)
-                .Select(p => DescribeExposedParameter(p, groups))
-                .ToList();
+            var parameters = AudioMixerControllerReflection.GetExposedParameters(mixer);
+            var parameterEntries = new List<AudioMixerExposedParameterEntry>(parameters.Count);
+            for (var i = 0; i < parameters.Count; i++)
+            {
+                parameterEntries.Add(DescribeExposedParameter(parameters[i], groups));
+            }
 
             return new GetAudioMixerResponse(groupEntries, snapshotEntries, parameterEntries);
         }
@@ -704,15 +713,22 @@ namespace UniCortex.Editor.Infrastructures
         private static AudioMixerGroupEntry DescribeGroup(AudioMixer mixer, GroupWithPath group,
             List<GroupWithPath> groups, AudioMixerSnapshot[] snapshots)
         {
-            var volume = snapshots
-                .Select(s => AudioMixerControllerReflection.GetVolume(mixer, group.Group, s))
-                .ToArray();
-            var pitch = snapshots
-                .Select(s => AudioMixerControllerReflection.GetPitch(mixer, group.Group, s))
-                .ToArray();
-            var effects = AudioMixerControllerReflection.GetEffects(group.Group)
-                .Select((effect, index) => DescribeEffect(mixer, effect, index, groups, snapshots))
-                .ToList();
+            // One value for each snapshot.
+            var volume = new float[snapshots.Length];
+            var pitch = new float[snapshots.Length];
+            for (var i = 0; i < snapshots.Length; i++)
+            {
+                volume[i] = AudioMixerControllerReflection.GetVolume(mixer, group.Group, snapshots[i]);
+                pitch[i] = AudioMixerControllerReflection.GetPitch(mixer, group.Group, snapshots[i]);
+            }
+
+            var groupEffects = AudioMixerControllerReflection.GetEffects(group.Group);
+            var effects = new List<AudioMixerEffectEntry>(groupEffects.Length);
+            for (var i = 0; i < groupEffects.Length; i++)
+            {
+                effects.Add(DescribeEffect(mixer, groupEffects[i], i, groups, snapshots));
+            }
+
             return new AudioMixerGroupEntry(group.Group.name, group.Path, volume, pitch, effects);
         }
 
@@ -720,17 +736,33 @@ namespace UniCortex.Editor.Infrastructures
             List<GroupWithPath> groups, AudioMixerSnapshot[] snapshots)
         {
             var effectName = AudioMixerControllerReflection.GetEffectName(effect);
-            var parameters = AudioMixerControllerReflection.GetEffectParameterDefinitions(effectName)
-                .Select(d => new AudioMixerEffectParameterEntry(d.Name,
-                    snapshots.Select(s =>
-                        AudioMixerControllerReflection.GetEffectParameterValue(mixer, effect, s, d.Name)).ToArray(),
-                    d.Min, d.Max, d.Units, d.DisplayScale))
-                .ToList();
+            var definitions = AudioMixerControllerReflection.GetEffectParameterDefinitions(effectName);
+
+            // One more than the definitions, for the mix level.
+            var parameters = new List<AudioMixerEffectParameterEntry>(definitions.Count + 1);
+            for (var i = 0; i < definitions.Count; i++)
+            {
+                var definition = definitions[i];
+                var values = new float[snapshots.Length];
+                for (var j = 0; j < snapshots.Length; j++)
+                {
+                    values[j] = AudioMixerControllerReflection.GetEffectParameterValue(mixer, effect, snapshots[j],
+                        definition.Name);
+                }
+
+                parameters.Add(new AudioMixerEffectParameterEntry(definition.Name, values, definition.Min,
+                    definition.Max, definition.Units, definition.DisplayScale));
+            }
 
             if (HasMixLevel(effect, effectName))
             {
-                parameters.Add(new AudioMixerEffectParameterEntry(AudioMixerParameters.Mix,
-                    snapshots.Select(s => AudioMixerControllerReflection.GetMixLevel(mixer, effect, s)).ToArray(),
+                var mixLevels = new float[snapshots.Length];
+                for (var i = 0; i < snapshots.Length; i++)
+                {
+                    mixLevels[i] = AudioMixerControllerReflection.GetMixLevel(mixer, effect, snapshots[i]);
+                }
+
+                parameters.Add(new AudioMixerEffectParameterEntry(AudioMixerParameters.Mix, mixLevels,
                     AudioMixerControllerReflection.GetMinVolume(), AudioMixerControllerReflection.GetMaxMixLevel(),
                     "dB", 1f));
             }

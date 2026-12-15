@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UniCortex.Editor.Domains.Interfaces;
 using UniCortex.Editor.Domains.Models;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace UniCortex.Editor.Infrastructures
 {
@@ -87,23 +87,43 @@ namespace UniCortex.Editor.Infrastructures
                     $"Component type '{componentType}' not found in assembly '{assemblyName}'.");
             }
 
-            var components = go.GetComponents<Component>()
-                .Where(c => c != null && c.GetType() == type)
-                .ToArray();
-
-            if (components.Length == 0)
+            using (ListPool<Component>.Get(out var components))
             {
-                throw new ArgumentException(
-                    $"Component '{componentType}' not found on GameObject {instanceId}.");
-            }
+                go.GetComponents(components);
 
-            if (componentIndex < 0 || componentIndex >= components.Length)
-            {
-                throw new ArgumentException(
-                    $"componentIndex {componentIndex} out of range. Found {components.Length} component(s) of type '{componentType}'.");
-            }
+                // The components of the type, in order: the one at componentIndex is returned, the rest are counted.
+                Component found = null;
+                var count = 0;
+                for (var i = 0; i < components.Count; i++)
+                {
+                    var component = components[i];
+                    if (component == null || component.GetType() != type)
+                    {
+                        continue;
+                    }
 
-            return components[componentIndex];
+                    if (count == componentIndex)
+                    {
+                        found = component;
+                    }
+
+                    count++;
+                }
+
+                if (count == 0)
+                {
+                    throw new ArgumentException(
+                        $"Component '{componentType}' not found on GameObject {instanceId}.");
+                }
+
+                if (found == null)
+                {
+                    throw new ArgumentException(
+                        $"componentIndex {componentIndex} out of range. Found {count} component(s) of type '{componentType}'.");
+                }
+
+                return found;
+            }
         }
     }
 }

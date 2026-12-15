@@ -98,7 +98,19 @@ Unity APIs can only be called from the main thread. Since `HttpListener` callbac
 3. On the main thread (`EditorApplication.update`), dequeue → run `func()` → `tcs.SetResult()`
 4. The HTTP thread awaits completion → returns the response
 
+A request is canceled through the server's token, which lives until the server stops (at the next domain reload). The callback that each request registers on the token is released once the request has run: left registered, it would keep the task and its result (e.g. the PNG of a capture) until the reload. `PlayerLoopDispatcher` does the same.
+
 Some operations must run inside the player loop in Play Mode, because APIs such as `Screen.width` / `Screen.height` return Game View values only there (from `EditorApplication.update` they return the size of another view). For these, `PlayerLoopDispatcher` (`IPlayerLoopDispatcher`) inserts a system at the end of the `PostLateUpdate` phase (after Canvas layout updates and rendering, so that UI positions and raycasts match the frame shown in the Game View) through `IPlayerLoop` (implemented by `PlayerLoopAdapter`, so that tests do not change the real player loop) and runs queued functions there. It is called on the main thread (through `MainThreadDispatcher`) and returns a `Task` that completes in the next frame. It takes a `Func<T>` (the task returns its result) or an `Action`. Each update runs only the requests queued before it, so a request queued during an update runs in the next frame. It fails immediately outside Play Mode and while the Editor is paused (the player loop does not run then), and fails pending requests when Play Mode exits. `EntryPoint` creates it and subscribes it to `EditorApplication.playModeStateChanged`.
+
+### Allocations in the Editor
+
+Code on the main thread that runs once for every GameObject, component, Console row or Profiler sample keeps its garbage small, since a scene can hold tens of thousands of them and the garbage is collected on the Editor's main thread:
+
+- A list that does not leave the method comes from `UnityEngine.Pool` (`ListPool<T>`, `HashSetPool<T>`) and is filled by the Unity API that takes a list (`Scene.GetRootGameObjects(List<GameObject>)`, `GameObject.GetComponents(List<T>)`) in place of the one that returns a new array. The pools are not thread-safe, so they are used on the main thread only (not in `GET /csharp/references`, which is answered on the server's thread)
+- A list that is returned in a response is created with its capacity when the number of entries is known
+- A loop over a `Transform`, an `Array` or an interface such as `IReadOnlyList<T>` uses `for` with an index: `foreach` allocates an enumerator for them. `foreach` over a `List<T>`, an array or a `Dictionary<TKey, TValue>` allocates nothing and stays
+- LINQ and lambdas that capture a variable are avoided there; they stay where they run once for a request (e.g. to build an error message)
+- A value that is the same for many entries is read once (the name of the scene of consecutive search results, the name of a `SerializedPropertyType`, the assembly name of consecutive curve bindings)
 
 ---
 
@@ -973,6 +985,8 @@ Response:
 - `type`: one of `Log`, `Warning`, `Error`
 - `stackTrace`: empty unless stack traces were asked for. The MCP server and the CLI leave it out of the entries where it is empty
 
+The entries are read from the last row of the Console backwards with the internal `LogEntries.GetEntryInternal`, which copies the whole message of a row with its stack trace (a few KB). When a level is left out (e.g. only errors are asked for), the mode of each row is read first with `LogEntries.GetLinesAndModeFromEntryInternal`, which the Console window draws its rows with, and the rows of the levels left out are skipped without copying their messages. If that method is missing, every row is read with `GetEntryInternal` as before.
+
 #### POST `/console/clear`
 Clears the Unity Console logs. `LogEntries.Clear()`
 
@@ -1826,6 +1840,8 @@ The code runs like any other request: once at a time, on the main thread, in Edi
 #### GET `/csharp/references`
 
 Returns the files of the assemblies loaded in the Editor (`AppDomain.GetAssemblies()`), one per assembly name, without dynamic assemblies and assemblies loaded from bytes (e.g. by earlier `/csharp/execute` requests).
+
+`CSharpScriptOperationsAdapter` keeps the assemblies that it has examined and the files found for them: assemblies are only added to a domain, and each `/csharp/execute` adds one, so a request examines only the assemblies loaded since the last one (reading the name and the location of every assembly again allocated about 440 KB a request). Whether a file exists is therefore checked once, when its assembly is first seen; Core skips files that no longer exist.
 
 Unlike the other endpoints, it is answered on the server's thread, not on the main thread: listing the loaded assemblies calls no Unity API, and a request that waits for the main thread waits for the Editor's next update, which comes only about five times a second while the Editor is in the background in Edit Mode. Every `/csharp/execute` follows this request, so that wait would be paid twice for each code that is run.
 

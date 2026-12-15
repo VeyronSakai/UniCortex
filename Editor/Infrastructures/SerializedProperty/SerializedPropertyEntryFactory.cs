@@ -2,11 +2,18 @@ using System.Collections.Generic;
 using UniCortex.Editor.Domains.Models;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace UniCortex.Editor.Infrastructures
 {
     internal static class SerializedPropertyEntryFactory
     {
+        /// <summary>
+        /// The names of the property types listed so far, by their value: Enum.ToString() allocates the name on
+        /// every call, and an object has many properties of the same few types. Main thread only.
+        /// </summary>
+        private static readonly Dictionary<int, string> s_propertyTypeNames = new Dictionary<int, string>();
+
         /// <summary>
         /// Creates the entry of the property, naming the target of an object reference in its reference.
         /// </summary>
@@ -14,7 +21,7 @@ namespace UniCortex.Editor.Infrastructures
         {
             return new SerializedPropertyEntry(
                 property.propertyPath,
-                property.propertyType.ToString(),
+                GetTypeName(property.propertyType),
                 SerializedPropertyValueConverter.ToValueString(property),
                 ToReferenceString(property));
         }
@@ -28,15 +35,28 @@ namespace UniCortex.Editor.Infrastructures
         {
             var entries = new List<SerializedPropertyEntry>();
             var iterator = serializedObject.GetIterator();
-            var listedManagedReferences = new HashSet<long>();
-            var enterChildren = true;
-            while (iterator.NextVisible(enterChildren))
+            using (HashSetPool<long>.Get(out var listedManagedReferences))
             {
-                entries.Add(Create(iterator));
-                enterChildren = ShouldListChildren(iterator, depth, listedManagedReferences);
+                var enterChildren = true;
+                while (iterator.NextVisible(enterChildren))
+                {
+                    entries.Add(Create(iterator));
+                    enterChildren = ShouldListChildren(iterator, depth, listedManagedReferences);
+                }
             }
 
             return entries;
+        }
+
+        private static string GetTypeName(SerializedPropertyType type)
+        {
+            if (!s_propertyTypeNames.TryGetValue((int)type, out var name))
+            {
+                name = type.ToString();
+                s_propertyTypeNames.Add((int)type, name);
+            }
+
+            return name;
         }
 
         /// <summary>

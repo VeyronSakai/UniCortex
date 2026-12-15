@@ -120,8 +120,7 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         public static AudioMixerGroup[] GetChildren(AudioMixerGroup group)
         {
-            var children = (Array)GetProperty(group, "children");
-            return children == null ? Array.Empty<AudioMixerGroup>() : children.Cast<AudioMixerGroup>().ToArray();
+            return CopyAs<AudioMixerGroup>((Array)GetProperty(group, "children"));
         }
 
         /// <summary>
@@ -129,10 +128,7 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         public static AudioMixerSnapshot[] GetSnapshots(AudioMixer mixer)
         {
-            var snapshots = (Array)GetProperty(mixer, "snapshots");
-            return snapshots == null
-                ? Array.Empty<AudioMixerSnapshot>()
-                : snapshots.Cast<AudioMixerSnapshot>().ToArray();
+            return CopyAs<AudioMixerSnapshot>((Array)GetProperty(mixer, "snapshots"));
         }
 
         /// <summary>
@@ -235,8 +231,22 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         public static Object[] GetEffects(AudioMixerGroup group)
         {
-            var effects = (Array)GetProperty(group, "effects");
-            return effects == null ? Array.Empty<Object>() : effects.Cast<Object>().ToArray();
+            return CopyAs<Object>((Array)GetProperty(group, "effects"));
+        }
+
+        /// <summary>
+        /// Copies an array of an internal element type into one of its public base type T. Empty for null.
+        /// </summary>
+        private static T[] CopyAs<T>(Array source) where T : Object
+        {
+            if (source == null || source.Length == 0)
+            {
+                return Array.Empty<T>();
+            }
+
+            var result = new T[source.Length];
+            Array.Copy(source, result, source.Length);
+            return result;
         }
 
         /// <summary>
@@ -379,11 +389,12 @@ namespace UniCortex.Editor.Infrastructures
         {
             var definitions = (Array)InvokeStatic(GetEditorType(EffectDefinitionsTypeName), "GetEffectParameters",
                 effectName);
-            var result = new List<EffectParameterDefinition>();
             if (definitions == null || definitions.Length == 0)
             {
-                return result;
+                return new List<EffectParameterDefinition>(0);
             }
+
+            var result = new List<EffectParameterDefinition>(definitions.Length);
 
             var type = definitions.GetType().GetElementType();
             var nameField = GetField(type, "name");
@@ -391,8 +402,10 @@ namespace UniCortex.Editor.Infrastructures
             var displayScaleField = GetField(type, "displayScale");
             var minField = GetField(type, "minRange");
             var maxField = GetField(type, "maxRange");
-            foreach (var definition in definitions)
+            // By index: foreach over Array would allocate an enumerator.
+            for (var i = 0; i < definitions.Length; i++)
             {
+                var definition = definitions.GetValue(i);
                 result.Add(new EffectParameterDefinition((string)nameField.GetValue(definition),
                     (string)unitsField.GetValue(definition), (float)displayScaleField.GetValue(definition),
                     (float)minField.GetValue(definition), (float)maxField.GetValue(definition)));
@@ -506,14 +519,17 @@ namespace UniCortex.Editor.Infrastructures
         {
             var (guidField, nameField) = GetExposedParameterFields();
             var parameters = (Array)GetProperty(mixer, "exposedParameters");
-            var result = new List<ExposedParameter>();
             if (parameters == null)
             {
-                return result;
+                return new List<ExposedParameter>(0);
             }
 
-            foreach (var parameter in parameters)
+            var result = new List<ExposedParameter>(parameters.Length);
+
+            // By index: foreach over Array would allocate an enumerator.
+            for (var i = 0; i < parameters.Length; i++)
             {
+                var parameter = parameters.GetValue(i);
                 result.Add(new ExposedParameter((GUID)guidField.GetValue(parameter),
                     (string)nameField.GetValue(parameter)));
             }
