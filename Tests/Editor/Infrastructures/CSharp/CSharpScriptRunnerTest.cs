@@ -16,9 +16,12 @@ namespace UniCortex.Editor.Tests.Infrastructures
         [TearDown]
         public void TearDown()
         {
-            foreach (var gameObject in Object.FindObjectsOfType<GameObject>().Where(go => go.name == GameObjectName))
+            foreach (var gameObject in Object.FindObjectsOfType<GameObject>())
             {
-                Object.DestroyImmediate(gameObject);
+                if (gameObject.name == GameObjectName)
+                {
+                    Object.DestroyImmediate(gameObject);
+                }
             }
         }
 

@@ -17,6 +17,8 @@ internal static class ToolSchemaCompactor
             return;
         }
 
+        // foreach allocates an enumerator here, once at startup: the collection has no index, and its ToArray
+        // and CopyTo would allocate an array in its place.
         foreach (var tool in options.ToolCollection)
         {
             tool.ProtocolTool.InputSchema = ToolInputSchema.Compact(tool.ProtocolTool.InputSchema);

@@ -32,9 +32,10 @@ public static class ToolInputSchema
                 CompactObject(obj);
                 break;
             case JsonArray array:
-                foreach (var item in array)
+                // By index: the enumerator of JsonArray is a class, so foreach would allocate it.
+                for (var i = 0; i < array.Count; i++)
                 {
-                    CompactNode(item);
+                    CompactNode(array[i]);
                 }
 
                 break;

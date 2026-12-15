@@ -24,7 +24,7 @@ namespace UniCortex.Editor.Handlers.Extension
         private Task HandleListAsync(IRequestContext context, CancellationToken cancellationToken)
         {
             var items = new List<ExtensionInfo>(_registry.Handlers.Count);
-            foreach (var handler in _registry.Handlers.Values)
+            foreach (var handler in _registry.Handlers)
             {
                 try
                 {

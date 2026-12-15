@@ -46,9 +46,12 @@ public static class JsonOptions
             return;
         }
 
-        foreach (var property in typeInfo.Properties)
+        // By index: Properties is an interface (IList<T>), so foreach would allocate an enumerator.
+        var properties = typeInfo.Properties;
+        for (var i = 0; i < properties.Count; i++)
         {
-            if (fieldNames.Contains(property.Name))
+            var property = properties[i];
+            if (Array.IndexOf(fieldNames, property.Name) >= 0)
             {
                 property.ShouldSerialize = (_, value) => !IsEmpty(value);
             }

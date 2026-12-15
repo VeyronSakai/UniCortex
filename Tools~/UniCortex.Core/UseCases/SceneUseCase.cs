@@ -74,8 +74,11 @@ public class SceneUseCase(IUnityEditorClient client)
             return;
         }
 
-        foreach (var property in typeInfo.Properties)
+        // By index: Properties is an interface (IList<T>), so foreach would allocate an enumerator.
+        var properties = typeInfo.Properties;
+        for (var i = 0; i < properties.Count; i++)
         {
+            var property = properties[i];
             if (property.Name == nameof(GameObjectNode.childCount))
             {
                 property.ShouldSerialize = (node, _) =>

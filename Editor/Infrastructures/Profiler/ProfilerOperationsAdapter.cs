@@ -307,17 +307,24 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             // A window can lack a module of another window, such as one added later.
-            foreach (var module in modules.Where(module => names.Contains(module.DisplayName)))
+            for (var i = 0; i < modules.Length; i++)
             {
-                s_setProfilerModuleActiveState.Invoke(window, new object[] { module, active });
+                var module = modules[i];
+                if (names.Contains(module.DisplayName))
+                {
+                    s_setProfilerModuleActiveState.Invoke(window, new object[] { module, active });
+                }
             }
         }
 
         private static ProfilerMemoryRecordMode ToMemoryRecordMode(IReadOnlyList<string> callStacks)
         {
             var mode = ProfilerMemoryRecordMode.None;
-            foreach (var name in callStacks)
+
+            // By index: foreach over the interface would allocate an enumerator.
+            for (var i = 0; i < callStacks.Count; i++)
             {
+                var name = callStacks[i];
                 var index = Array.FindIndex(s_callStackKinds, kind => kind.Name == name);
                 if (index < 0)
                 {

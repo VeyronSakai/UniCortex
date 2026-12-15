@@ -20,14 +20,17 @@ internal sealed class CSharpScriptReferenceCache
     /// they were read (a recompiled script assembly keeps its path). References to files that are no longer asked
     /// for are dropped, so that the cache holds no more than the last set of files.
     /// </summary>
-    public List<MetadataReference> Get(IEnumerable<string> paths)
+    public List<MetadataReference> Get(IReadOnlyList<string> paths)
     {
         lock (_gate)
         {
-            var entries = new Dictionary<string, Entry>();
-            var references = new List<MetadataReference>();
-            foreach (var path in paths)
+            var entries = new Dictionary<string, Entry>(paths.Count);
+            var references = new List<MetadataReference>(paths.Count);
+
+            // By index: foreach over the interface would allocate an enumerator.
+            for (var i = 0; i < paths.Count; i++)
             {
+                var path = paths[i];
                 var file = new FileInfo(path);
                 if (!file.Exists || entries.ContainsKey(path))
                 {

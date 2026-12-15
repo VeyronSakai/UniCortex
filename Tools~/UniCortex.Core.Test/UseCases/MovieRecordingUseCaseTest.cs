@@ -131,10 +131,14 @@ public class MovieRecordingUseCaseTest
     {
         var list = await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
         // Remove only Movie recorders in descending index order to keep indices stable.
-        var movieRecorders = list.recorders.Where(r => r.type == "Movie").OrderByDescending(r => r.index);
-        foreach (var entry in movieRecorders)
+        var recorders = list.recorders;
+        Array.Sort(recorders, (a, b) => b.index.CompareTo(a.index));
+        foreach (var entry in recorders)
         {
-            await _fixture.MovieRecordingUseCase.RemoveAsync(entry.index, CancellationToken.None);
+            if (entry.type == "Movie")
+            {
+                await _fixture.MovieRecordingUseCase.RemoveAsync(entry.index, CancellationToken.None);
+            }
         }
     }
 

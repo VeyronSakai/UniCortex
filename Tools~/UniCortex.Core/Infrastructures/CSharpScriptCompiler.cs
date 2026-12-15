@@ -39,7 +39,7 @@ public static class CSharpScriptCompiler
     /// Using directives added to the code without "using" and ";", e.g. "System" or "Object = UnityEngine.Object".
     /// An alias that the code declares itself replaces the implicit one.
     /// </param>
-    public static CSharpScriptCompilation Compile(string code, IEnumerable<string> referencePaths,
+    public static CSharpScriptCompilation Compile(string code, IReadOnlyList<string> referencePaths,
         IEnumerable<string> implicitUsings)
     {
         var source = BuildSource(code, implicitUsings);
