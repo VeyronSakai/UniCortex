@@ -82,10 +82,12 @@ public class SceneUseCaseTest
             // Assert
             // childCount is written only where depth left children out, so a full tree has none.
             Assert.That(fullJson, Does.Not.Contain("childCount"));
+            // children is written only for the GameObjects that have some listed.
+            Assert.That(fullJson, Does.Not.Contain("\"children\":[]"));
 
             var rootNode = JsonSerializer.Deserialize<GetHierarchyResponse>(rootsJson, s_jsonOptions)!
                 .scenes[0].gameObjects.Single(g => g.instanceId == root.instanceId);
-            Assert.That(rootNode.children, Is.Empty);
+            Assert.That(rootNode.children, Is.Null);
             Assert.That(rootNode.childCount, Is.EqualTo(1));
 
             var subtree = JsonSerializer.Deserialize<GetHierarchyResponse>(subtreeJson, s_jsonOptions)!;
@@ -93,7 +95,7 @@ public class SceneUseCaseTest
             Assert.That(subtree.scenes[0].scenePath, Is.EqualTo(TestScenePath));
             var childNode = subtree.scenes[0].gameObjects.Single();
             Assert.That(childNode.instanceId, Is.EqualTo(child.instanceId));
-            Assert.That(childNode.children, Is.Empty);
+            Assert.That(childNode.children, Is.Null);
             Assert.That(childNode.childCount, Is.EqualTo(1));
         }
         finally

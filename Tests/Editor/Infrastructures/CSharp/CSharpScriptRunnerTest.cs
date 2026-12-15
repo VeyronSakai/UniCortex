@@ -57,9 +57,35 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
             // Assert
             Assert.AreEqual(2, response.logs.Count);
+            Assert.AreEqual(0, response.omittedLogCount);
             Assert.AreEqual("Log", response.logs[0].type);
             Assert.AreEqual("CSharpScriptRunnerTest log", response.logs[0].message);
             Assert.AreEqual("Warning", response.logs[1].type);
+        }
+
+        [Test]
+        public void Run_ReturnsLastLogsAndCountsTheRest_WhenCodeEmitsMoreThanMax()
+        {
+            // Arrange
+            const int extraLogCount = 3;
+            var logCount = CSharpScriptRunner.MaxLogCount + extraLogCount;
+
+            // Act
+            var response = CSharpScriptRunner.Run(() =>
+            {
+                for (var i = 0; i < logCount; i++)
+                {
+                    Debug.Log($"CSharpScriptRunnerTest log {i}");
+                }
+
+                return null;
+            });
+
+            // Assert
+            Assert.AreEqual(CSharpScriptRunner.MaxLogCount, response.logs.Count);
+            Assert.AreEqual(extraLogCount, response.omittedLogCount);
+            Assert.AreEqual($"CSharpScriptRunnerTest log {extraLogCount}", response.logs[0].message);
+            Assert.AreEqual($"CSharpScriptRunnerTest log {logCount - 1}", response.logs.Last().message);
         }
 
         [Test]

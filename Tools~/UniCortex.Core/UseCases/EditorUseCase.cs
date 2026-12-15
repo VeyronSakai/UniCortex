@@ -5,7 +5,11 @@ namespace UniCortex.Core.UseCases;
 
 public class EditorUseCase(IUnityEditorClient client)
 {
-    internal TimeSpan PlayModePollInterval { get; init; } = TimeSpan.FromSeconds(1);
+    /// <summary>
+    /// How often the Editor status is read while the Editor enters or exits play mode. Exiting takes well under a
+    /// second, and so does entering without a domain reload, so a longer interval would be most of the wait.
+    /// </summary>
+    internal TimeSpan PlayModePollInterval { get; init; } = TimeSpan.FromMilliseconds(250);
 
     public async ValueTask<string> PingAsync(CancellationToken cancellationToken)
     {
@@ -20,8 +24,6 @@ public class EditorUseCase(IUnityEditorClient client)
     /// </summary>
     public async ValueTask<string> EnterPlayModeAsync(CancellationToken cancellationToken)
     {
-        await client.WaitForServerAsync(cancellationToken);
-
         if (await GetIsPlayingAsync(cancellationToken))
         {
             return "Editor is already in play mode.";
@@ -74,42 +76,36 @@ public class EditorUseCase(IUnityEditorClient client)
 
     public async ValueTask<string> PauseAsync(CancellationToken cancellationToken)
     {
-        await client.WaitForServerAsync(cancellationToken);
         await client.PostAsync<PauseRequest, PauseResponse>(ApiRoutes.Pause, cancellationToken: cancellationToken);
         return "Editor paused successfully.";
     }
 
     public async ValueTask<string> UnpauseAsync(CancellationToken cancellationToken)
     {
-        await client.WaitForServerAsync(cancellationToken);
         await client.PostAsync<UnpauseRequest, UnpauseResponse>(ApiRoutes.Unpause, cancellationToken: cancellationToken);
         return "Editor unpaused successfully.";
     }
 
     public async ValueTask<string> StepAsync(CancellationToken cancellationToken)
     {
-        await client.WaitForServerAsync(cancellationToken);
         await client.PostAsync<StepRequest, StepResponse>(ApiRoutes.Step, cancellationToken: cancellationToken);
         return "Editor stepped one frame successfully.";
     }
 
     public async ValueTask<string> UndoAsync(CancellationToken cancellationToken)
     {
-        await client.WaitForServerAsync(cancellationToken);
         await client.PostAsync<UndoRequest, UndoResponse>(ApiRoutes.Undo, cancellationToken: cancellationToken);
         return "Undo performed successfully.";
     }
 
     public async ValueTask<string> RedoAsync(CancellationToken cancellationToken)
     {
-        await client.WaitForServerAsync(cancellationToken);
         await client.PostAsync<RedoRequest, RedoResponse>(ApiRoutes.Redo, cancellationToken: cancellationToken);
         return "Redo performed successfully.";
     }
 
     public async ValueTask<string> SaveAsync(CancellationToken cancellationToken)
     {
-        await client.WaitForServerAsync(cancellationToken);
         await client.PostAsync<SaveRequest, SaveResponse>(ApiRoutes.EditorSave, cancellationToken: cancellationToken);
         return "Saved successfully.";
     }
@@ -121,9 +117,8 @@ public class EditorUseCase(IUnityEditorClient client)
     public async ValueTask<string> ReloadDomainAsync(CancellationToken cancellationToken)
     {
         // If Unity is already auto-recompiling (e.g. after a .cs file change), the server is unavailable until it
-        // finishes. Waiting first prevents a double RequestScriptCompilation() call, which can freeze Unity.
-        await client.WaitForServerAsync(cancellationToken);
-
+        // finishes. PostAsync waits for the server first, which prevents a double RequestScriptCompilation() call
+        // that can freeze Unity.
         // The server responds when the compilation has finished: right before the domain reload starts,
         // or with an error (thrown here) when the compilation failed and the domain is not reloaded.
         await client.PostAsync<DomainReloadRequest, DomainReloadResponse>(ApiRoutes.DomainReload,
@@ -148,9 +143,8 @@ public class EditorUseCase(IUnityEditorClient client)
     /// </summary>
     public async ValueTask<string> SwitchPlatformAsync(string buildTarget, CancellationToken cancellationToken)
     {
-        // Same as ReloadDomainAsync: avoid starting a switch while Unity is recompiling.
-        await client.WaitForServerAsync(cancellationToken);
-
+        // As in ReloadDomainAsync, PostAsync waits for the server first, so that a switch does not start while
+        // Unity is recompiling.
         // The server responds after assets have been reimported and scripts recompiled for the new platform,
         // right before the domain reload starts.
         var response = await client.PostAsync<SwitchPlatformRequest, SwitchPlatformResponse>(

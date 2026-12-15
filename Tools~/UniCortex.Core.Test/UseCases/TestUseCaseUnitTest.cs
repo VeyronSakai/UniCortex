@@ -49,6 +49,22 @@ public class TestUseCaseUnitTest
     }
 
     [Test]
+    public async ValueTask RunAsync_LeavesOutEmptyMessages()
+    {
+        // Arrange
+        var client = new FakeUnityEditorClient();
+        var useCase = new TestUseCase(client);
+
+        // Act
+        var json = await useCase.RunAsync(cancellationToken: CancellationToken.None);
+
+        // Assert
+        // The passed test has no message, and the failed one keeps its own.
+        Assert.That(json, Does.Contain("""{"name":"StoredTest","status":"Passed","duration":0.1}"""));
+        Assert.That(json, Does.Contain("""{"name":"FailedTest","status":"Failed","duration":0.2,"message":"Expected 1 but was 2."}"""));
+    }
+
+    [Test]
     public void RunAsync_RethrowsWithoutPolling_WhenServerRejectsRunRequest()
     {
         // Arrange

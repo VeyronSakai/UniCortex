@@ -3,6 +3,7 @@ using System.Text.Json;
 using JetBrains.Annotations;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using UniCortex.Core.Domains;
 using UniCortex.Core.Domains.Interfaces;
 using UniCortex.Core.UseCases;
 using UniCortex.Editor.Domains.Models;
@@ -44,12 +45,8 @@ public class MovieRecordingTools(MovieRecordingUseCase movieRecordingUseCase, IA
         => McpToolExecution.ExecuteAsync(sequencer, async ct =>
         {
             var response = await movieRecordingUseCase.GetListAsync(ct);
-            var json = JsonSerializer.Serialize(response, new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                IncludeFields = true
-            });
-            return McpToolExecution.CreateTextResult(json);
+            // Not indented: agents read the result as tokens.
+            return McpToolExecution.CreateTextResult(JsonSerializer.Serialize(response, JsonOptions.Default));
         }, cancellationToken);
 
     [McpServerTool(Name = "remove_movie_recorder", ReadOnly = false),

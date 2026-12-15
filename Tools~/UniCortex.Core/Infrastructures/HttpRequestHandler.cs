@@ -9,7 +9,15 @@ public class HttpRequestHandler(ILogger<HttpRequestHandler> logger) : Delegating
     private static readonly TimeSpan s_maxWait = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Every request is resent every second until the server answers, so that requests survive domain reloads.
+    /// The wait before a request is sent again. It is how late a request notices that the server is back after a
+    /// domain reload, and that a test run has finished (GET /tests/result is resent until it has a result), so it is
+    /// short: an attempt costs one read of config.json and one connection to the loopback address.
+    /// </summary>
+    private static readonly TimeSpan s_retryInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// Every request is resent four times a second until the server answers, so that requests survive domain
+    /// reloads.
     /// After an hour of failed attempts, the last HttpRequestException is thrown.
     /// - Connection refused: the server is not listening, so it never received the request.
     /// - 503: the server was stopped before running the request. Requests run on the main thread, and so does
@@ -63,7 +71,7 @@ public class HttpRequestHandler(ILogger<HttpRequestHandler> logger) : Delegating
                     logged = true;
                 }
 
-                await Task.Delay(1000, cancellationToken);
+                await Task.Delay(s_retryInterval, cancellationToken);
             }
         }
     }

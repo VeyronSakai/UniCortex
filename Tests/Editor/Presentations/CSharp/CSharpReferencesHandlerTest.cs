@@ -17,8 +17,7 @@ namespace UniCortex.Editor.Tests.Presentations
             // Arrange
             var operations = new SpyCSharpScriptOperations();
             var router = new RequestRouter();
-            new CSharpReferencesHandler(new GetCSharpReferencesUseCase(new FakeMainThreadDispatcher(), operations))
-                .Register(router);
+            new CSharpReferencesHandler(new GetCSharpReferencesUseCase(operations)).Register(router);
             var context = new FakeRequestContext(HttpMethodType.Get, ApiRoutes.CSharpReferences);
 
             // Act

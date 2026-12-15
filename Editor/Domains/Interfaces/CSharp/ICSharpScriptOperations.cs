@@ -6,7 +6,8 @@ namespace UniCortex.Editor.Domains.Interfaces
     internal interface ICSharpScriptOperations
     {
         /// <summary>
-        /// Lists the files of the assemblies loaded in the Editor, one per assembly name.
+        /// Lists the files of the assemblies loaded in the Editor, one per assembly name. Called from a thread of
+        /// the HTTP server rather than the main thread, so it must not call Unity APIs.
         /// </summary>
         List<string> GetReferencePaths();
 

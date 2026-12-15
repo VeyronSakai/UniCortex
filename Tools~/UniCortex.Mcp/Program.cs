@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Server;
 using UniCortex.Core.Extensions;
 using UniCortex.Mcp;
 
@@ -20,5 +21,8 @@ builder.Services
     .WithToolsFromAssembly()
     .WithListToolsHandler(UniCortex.Mcp.Tools.ExtensionTools.ListToolsAsync)
     .WithCallToolHandler(UniCortex.Mcp.Tools.ExtensionTools.CallToolAsync);
+
+// After the SDK has collected the tools of this assembly into the options.
+builder.Services.PostConfigure<McpServerOptions>(ToolSchemaCompactor.Compact);
 
 await builder.Build().RunAsync();

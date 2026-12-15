@@ -28,6 +28,8 @@ public static class CSharpScriptCompiler
     private static readonly CSharpCompilationOptions s_compilationOptions = new(
         OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Debug, allowUnsafe: true);
 
+    private static readonly CSharpScriptReferenceCache s_references = new();
+
     /// <summary>
     /// Compiles the code against the given assembly files.
     /// </summary>
@@ -42,7 +44,7 @@ public static class CSharpScriptCompiler
     {
         var source = BuildSource(code, implicitUsings);
         var tree = CSharpSyntaxTree.ParseText(source, s_parseOptions, encoding: Encoding.UTF8);
-        var references = referencePaths.Where(File.Exists).Select(path => MetadataReference.CreateFromFile(path));
+        var references = s_references.Get(referencePaths);
 
         // A new name each time. Mono cannot replace or unload a loaded assembly: an assembly with a fixed name would be
         // loaded next to the earlier ones until the next domain reload, and a lookup by assembly name (e.g.
