@@ -55,27 +55,9 @@ Add the following MCP server configuration to your MCP client's settings file (e
 
 Replace `/path/to/your/unity/project` with the absolute path of your Unity project. After saving the configuration, restart the client to apply the changes.
 
-The MCP server reads the port number from `Library/UniCortex/config.json` (written automatically when Unity Editor starts) and connects to the HTTP server.
+The MCP server reads the URL and the session's token from `Library/UniCortex/config.json` (written automatically when Unity Editor starts) and connects to the HTTP server.
 
 No pre-build or tool installation is required. The MCP server is built and started automatically via `dotnet run`.
-
-Alternatively, you can specify the URL directly via the `UNICORTEX_URL` environment variable (takes priority over `UNICORTEX_PROJECT_PATH`):
-
-```json
-{
-  "mcpServers": {
-    "Unity": {
-      "type": "stdio",
-      "command": "bash",
-      "args": ["-c", "dotnet run --project ${UNICORTEX_PROJECT_PATH}/Library/PackageCache/com.veyron-sakai.uni-cortex@*/Tools~/UniCortex.Mcp/"],
-      "env": {
-        "UNICORTEX_PROJECT_PATH": "/path/to/your/unity/project",
-        "UNICORTEX_URL": "http://localhost:12345"
-      }
-    }
-  }
-}
-```
 
 ### Available MCP Tools
 
@@ -106,7 +88,7 @@ The MCP server exposes the following built-in tools.
 | `get_editor_dialogs` | Get the modal dialogs that the Unity Editor itself shows (e.g. "Saving failed"), not the game's UI, with their title, message, and button labels |
 | `click_editor_dialog_button` | Click a button of an open Editor dialog by its label to close it |
 
-While a modal dialog is open, the Unity Editor cannot answer the other tools. These tools read the dialog with the OS window APIs instead, so they work while the Editor is blocked. They need `UNICORTEX_PROJECT_PATH` and support macOS and Windows. On macOS, allow the app that runs the MCP server (e.g. your terminal or AI agent app) in **System Settings > Privacy & Security > Accessibility**.
+While a modal dialog is open, the Unity Editor cannot answer the other tools. These tools read the dialog with the OS window APIs instead, so they work while the Editor is blocked. They need `UNICORTEX_PROJECT_PATH` and support macOS and Windows. On macOS, allow the app that runs the MCP server (e.g. your terminal or AI agent app) in **System Settings > Privacy & Security > Accessibility**. If the permission is missing, the MCP server tells the agent when it starts, and the CLI prints a warning to stderr while a command waits for the Editor. While the Editor is in another Space or hidden, the buttons of the save panel cannot be read, so `click_editor_dialog_button` brings the Editor to the front to read them, which switches your Space to the Editor.
 
 #### Scene
 
@@ -114,13 +96,17 @@ While a modal dialog is open, the Unity Editor cannot answer the other tools. Th
 |------|-------------|
 | `create_scene` | Create a new empty scene and save it at the specified asset path |
 | `open_scene` | Open a scene by path |
-| `get_hierarchy` | Get the GameObject hierarchy tree of every loaded scene or the Prefab |
+| `discard_scene_changes` | Discard the unsaved changes of every loaded scene by reloading it from disk (not supported for untitled scenes) |
+| `save_scene_as` | Save the active scene to the specified asset path without the save panel, like File > Save As |
+| `get_hierarchy` | Get the GameObject hierarchy tree of every loaded scene or the Prefab, optionally the subtree of a GameObject and down to a depth |
+
+UniCortex never saves scenes on its own. `create_scene`, `open_scene`, and `run_tests` fail while a loaded scene has unsaved changes; save them with `save` or discard them with `discard_scene_changes` first. An untitled scene cannot be saved with `save` (File/Save opens the save panel, which blocks the Editor) or discarded, so save it to an asset path with `save_scene_as`. With Auto Save off in Prefab Mode, the same goes for the Prefab: `open_prefab`, `close_prefab`, `create_scene`, `open_scene`, and `run_tests` fail while it has unsaved changes; save them with `save`, or discard them with `close_prefab` with `discardChanges`.
 
 #### GameObject
 
 | Tool | Description |
 |------|-------------|
-| `find_game_objects` | Search GameObjects in every loaded scene by name or component type, using the Hierarchy window's search syntax |
+| `find_game_objects` | Search GameObjects in every loaded scene by name or component type, using the Hierarchy window's search syntax, optionally under a parent and up to a maximum count |
 | `create_game_object` | Create a new empty GameObject, optionally under a parent at a given sibling index (with RectTransform support for UI) |
 | `delete_game_object` | Delete a GameObject (supports Undo) |
 | `modify_game_object` | Modify name, active state, tag, layer, parent, or sibling order |
@@ -132,7 +118,7 @@ While a modal dialog is open, the Unity Editor cannot answer the other tools. Th
 |------|-------------|
 | `add_component` | Add a component to a GameObject |
 | `remove_component` | Remove a component from a GameObject |
-| `get_component_properties` | Get serialized properties of a component |
+| `get_component_properties` | Get the serialized properties of a component, including the elements of arrays and nested serializable values, with paths that `set_component_property` accepts. Object references name their target (or `Missing`). `depth` reads less of a large component |
 | `set_component_property` | Set a serialized property on a component |
 
 Component type arguments are supplied as a fully-qualified type name plus the defining assembly name (e.g. `UnityEngine.Rigidbody` + `UnityEngine.PhysicsModule`).
@@ -149,12 +135,32 @@ Object reference properties (e.g. `PlayableDirector.m_PlayableAsset` or a `[Seri
 
 `create_scriptable_object` takes the ScriptableObject subclass name plus the defining assembly name (e.g. `MyNamespace.MyData` + `Assembly-CSharp`). Property paths and value formats match `set_component_property`.
 
+#### AudioMixer
+
+| Tool | Description |
+|------|-------------|
+| `create_audio_mixer` | Create a new AudioMixer `.mixer` asset with a Master group and one snapshot |
+| `get_audio_mixer` | Get the groups (with paths like `Master/Music`, volume, pitch and effects per snapshot), snapshots and exposed parameters of an AudioMixer |
+| `add_audio_mixer_group` | Add a child group to an AudioMixer (supports Undo) |
+| `rename_audio_mixer_group` | Rename a group (supports Undo) |
+| `remove_audio_mixer_group` | Remove a group with its child groups (supports Undo) |
+| `add_audio_mixer_effect` | Add an effect (Lowpass, SFX Reverb, Compressor, ...) or a Send to another group's Receive / Duck Volume (supports Undo) |
+| `remove_audio_mixer_effect` | Remove an effect from a group (supports Undo) |
+| `set_audio_mixer_parameter_value` | Set a group's volume or pitch, or an effect parameter, in a snapshot (supports Undo) |
+| `expose_audio_mixer_parameter` | Expose a group's volume or pitch, or an effect parameter, under a given name for `AudioMixer.SetFloat` (supports Undo) |
+| `unexpose_audio_mixer_parameter` | Stop exposing a parameter (supports Undo) |
+| `add_audio_mixer_snapshot` | Add a snapshot copied from another one (supports Undo) |
+| `remove_audio_mixer_snapshot` | Remove a snapshot (supports Undo) |
+| `set_audio_source_output` | Route an AudioSource to an AudioMixer group (supports Undo) |
+
+Groups are given as a path from the master group (e.g. `Master/Music`) or as a group name, and effects by their index as `get_audio_mixer` lists them. Values are the raw values `AudioMixer.SetFloat` takes (e.g. volume in dB). Unity has no public API for editing mixers, so these tools call Unity's internal AudioMixer editor API (checked on Unity 2022.3 and 6000.3).
+
 #### AnimationClip
 
 | Tool | Description |
 |------|-------------|
 | `create_animation_clip` | Create a new empty AnimationClip `.anim` file (Loop Time and frame rate configurable) |
-| `get_animation_curves` | Get the settings and all float curves (with keys) of an AnimationClip |
+| `get_animation_curves` | Get the settings and all float curves (with keys) of an AnimationClip, optionally only some curves or without keys |
 | `set_animation_curve` | Replace one float curve of an AnimationClip with the given keys (supports Undo) |
 | `remove_animation_curve` | Remove one float curve from an AnimationClip (supports Undo) |
 
@@ -164,10 +170,11 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 
 | Tool | Description |
 |------|-------------|
-| `create_prefab` | Save a scene GameObject as a Prefab asset |
+| `create_prefab` | Save a GameObject (in a scene or in Prefab Mode) as a Prefab asset and return its GUID. With `connect`, the GameObject becomes an instance of the new Prefab and references to it stay valid, e.g. to extract part of a Prefab into its own Prefab (supports Undo) |
 | `instantiate_prefab` | Instantiate a Prefab into the scene |
 | `open_prefab` | Open a Prefab asset in Prefab Mode for editing |
-| `close_prefab` | Close Prefab Mode and return to the main stage |
+| `close_prefab` | Close Prefab Mode and return to the main stage (`discardChanges` drops unsaved changes of the Prefab) |
+| `unpack_prefab_instance` | Unpack a prefab instance (in a scene or in Prefab Mode) into plain GameObjects (supports Undo). `mode`: `OutermostRoot` (default; nested prefab instances stay linked) or `Completely` |
 
 #### Asset
 
@@ -192,13 +199,21 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 
 | Tool | Description |
 |------|-------------|
-| `run_tests` | Run Unity Test Runner tests and return results |
+| `run_tests` | Run Unity Test Runner tests and return results, optionally without the passed ones |
 
 #### Menu Item
 
 | Tool | Description |
 |------|-------------|
 | `execute_menu_item` | Execute a Unity Editor menu item by path |
+
+#### C# Execution
+
+| Tool | Description |
+|------|-------------|
+| `execute_csharp` | Run C# statements on the Editor's main thread (Edit or Play Mode) and return the string that the code returned and the logs, or the compile errors or the exception. For what the dedicated tools don't cover, e.g. materials, lighting or build settings |
+
+The code may start with `using` directives and `return` a string, which comes back as it is (any other type is a compile error, so the code formats the value itself); common namespaces (`System`, `System.Linq`, `UnityEngine`, `UnityEditor`, …) are imported. It is compiled in memory by the MCP server or the CLI, so it writes no files and causes no domain reload, and one Undo reverts what it recorded with the Undo API. The tool is marked destructive, so MCP clients that auto-approve read-only tools still ask before running code. The Editor's HTTP server only accepts requests on the loopback address that are signed with the session's token, and rejects requests from web pages (with an `Origin` header).
 
 #### View
 
@@ -229,6 +244,16 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 | `remove_movie_recorder` | Remove a Movie recorder from the list by index (requires com.unity.recorder) |
 | `start_movie_recorder` | Start recording with the specified Movie recorder (Play Mode only, requires com.unity.recorder) |
 | `stop_movie_recorder` | Stop recording and save the video file (requires com.unity.recorder) |
+
+#### Profiler
+
+| Tool | Description |
+|------|-------------|
+| `start_profiler_recording` | Start recording with the Unity Profiler through the Profiler window (opened if closed), clearing the frames recorded before. The target selected in the window (Play Mode, Edit Mode or a connected Player) is kept |
+| `stop_profiler_recording` | Stop recording, optionally saving the recorded frames to a `.data` file that the Profiler window can load |
+| `get_profiler_summary` | Summarize one thread of the recorded frames (the main thread by default): CPU frame time (average, p95, max and the slowest frame), GC Alloc per frame, the markers with the most self time, the counters asked for (e.g. `Batches Count`, `GPU Frame Time`), and the call stacks recorded with Call Stacks |
+| `get_profiler_settings` | Get what the Profiler records: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window |
+| `set_profiler_settings` | Turn Deep Profile on or off (reloads scripts; not in Play Mode), choose the kinds of samples recorded with call stacks, and activate or deactivate modules of the Profiler window |
 
 #### Input
 
@@ -271,11 +296,7 @@ Use this mode when you want to control Unity Editor directly from a terminal. As
 
 ### Connection settings
 
-The CLI resolves the Unity Editor endpoint in the following order:
-
-1. If `UNICORTEX_URL` is set, the CLI connects directly to that URL.
-2. Otherwise, it uses `UNICORTEX_PROJECT_PATH` to read `Library/UniCortex/config.json`, which is written when the Unity Editor starts.
-3. If neither is set, the CLI exits with an error.
+The CLI reads the Unity Editor's URL and the session's token from `Library/UniCortex/config.json` under `UNICORTEX_PROJECT_PATH`, which is written when the Unity Editor starts. If `UNICORTEX_PROJECT_PATH` is not set, the CLI exits with an error.
 
 ### Choose how to run the CLI
 
@@ -362,13 +383,15 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 | --- | --- |
 | `scene create` | Create a new empty scene at the specified asset path. |
 | `scene open` | Open a scene by asset path. |
-| `scene hierarchy` | Print the current scene hierarchy as JSON. |
+| `scene discard` | Discard the unsaved changes of every loaded scene. |
+| `scene save-as` | Save the active scene to the specified asset path without the save panel. |
+| `scene hierarchy` | Print the current scene hierarchy as JSON. Narrow with `--parent-instance-id` and `--depth`. |
 
 #### `game-object`
 
 | Command | Description |
 | --- | --- |
-| `game-object find` | Search GameObjects with the Hierarchy window's search syntax. |
+| `game-object find` | Search GameObjects with the Hierarchy window's search syntax. Narrow with `--parent-instance-id`, `--max-results` and `--no-components`. |
 | `game-object create` | Create a new empty GameObject, optionally under a parent at a given sibling index. |
 | `game-object delete` | Delete a GameObject by `instanceId`. |
 | `game-object modify` | Rename, reparent, reorder, or change active state, tag, or layer. |
@@ -380,7 +403,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 | --- | --- |
 | `component add` | Add a component to a GameObject. |
 | `component remove` | Remove a component from a GameObject. |
-| `component property list` | Print serialized component properties as JSON. |
+| `component property list` | Print serialized component properties as JSON, including the elements of arrays and nested serializable values. Use `--depth` to print less. |
 | `component property set` | Set a serialized property by path. |
 
 Component commands accept the fully-qualified component type name plus the defining assembly name (e.g. `UnityEngine.Rigidbody UnityEngine.PhysicsModule`).
@@ -400,24 +423,43 @@ Component commands accept the fully-qualified component type name plus the defin
 | Command | Description |
 | --- | --- |
 | `animation-clip create` | Create a new empty AnimationClip `.anim` file. Supports `--loop` and `--frame-rate`. |
-| `animation-clip curve list` | Print the settings and all float curves of an AnimationClip as JSON. |
+| `animation-clip curve list` | Print the settings and all float curves of an AnimationClip as JSON. Narrow with `--animator-relative-path`, `--property-name` and `--no-keys`. |
 | `animation-clip curve set` | Replace one float curve with keys given as a JSON array. Use `--animator-relative-path` for the path relative to the Animator root. |
 | `animation-clip curve remove` | Remove one float curve. |
+
+#### `audio-mixer` / `audio-source`
+
+| Command | Description |
+| --- | --- |
+| `audio-mixer create` | Create a new AudioMixer `.mixer` asset with a Master group. |
+| `audio-mixer get` | Print the groups, snapshots and exposed parameters of an AudioMixer as JSON. |
+| `audio-mixer group add` | Add a child group. Use `--parent` to choose the parent group (default: Master). |
+| `audio-mixer group rename` | Rename a group. |
+| `audio-mixer group remove` | Remove a group with its child groups. |
+| `audio-mixer effect add` | Add an effect to a group. Use `--index` to choose the position, and `--send-target-group` for a Send. |
+| `audio-mixer effect remove` | Remove the effect at an index from a group. |
+| `audio-mixer parameter set` | Set a group's `volume` / `pitch` or an effect parameter (`--effect-index`) in a snapshot (`--snapshot`, default: the start snapshot). |
+| `audio-mixer parameter expose` | Expose a group's `volume` or `pitch`, or an effect parameter (`--effect-index`), under a given name. |
+| `audio-mixer parameter unexpose` | Stop exposing a parameter. |
+| `audio-mixer snapshot add` | Add a snapshot. Use `--copy-from` to choose the snapshot to copy (default: the start snapshot). |
+| `audio-mixer snapshot remove` | Remove a snapshot. |
+| `audio-source set-output` | Route an AudioSource to a mixer group. Use `--component-index` when the GameObject has several AudioSources. |
 
 #### `prefab`
 
 | Command | Description |
 | --- | --- |
-| `prefab create` | Save a scene GameObject as a Prefab asset. |
+| `prefab create` | Save a GameObject (in a scene or in Prefab Mode) as a Prefab asset. Add `--connect` to turn the GameObject into an instance of the new Prefab. |
 | `prefab instantiate` | Instantiate a Prefab into the current scene. |
 | `prefab open` | Open a Prefab in Prefab Mode. |
-| `prefab close` | Close Prefab Mode and return to the main stage. |
+| `prefab close` | Close Prefab Mode and return to the main stage. Add `--discard-changes` to drop unsaved changes of the Prefab. |
+| `prefab unpack` | Unpack a prefab instance into plain GameObjects. Add `--mode Completely` to unpack nested prefab instances too. |
 
 #### `test`
 
 | Command | Description |
 | --- | --- |
-| `test run` | Run Unity Test Runner tests. Supports filters such as `--test-mode`, `--test-names`, `--group-names`, `--category-names`, and `--assembly-names`. |
+| `test run` | Run Unity Test Runner tests. Supports filters such as `--test-mode`, `--test-names`, `--group-names`, `--category-names`, and `--assembly-names`. `--no-passed` leaves out the results of passed tests. |
 
 #### `console`
 
@@ -475,6 +517,16 @@ Component commands accept the fully-qualified component type name plus the defin
 | `recorder movie start` | Start movie recording. Play Mode only; requires `com.unity.recorder`. |
 | `recorder movie stop` | Stop movie recording and save the output file. |
 
+#### `profiler`
+
+| Command | Description |
+| --- | --- |
+| `profiler start` | Start recording with the Unity Profiler through the Profiler window, clearing the frames recorded before. |
+| `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file (absolute or relative to the project root). |
+| `profiler summary` | Print the summary of one thread of the recorded frames as JSON. `--marker-count` sets how many markers to list (default 10), `--thread-name` the thread (default `Main Thread`; e.g. `Job.Worker 0`), `--counters` the counters to summarize, and `--call-stack-count` how many recorded call stacks to list (default 10). |
+| `profiler settings get` | Print what the Profiler records as JSON: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window. |
+| `profiler settings set` | Change what the Profiler records: `--enable-deep-profile` / `--disable-deep-profile` (reloads scripts; not in Play Mode), `--call-stacks GCAlloc,JobHandleComplete` / `--no-call-stacks`, `--activate-modules` / `--deactivate-modules`. |
+
 #### `timeline`, `timeline track`, `timeline track property`, `timeline clip`, `timeline clip property`
 
 | Command | Description |
@@ -494,6 +546,12 @@ Component commands accept the fully-qualified component type name plus the defin
 | `timeline clip modify` | Change the timing, ease, and extrapolation of a Timeline clip. Requires `com.unity.timeline`. |
 | `timeline clip property list` | Print the serialized properties of a clip's PlayableAsset as JSON. Requires `com.unity.timeline`. |
 | `timeline clip property set` | Set a serialized property on a clip's PlayableAsset. Requires `com.unity.timeline`. |
+
+#### `csharp`
+
+| Command | Description |
+| --- | --- |
+| `csharp execute` | Run C# statements on the Editor's main thread and print the string that the code returned and the logs. |
 
 #### `extension`
 
@@ -526,6 +584,9 @@ dotnet run --project "$UNICORTEX_CLI_PROJECT" -- animation-clip curve set Assets
 # Capture the Scene View (Edit Mode) and the Game View (Play Mode)
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- scene-view capture ./Artifacts/sceneview.png
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- game-view capture ./Artifacts/gameview.png
+
+# Run C# code in the Editor
+dotnet run --project "$UNICORTEX_CLI_PROJECT" -- csharp execute 'return string.Join("\n", Object.FindObjectsOfType<Light>().Select(l => $"{l.name}: {l.intensity}"));'
 
 # Discover and run a custom extension
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- extension list
@@ -594,6 +655,14 @@ public class CountGameObjects : ExtensionHandler
 
 > [!NOTE]
 > After adding or removing extensions, restart the MCP client (e.g., Claude Code) to refresh the tool list.
+
+## Security
+
+The HTTP server in the Unity Editor can run any code (`execute_csharp`), so it accepts requests only from the local clients of the user who runs the Editor:
+
+- It listens on the loopback address `127.0.0.1` only, and rejects requests for another host (DNS rebinding) and requests from web pages (with an `Origin` header).
+- Every request must be signed with the session's token, which is written to `Library/UniCortex/config.json`, readable by you only, and changes every time the server starts (including every domain reload). The token itself is never sent, and the server signs its responses too: the MCP server and the CLI trust only signed responses, so another process that takes the server's port while the domain reloads can neither learn the token nor answer in the Editor's place.
+- The MCP server and the CLI send requests only to `127.0.0.1`, whatever `serverUrl` the file names.
 
 ## Architecture
 
