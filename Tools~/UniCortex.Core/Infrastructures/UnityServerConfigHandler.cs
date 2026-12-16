@@ -88,6 +88,7 @@ public sealed class UnityServerConfigHandler(IUnityServerConfigProvider configPr
     {
         request.Headers.Remove(UniCortexHttpHeaders.Nonce);
         request.Headers.Remove(UniCortexHttpHeaders.Signature);
+        request.Headers.Remove(UniCortexHttpHeaders.ContentSha256);
         if (config is null || request.RequestUri is null || string.IsNullOrEmpty(config.token) ||
             !UnityServerUrlProvider.IsIPv4LoopbackHttpUrl(config.serverUrl))
         {
@@ -103,11 +104,13 @@ public sealed class UnityServerConfigHandler(IUnityServerConfigProvider configPr
         var body = request.Content is null
             ? []
             : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+        var bodyHash = UniCortexSignature.HashBody(body);
         var nonce = UniCortexSignature.CreateNonce();
         var signature = UniCortexSignature.SignRequest(config.token, nonce, request.Method.Method,
-            request.RequestUri.PathAndQuery, body);
+            request.RequestUri.PathAndQuery, bodyHash);
         request.Headers.Add(UniCortexHttpHeaders.Nonce, nonce);
         request.Headers.Add(UniCortexHttpHeaders.Signature, signature);
+        request.Headers.Add(UniCortexHttpHeaders.ContentSha256, bodyHash);
         return nonce;
     }
 

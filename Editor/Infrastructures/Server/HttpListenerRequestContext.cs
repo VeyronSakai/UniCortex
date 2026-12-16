@@ -43,8 +43,8 @@ namespace UniCortex.Editor.Infrastructures
         }
 
         /// <summary>
-        /// Read once and kept: RequestAccessGuard reads the body to check the request's signature before the handler
-        /// reads it.
+        /// Read once and kept: RequestAccessGuard reads the body to check it against the request's signature before
+        /// the handler reads it.
         /// </summary>
         public Task<string> ReadBodyAsync()
         {
@@ -58,6 +58,15 @@ namespace UniCortex.Editor.Infrastructures
             response.ContentType = "application/json; charset=utf-8";
             var buffer = Encoding.UTF8.GetBytes(json);
             response.ContentLength64 = buffer.Length;
+            if (_body == null && _context.Request.HasEntityBody)
+            {
+                // RequestAccessGuard rejected the request without reading its body. To keep the connection for the
+                // next request, HttpListener would read the rest of the body while the response closes, for as long
+                // as the sender keeps sending, and the server handles one request at a time. Closing the connection
+                // leaves the body unread.
+                response.KeepAlive = false;
+            }
+
             if (_computeSignature != null)
             {
                 response.Headers[UniCortexHttpHeaders.Signature] = _computeSignature(statusCode, buffer);

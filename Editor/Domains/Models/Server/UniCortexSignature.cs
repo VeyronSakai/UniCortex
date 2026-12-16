@@ -26,11 +26,13 @@ namespace UniCortex.Editor.Domains.Models
 
         /// <summary>
         /// The signature of a request, over its method (uppercase, e.g. GET), its path with the query as sent, and
-        /// its body, so that it cannot be moved to another request.
+        /// the hash of its body (see HashBody), so that it cannot be moved to another request. It takes the hash
+        /// rather than the body, so that the server can check it with the headers alone, before it reads the body.
         /// </summary>
-        public static string SignRequest(string token, string nonce, string method, string pathAndQuery, byte[] body)
+        public static string SignRequest(string token, string nonce, string method, string pathAndQuery,
+            string bodyHash)
         {
-            return Sign(token, $"request\n{nonce}\n{method}\n{pathAndQuery}\n{Hash(body)}");
+            return Sign(token, $"request\n{nonce}\n{method}\n{pathAndQuery}\n{bodyHash}");
         }
 
         /// <summary>
@@ -38,7 +40,16 @@ namespace UniCortex.Editor.Domains.Models
         /// </summary>
         public static string SignResponse(string token, string nonce, int statusCode, byte[] body)
         {
-            return Sign(token, $"response\n{nonce}\n{statusCode}\n{Hash(body)}");
+            return Sign(token, $"response\n{nonce}\n{statusCode}\n{HashBody(body)}");
+        }
+
+        /// <summary>
+        /// The SHA-256 of a body as lowercase hex, which a request sends in the X-UniCortex-Content-SHA256 header.
+        /// </summary>
+        public static string HashBody(byte[] body)
+        {
+            using var sha256 = SHA256.Create();
+            return ToHex(sha256.ComputeHash(body ?? Array.Empty<byte>()));
         }
 
         /// <summary>
@@ -66,12 +77,6 @@ namespace UniCortex.Editor.Domains.Models
         {
             using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(token));
             return ToHex(hmac.ComputeHash(Encoding.UTF8.GetBytes(message)));
-        }
-
-        private static string Hash(byte[] body)
-        {
-            using var sha256 = SHA256.Create();
-            return ToHex(sha256.ComputeHash(body ?? Array.Empty<byte>()));
         }
 
         private static string ToHex(byte[] bytes)

@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -126,6 +127,43 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.IsFalse(called);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Start_AnswersNextRequest_WhileRejectedRequestStillSendsItsBody(bool sendsSignatureHeaders)
+        {
+            // Arrange
+            // The server handles one request at a time, so a sender without the token must not be able to hold it
+            // with a body that does not end: neither with headers that make the server check a signature, nor
+            // without them.
+            _server = StartGuardedServerWithPingRoute(() => { });
+            using var slowSender = new TcpClient();
+            slowSender.Connect(IPAddress.Loopback, _port);
+            var headers = $"POST {PingRoute} HTTP/1.1\r\nHost: 127.0.0.1:{_port}\r\nContent-Length: 1000000\r\n";
+            if (sendsSignatureHeaders)
+            {
+                headers += $"{UniCortexHttpHeaders.Nonce}: a\r\n{UniCortexHttpHeaders.Signature}: b\r\n" +
+                           $"{UniCortexHttpHeaders.ContentSha256}: c\r\n";
+            }
+
+            var headerBytes = Encoding.ASCII.GetBytes(headers + "\r\n");
+            var stream = slowSender.GetStream();
+            stream.Write(headerBytes, 0, headerBytes.Length);
+            using var stopSending = new CancellationTokenSource();
+            var sending = Task.Run(() => SendBodySlowly(stream, stopSending.Token));
+            using var request = CreatePingRequest();
+
+            // Act
+            var responseTask = Task.Run(() => _client.SendAsync(request));
+            var answered = responseTask.Wait(TimeSpan.FromSeconds(3));
+            stopSending.Cancel();
+            sending.Wait();
+
+            // Assert
+            Assert.IsTrue(answered, "The server waited for the body of the rejected request.");
+            using var response = responseTask.Result;
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        }
+
         [Test]
         public void Start_AcceptsSignedRequestsAndSignsResponses()
         {
@@ -188,10 +226,32 @@ namespace UniCortex.Editor.Tests.Infrastructures
             var request = new HttpRequestMessage(HttpMethod.Get,
                 $"{HttpListenerServer.GetUrl(_port)}{PingRoute}{query}");
             var nonce = UniCortexSignature.CreateNonce();
+            var bodyHash = UniCortexSignature.HashBody(Array.Empty<byte>());
             request.Headers.Add(UniCortexHttpHeaders.Nonce, nonce);
             request.Headers.Add(UniCortexHttpHeaders.Signature, UniCortexSignature.SignRequest(Token, nonce, "GET",
-                request.RequestUri.PathAndQuery, Array.Empty<byte>()));
+                request.RequestUri.PathAndQuery, bodyHash));
+            request.Headers.Add(UniCortexHttpHeaders.ContentSha256, bodyHash);
             return request;
+        }
+
+        /// <summary>
+        /// Sends one byte of a body every 50 ms until it is cancelled or the server closes the connection.
+        /// </summary>
+        private static void SendBodySlowly(NetworkStream stream, CancellationToken cancellationToken)
+        {
+            var oneByte = new byte[] { (byte)'x' };
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    stream.Write(oneByte, 0, 1);
+                    Thread.Sleep(50);
+                }
+            }
+            catch (System.IO.IOException)
+            {
+                // The server closed the connection.
+            }
         }
 
         private static int FindFreePort()

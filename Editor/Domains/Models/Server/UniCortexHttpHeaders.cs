@@ -16,5 +16,11 @@ namespace UniCortex.Editor.Domains.Models
         /// the response to it (UniCortexSignature.SignResponse), which clients check before they trust the response.
         /// </summary>
         public const string Signature = "X-UniCortex-Signature";
+
+        /// <summary>
+        /// Carries the SHA-256 of a request's body (UniCortexSignature.HashBody), which every request must send. The
+        /// request's signature covers this value, so the server can check the signature before it reads the body.
+        /// </summary>
+        public const string ContentSha256 = "X-UniCortex-Content-SHA256";
     }
 }
