@@ -77,6 +77,40 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
+        public void HandleRequestAsync_Returns401WithoutReadingBody_WhenSignatureDoesNotMatch()
+        {
+            // Arrange
+            // The server handles one request at a time, so a sender without the token must not be able to make it
+            // wait for a body.
+            var context = new FakeRequestContext(HttpMethodType.Post, Route, Body);
+            Sign(context, "wrong-token", "nonce-1", "POST", Route, Body);
+
+            // Act
+            _guard.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Unauthorized, context.ResponseStatusCode);
+            Assert.IsFalse(context.IsBodyRead);
+        }
+
+        [Test]
+        public void HandleRequestAsync_Returns401WithoutCallingRouter_WhenBodyHashHeaderIsMissing()
+        {
+            // Arrange
+            var context = new FakeRequestContext(HttpMethodType.Post, Route, Body);
+            Sign(context, Token, "nonce-1", "POST", Route, Body);
+            context.SetHeader(UniCortexHttpHeaders.ContentSha256, null);
+
+            // Act
+            _guard.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCodes.Unauthorized, context.ResponseStatusCode);
+            Assert.IsFalse(context.IsBodyRead);
+            Assert.AreEqual(0, _calls);
+        }
+
+        [Test]
         public void HandleRequestAsync_Returns401WithoutCallingRouter_WhenNonceWasAcceptedBefore()
         {
             // Arrange
@@ -92,6 +126,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
             // Assert
             Assert.AreEqual(HttpStatusCodes.Unauthorized, replay.ResponseStatusCode);
+            Assert.IsFalse(replay.IsBodyRead);
             Assert.AreEqual(1, _calls);
         }
 
@@ -123,9 +158,11 @@ namespace UniCortex.Editor.Tests.Infrastructures
         private static void Sign(FakeRequestContext context, string token, string nonce, string method, string path,
             string body)
         {
+            var bodyHash = UniCortexSignature.HashBody(Encoding.UTF8.GetBytes(body));
             context.SetHeader(UniCortexHttpHeaders.Nonce, nonce);
             context.SetHeader(UniCortexHttpHeaders.Signature,
-                UniCortexSignature.SignRequest(token, nonce, method, path, Encoding.UTF8.GetBytes(body)));
+                UniCortexSignature.SignRequest(token, nonce, method, path, bodyHash));
+            context.SetHeader(UniCortexHttpHeaders.ContentSha256, bodyHash);
         }
     }
 }

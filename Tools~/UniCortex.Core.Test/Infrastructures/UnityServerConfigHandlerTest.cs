@@ -33,6 +33,23 @@ public class UnityServerConfigHandlerTest
     }
 
     [Test]
+    public async ValueTask SendAsync_SendsHashOfBody_SoThatServerCanCheckSignatureBeforeReadingBody()
+    {
+        // Arrange
+        const string body = "{\"code\":\"x\"}";
+        var server = new FakeServer();
+        using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
+
+        // Act
+        using var response = await client.PostAsync($"{OldUrl}/csharp/execute",
+            new StringContent(body, Encoding.UTF8, "application/json"));
+
+        // Assert
+        Assert.That(server.BodyHashes,
+            Is.EqualTo(new[] { UniCortexSignature.HashBody(Encoding.UTF8.GetBytes(body)) }));
+    }
+
+    [Test]
     public async ValueTask SendAsync_SendsNewNonce_WhenRequestIsResent()
     {
         // Arrange
@@ -303,6 +320,9 @@ public class UnityServerConfigHandlerTest
 
         public List<string> Nonces { get; } = [];
 
+        // The X-UniCortex-Content-SHA256 header of each signed request.
+        public List<string> BodyHashes { get; } = [];
+
         public List<string> RawHeaders { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
@@ -312,13 +332,20 @@ public class UnityServerConfigHandlerTest
             RawHeaders.Add(request.Headers.ToString());
             var nonce = GetHeader(request.Headers, UniCortexHttpHeaders.Nonce);
             var signature = GetHeader(request.Headers, UniCortexHttpHeaders.Signature);
+            var bodyHash = GetHeader(request.Headers, UniCortexHttpHeaders.ContentSha256);
             var body = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
             string? signedWith = null;
-            if (nonce is not null && signature is not null)
+            if (nonce is not null && signature is not null && bodyHash is not null)
             {
                 Nonces.Add(nonce);
-                signedWith = s_knownTokens.FirstOrDefault(token => UniCortexSignature.SignRequest(token, nonce,
-                    request.Method.Method, request.RequestUri.PathAndQuery, body) == signature);
+                BodyHashes.Add(bodyHash);
+                // As the Editor's server does: the signature covers the hash that the request names, and the body
+                // must have that hash.
+                if (bodyHash == UniCortexSignature.HashBody(body))
+                {
+                    signedWith = s_knownTokens.FirstOrDefault(token => UniCortexSignature.SignRequest(token, nonce,
+                        request.Method.Method, request.RequestUri.PathAndQuery, bodyHash) == signature);
+                }
             }
 
             SignedWith.Add(signedWith);

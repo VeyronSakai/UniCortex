@@ -33,6 +33,11 @@ namespace UniCortex.Editor.Tests.TestDoubles
         /// </summary>
         public string ResponseSignature { get; private set; }
 
+        /// <summary>
+        /// Whether ReadBodyAsync was called.
+        /// </summary>
+        public bool IsBodyRead { get; private set; }
+
         private Func<int, byte[], string> _computeSignature;
 
         public FakeRequestContext(HttpMethodType httpMethod, string path, string body = "")
@@ -70,6 +75,7 @@ namespace UniCortex.Editor.Tests.TestDoubles
 
         public Task<string> ReadBodyAsync()
         {
+            IsBodyRead = true;
             return Task.FromResult(Body);
         }
 

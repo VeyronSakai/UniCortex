@@ -23,8 +23,9 @@ namespace UniCortex.Editor.Infrastructures
             "Requests with an Origin header are not accepted: web pages must not drive the Editor.";
 
         private static readonly string s_invalidSignatureMessage =
-            $"Requests without a valid {UniCortexHttpHeaders.Signature} header, or with an " +
-            $"{UniCortexHttpHeaders.Nonce} header that was sent before, are not accepted. The signature is made with " +
+            $"Requests without a valid {UniCortexHttpHeaders.Signature} header, with an " +
+            $"{UniCortexHttpHeaders.Nonce} header that was sent before, or with a body other than the one that the " +
+            $"{UniCortexHttpHeaders.ContentSha256} header names, are not accepted. The signature is made with " +
             "the token in Library/UniCortex/config.json, where the MCP server and the CLI read it, and the token " +
             "changes every time the server starts (including every domain reload).";
 
@@ -78,12 +79,17 @@ namespace UniCortex.Editor.Infrastructures
 
             // The loopback address is reachable from every OS account on the machine; only the user can read the
             // token (Library/UniCortex/config.json is readable by its owner only).
+            // The body is read only once the headers have shown that the sender knows the token: the server handles
+            // one request at a time, so a sender without the token must not be able to make it wait for a body.
             var nonce = context.GetHeader(UniCortexHttpHeaders.Nonce);
-            if (!await IsSignedAsync(context, nonce) || !AcceptNonce(nonce))
+            var bodyHash = context.GetHeader(UniCortexHttpHeaders.ContentSha256);
+            if (!IsSigned(context, nonce, bodyHash) || !AcceptNonce(nonce) ||
+                !await HasSignedBodyAsync(context, bodyHash))
             {
                 Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request has no " +
-                                 $"valid {UniCortexHttpHeaders.Signature} header, or its " +
-                                 $"{UniCortexHttpHeaders.Nonce} was sent before.");
+                                 $"valid {UniCortexHttpHeaders.Signature} header, its " +
+                                 $"{UniCortexHttpHeaders.Nonce} was sent before, or its body is not the one that " +
+                                 "was signed.");
                 await context.WriteResponseAsync(HttpStatusCodes.Unauthorized,
                     JsonUtility.ToJson(new ErrorResponse(s_invalidSignatureMessage)));
                 return;
@@ -96,23 +102,33 @@ namespace UniCortex.Editor.Infrastructures
             await _router.HandleRequestAsync(context, cancellationToken);
         }
 
-        private async Task<bool> IsSignedAsync(IRequestContext context, string nonce)
+        /// <summary>
+        /// Checks the signature with the headers alone: it covers the hash of the body that the request names, and
+        /// HasSignedBodyAsync then checks the body against that hash.
+        /// </summary>
+        private bool IsSigned(IRequestContext context, string nonce, string bodyHash)
         {
             var signature = context.GetHeader(UniCortexHttpHeaders.Signature);
-            if (string.IsNullOrEmpty(nonce) || string.IsNullOrEmpty(signature))
+            if (string.IsNullOrEmpty(nonce) || string.IsNullOrEmpty(signature) || string.IsNullOrEmpty(bodyHash))
             {
                 return false;
             }
 
-            var body = Encoding.UTF8.GetBytes(await context.ReadBodyAsync());
             var method = context.HttpMethod.ToString().ToUpperInvariant();
-            var expected = UniCortexSignature.SignRequest(_token, nonce, method, context.PathAndQuery, body);
+            var expected = UniCortexSignature.SignRequest(_token, nonce, method, context.PathAndQuery, bodyHash);
             return UniCortexSignature.AreEqual(signature, expected);
+        }
+
+        private static async Task<bool> HasSignedBodyAsync(IRequestContext context, string bodyHash)
+        {
+            var body = Encoding.UTF8.GetBytes(await context.ReadBodyAsync());
+            return UniCortexSignature.AreEqual(UniCortexSignature.HashBody(body), bodyHash);
         }
 
         /// <summary>
         /// Records the nonce of a request whose signature is valid, and returns false when it was accepted before:
-        /// a process that captured a request (e.g. while it held the port) must not be able to send it again.
+        /// a process that captured a request (e.g. while it held the port) must not be able to send it again. This
+        /// runs before the body is read, so such a process cannot make the server wait for a body either.
         /// </summary>
         private bool AcceptNonce(string nonce)
         {

@@ -26,11 +26,22 @@ public class UniCortexSignatureTest
         var body = "{}"u8.ToArray();
 
         // Act
-        var request = UniCortexSignature.SignRequest("token", "nonce", "GET", "/ping", body);
+        var request = UniCortexSignature.SignRequest("token", "nonce", "GET", "/ping",
+            UniCortexSignature.HashBody(body));
         var response = UniCortexSignature.SignResponse("token", "nonce", 200, body);
 
         // Assert
         Assert.That(request, Is.Not.EqualTo(response));
+    }
+
+    [Test]
+    public void HashBody_ReturnsSha256AsLowercaseHex()
+    {
+        // Act
+        var hash = UniCortexSignature.HashBody("abc"u8.ToArray());
+
+        // Assert
+        Assert.That(hash, Is.EqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
     }
 
     [TestCase("abc", "abc", true)]
@@ -40,7 +51,7 @@ public class UniCortexSignatureTest
     public void AreEqual_ComparesWholeValues(string? a, string b, bool expected)
     {
         // Act
-        var result = UniCortexSignature.AreEqual(a!, b);
+        var result = UniCortexSignature.AreEqual(a, b);
 
         // Assert
         Assert.That(result, Is.EqualTo(expected));
