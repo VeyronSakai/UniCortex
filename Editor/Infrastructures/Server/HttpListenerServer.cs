@@ -175,26 +175,31 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
-        /// <summary>
-        /// Never throws: an exception that left this method would end the listen loop, and the server would answer
-        /// no request until the next domain reload. Any sender can reach this code, without the token.
-        /// </summary>
         private async Task HandleContextAsync(HttpListenerContext httpContext, CancellationToken token)
         {
+            // An exception that leaves this method ends the listen loop, and the server then answers no request
+            // until the next domain reload. Any sender can choose the method, without the token.
+            if (!HttpListenerRequestContext.TryParseMethod(httpContext.Request.HttpMethod, out var method))
+            {
+                RespondMethodNotAllowed(httpContext);
+                return;
+            }
+
+            var context = new HttpListenerRequestContext(httpContext, method);
             try
             {
-                if (!HttpListenerRequestContext.TryParseMethod(httpContext.Request.HttpMethod, out var method))
-                {
-                    RespondMethodNotAllowed(httpContext);
-                    return;
-                }
-
-                await HandleRequestAsync(new HttpListenerRequestContext(httpContext, method), httpContext, token);
+                await _router.HandleRequestAsync(context, token);
+            }
+            catch (OperationCanceledException e)
+            {
+                Debug.LogWarning(
+                    $"[UniCortex] {httpContext.Request.HttpMethod} {httpContext.Request.Url.AbsolutePath} request was cancelled: {e.Message}");
+                await TryWriteExceptionResponseAsync(context, e);
             }
             catch (Exception e)
             {
                 Debug.LogError($"[UniCortex] Request handling failed: {e}");
-                AbortResponse(httpContext);
+                await TryWriteExceptionResponseAsync(context, e);
             }
         }
 
@@ -216,40 +221,7 @@ namespace UniCortex.Editor.Infrastructures
             }
             catch (Exception)
             {
-                // The sender closed the connection.
-                AbortResponse(httpContext);
-            }
-        }
-
-        private static void AbortResponse(HttpListenerContext httpContext)
-        {
-            try
-            {
-                httpContext.Response.Abort();
-            }
-            catch (Exception)
-            {
-                // The connection is already closed.
-            }
-        }
-
-        private async Task HandleRequestAsync(HttpListenerRequestContext context, HttpListenerContext httpContext,
-            CancellationToken token)
-        {
-            try
-            {
-                await _router.HandleRequestAsync(context, token);
-            }
-            catch (OperationCanceledException e)
-            {
-                Debug.LogWarning(
-                    $"[UniCortex] {httpContext.Request.HttpMethod} {httpContext.Request.Url.AbsolutePath} request was cancelled: {e.Message}");
-                await TryWriteExceptionResponseAsync(context, e);
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[UniCortex] Request handling failed: {e}");
-                await TryWriteExceptionResponseAsync(context, e);
+                // The sender closed the connection. The exception must not end the listen loop.
             }
         }
 
