@@ -81,7 +81,11 @@ namespace UniCortex.Editor.Domains.Models
 
         private static string ToHex(byte[] bytes)
         {
+            // Convert.ToHexStringLower, which CA1872 suggests, is not in .NET Standard 2.1, and Unity compiles this
+            // file too. The same code runs on both sides, so that they cannot make different values.
+#pragma warning disable CA1872
             return BitConverter.ToString(bytes).Replace("-", string.Empty).ToLowerInvariant();
+#pragma warning restore CA1872
         }
     }
 }
