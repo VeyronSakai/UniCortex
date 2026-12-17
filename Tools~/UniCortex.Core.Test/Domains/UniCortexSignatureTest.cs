@@ -51,7 +51,7 @@ public class UniCortexSignatureTest
     public void AreEqual_ComparesWholeValues(string? a, string b, bool expected)
     {
         // Act
-        var result = UniCortexSignature.AreEqual(a!, b);
+        var result = UniCortexSignature.AreEqual(a, b);
 
         // Assert
         Assert.That(result, Is.EqualTo(expected));

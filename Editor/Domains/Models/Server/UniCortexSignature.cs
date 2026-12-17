@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Security.Cryptography;
 using System.Text;
@@ -46,7 +48,7 @@ namespace UniCortex.Editor.Domains.Models
         /// <summary>
         /// The SHA-256 of a body as lowercase hex, which a request sends in the X-UniCortex-Content-SHA256 header.
         /// </summary>
-        public static string HashBody(byte[] body)
+        public static string HashBody(byte[]? body)
         {
             using var sha256 = SHA256.Create();
             return ToHex(sha256.ComputeHash(body ?? Array.Empty<byte>()));
@@ -57,7 +59,7 @@ namespace UniCortex.Editor.Domains.Models
         /// of a guessed signature is right. (CryptographicOperations.FixedTimeEquals is not in the .NET Framework
         /// profile that Editor assemblies are compiled against by default.)
         /// </summary>
-        public static bool AreEqual(string a, string b)
+        public static bool AreEqual(string? a, string? b)
         {
             if (a == null || b == null || a.Length != b.Length)
             {
