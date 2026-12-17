@@ -175,9 +175,67 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
+        /// <summary>
+        /// Never throws: an exception that left this method would end the listen loop, and the server would answer
+        /// no request until the next domain reload. Any sender can reach this code, without the token.
+        /// </summary>
         private async Task HandleContextAsync(HttpListenerContext httpContext, CancellationToken token)
         {
-            var context = new HttpListenerRequestContext(httpContext);
+            try
+            {
+                if (!HttpListenerRequestContext.TryParseMethod(httpContext.Request.HttpMethod, out var method))
+                {
+                    RespondMethodNotAllowed(httpContext);
+                    return;
+                }
+
+                await HandleRequestAsync(new HttpListenerRequestContext(httpContext, method), httpContext, token);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[UniCortex] Request handling failed: {e}");
+                AbortResponse(httpContext);
+            }
+        }
+
+        /// <summary>
+        /// Answers 405 to a method other than GET and POST, e.g. the OPTIONS of a browser's CORS preflight. The
+        /// response has no body and is not logged: the sender has not shown that it knows the token, so it must not
+        /// be able to fill the Console.
+        /// </summary>
+        private static void RespondMethodNotAllowed(HttpListenerContext httpContext)
+        {
+            try
+            {
+                var response = httpContext.Response;
+                response.StatusCode = HttpStatusCodes.MethodNotAllowed;
+                response.Headers["Allow"] = "GET, POST";
+                // The request may have a body, which is not read (see HttpListenerRequestContext).
+                response.KeepAlive = false;
+                response.Close();
+            }
+            catch (Exception)
+            {
+                // The sender closed the connection.
+                AbortResponse(httpContext);
+            }
+        }
+
+        private static void AbortResponse(HttpListenerContext httpContext)
+        {
+            try
+            {
+                httpContext.Response.Abort();
+            }
+            catch (Exception)
+            {
+                // The connection is already closed.
+            }
+        }
+
+        private async Task HandleRequestAsync(HttpListenerRequestContext context, HttpListenerContext httpContext,
+            CancellationToken token)
+        {
             try
             {
                 await _router.HandleRequestAsync(context, token);

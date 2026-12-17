@@ -127,6 +127,31 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.IsFalse(called);
         }
 
+        [TestCase("OPTIONS")]
+        [TestCase("HEAD")]
+        [TestCase("PUT")]
+        [TestCase("DELETE")]
+        public void Start_Returns405AndAnswersNextRequest_WhenMethodIsNeitherGetNorPost(string method)
+        {
+            // Arrange
+            // Any sender can choose the method, e.g. a browser with the OPTIONS of a CORS preflight; a request
+            // without the token must not stop the server.
+            var called = false;
+            _server = StartGuardedServerWithPingRoute(() => called = true);
+            using var unsupported = new HttpRequestMessage(new HttpMethod(method),
+                $"{HttpListenerServer.GetUrl(_port)}{PingRoute}");
+            using var request = CreatePingRequest();
+
+            // Act
+            using var rejected = Task.Run(() => _client.SendAsync(unsupported)).GetAwaiter().GetResult();
+            using var response = Task.Run(() => _client.SendAsync(request)).GetAwaiter().GetResult();
+
+            // Assert
+            Assert.AreEqual(HttpStatusCode.MethodNotAllowed, rejected.StatusCode);
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            Assert.IsTrue(called);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void Start_AnswersNextRequest_WhileRejectedRequestStillSendsItsBody(bool sendsSignatureHeaders)

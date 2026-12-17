@@ -38,6 +38,14 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         private readonly HashSet<string> _acceptedNonces = new();
 
+        /// <summary>
+        /// Whether a rejected request of each kind was logged since the server started. Each kind is logged once,
+        /// and without the request's path: senders without the token choose the path and the number of requests,
+        /// the Console is read by the agent (GET /console/logs), and its text must not come from them.
+        /// </summary>
+        private bool _loggedWebPageRequest;
+        private bool _loggedInvalidSignature;
+
         public RequestAccessGuard(IRequestRouter router, string token)
         {
             if (string.IsNullOrEmpty(token))
@@ -70,8 +78,13 @@ namespace UniCortex.Editor.Infrastructures
             // client why the request is rejected, and in case the token leaks.
             if (!string.IsNullOrEmpty(context.GetHeader(OriginHeader)))
             {
-                Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request came " +
-                                 "from a web page.");
+                if (!_loggedWebPageRequest)
+                {
+                    _loggedWebPageRequest = true;
+                    Debug.LogWarning("[UniCortex] A request was rejected: it came from a web page. Later requests " +
+                                     "of this kind are not logged until the server starts again.");
+                }
+
                 await context.WriteResponseAsync(HttpStatusCodes.Forbidden,
                     JsonUtility.ToJson(new ErrorResponse(WebPageRequestMessage)));
                 return;
@@ -86,10 +99,15 @@ namespace UniCortex.Editor.Infrastructures
             if (!IsSigned(context, nonce, bodyHash) || !AcceptNonce(nonce) ||
                 !await HasSignedBodyAsync(context, bodyHash))
             {
-                Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request has no " +
-                                 $"valid {UniCortexHttpHeaders.Signature} header, its " +
-                                 $"{UniCortexHttpHeaders.Nonce} was sent before, or its body is not the one that " +
-                                 "was signed.");
+                if (!_loggedInvalidSignature)
+                {
+                    _loggedInvalidSignature = true;
+                    Debug.LogWarning("[UniCortex] A request was rejected: it has no valid " +
+                                     $"{UniCortexHttpHeaders.Signature} header, its {UniCortexHttpHeaders.Nonce} " +
+                                     "was sent before, or its body is not the one that was signed. Later requests " +
+                                     "of this kind are not logged until the server starts again.");
+                }
+
                 await context.WriteResponseAsync(HttpStatusCodes.Unauthorized,
                     JsonUtility.ToJson(new ErrorResponse(s_invalidSignatureMessage)));
                 return;
