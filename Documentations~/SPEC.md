@@ -189,6 +189,8 @@ Response: `{"success": true}`
 #### POST `/editor/domain-reload`
 Requests a domain reload (script recompilation). `CompilationPipeline.RequestScriptCompilation()`
 
+While a compilation is already running (`EditorApplication.isCompiling`, e.g. one started by `/asset-database/refresh` just before), no other one is requested: the response is held for the running one in the same way. `RequestScriptCompilation()` cancels the running build, and when that comes after the build's compiler has finished, Unity 2022.3 never leaves the compilation: the task that writes the build's profile is started with the cancelled token, and `EditorCompilation.TickCompilationPipeline` throws `TaskCanceledException` from waiting for it on every tick, before it clears the compilation. The domain is never reloaded then, and the Editor has to be restarted.
+
 The response is held until the compilation finishes:
 - Compilation succeeded: `{"success": true}`, written right before the domain reload starts. The server stops for the reload only after this response has been written, so the request is not cancelled with a `503` (which would make the client resend it and reload the domain again)
 - Compilation failed with errors (the domain is not reloaded): `400 Bad Request` with `{"error": "Script compilation failed, ..."}`

@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UnityEditor;
@@ -22,9 +23,24 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         private TaskCompletionSource<bool> _pendingReloadSource;
         private bool _hasCompileErrors;
+        private readonly Func<bool> _isCompiling;
+        private readonly Action _requestScriptCompilation;
 
         public CompilationPipelineAdapter()
+            : this(() => EditorApplication.isCompiling, () => CompilationPipeline.RequestScriptCompilation())
         {
+        }
+
+        /// <summary>
+        /// For tests, which cannot start a compilation: isCompiling stands for EditorApplication.isCompiling and
+        /// requestScriptCompilation for CompilationPipeline.RequestScriptCompilation.
+        /// </summary>
+        internal CompilationPipelineAdapter(Func<bool> isCompiling, Action requestScriptCompilation)
+        {
+            _isCompiling = isCompiling;
+            _requestScriptCompilation = requestScriptCompilation;
+
+
             // Event subscriptions are discarded by a domain reload, so they live as long as this domain.
             // Compile errors are only reported per assembly (assemblyCompilationFinished), which is raised several
             // times in one compilation, so errors are recorded there and the result is decided once in
@@ -41,7 +57,19 @@ namespace UniCortex.Editor.Infrastructures
             // synchronously on the main thread inside the compilation events or beforeAssemblyReload.
             _pendingCompilationSource ??=
                 new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            CompilationPipeline.RequestScriptCompilation();
+
+            // A compilation that is already running (e.g. started by an asset database refresh just before) is
+            // waited for instead of requesting another one. RequestScriptCompilation cancels the running build, and
+            // when that comes after the build's compiler has finished, Unity (2022.3) never leaves the compilation:
+            // the build succeeds, but the task that writes its profile is started with the cancelled token, and
+            // EditorCompilation.TickCompilationPipeline throws TaskCanceledException from waiting for it on every
+            // tick, before it clears the compilation. The domain is then never reloaded and the Editor has to be
+            // restarted.
+            if (!_isCompiling())
+            {
+                _requestScriptCompilation();
+            }
+
             return _pendingCompilationSource.Task;
         }
 
