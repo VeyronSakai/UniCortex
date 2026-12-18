@@ -15,7 +15,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
     {
         private const string Route = "/test/route";
         private const string Token = "test-token";
-        private const string Body = "{\"code\":\"x\"}";
+        private const string Body = "{\"name\":\"x\"}";
         private const string ResponseBody = "{\"result\":\"ok\"}";
 
         private readonly List<string> _warnings = new();
@@ -55,8 +55,8 @@ namespace UniCortex.Editor.Tests.Infrastructures
         [TestCase(null, "POST", Route, Body)]
         [TestCase("wrong-token", "POST", Route, Body)]
         [TestCase(Token, "GET", Route, Body)]
-        [TestCase(Token, "POST", "/csharp/execute", Body)]
-        [TestCase(Token, "POST", Route, "{\"code\":\"y\"}")]
+        [TestCase(Token, "POST", "/menu-item/execute", Body)]
+        [TestCase(Token, "POST", Route, "{\"name\":\"y\"}")]
         public void HandleRequestAsync_Returns401WithoutCallingRouter_WhenSignatureIsMissingOrDoesNotMatch(
             string token, string signedMethod, string signedPath, string signedBody)
         {

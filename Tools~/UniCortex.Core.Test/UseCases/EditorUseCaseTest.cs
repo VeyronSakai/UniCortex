@@ -132,7 +132,7 @@ public class EditorUseCaseTest
     public async ValueTask EnsureEditModeAsync_ReturnsInEditMode_WhenCalledWhileEnteringPlayMode()
     {
         // Arrange: ask the Editor to enter play mode without waiting until it is there.
-        await _fixture.CSharpUseCase.ExecuteAsync("EditorApplication.EnterPlaymode();", CancellationToken.None);
+        await _fixture.MenuItemUseCase.ExecuteAsync("Edit/Play", CancellationToken.None);
 
         // Act
         await _fixture.EnsureEditModeAsync();

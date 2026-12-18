@@ -19,6 +19,12 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.recorder",
+            "expression": "2.0.0",
+            "define": "UNICORTEX_RECORDER"
+        }
+    ],
     "noEngineReferences": false
 }

@@ -5,7 +5,6 @@ using UniCortex.Editor.Handlers.AudioMixer;
 using UniCortex.Editor.Handlers.Asset;
 using UniCortex.Editor.Handlers.Component;
 using UniCortex.Editor.Handlers.Console;
-using UniCortex.Editor.Handlers.CSharp;
 using UniCortex.Editor.Handlers.Extension;
 using UniCortex.Editor.Handlers.Editor;
 using UniCortex.Editor.Handlers.GameObject;
@@ -611,13 +610,6 @@ namespace UniCortex.Editor
             playTimelineHandler.Register(router);
             stopTimelineHandler.Register(router);
             evaluateTimelineHandler.Register(router);
-
-            var csharpScriptOps = new CSharpScriptOperationsAdapter();
-            var csharpReferencesHandler =
-                new CSharpReferencesHandler(new GetCSharpReferencesUseCase(csharpScriptOps));
-            var executeCSharpHandler = new ExecuteCSharpHandler(new ExecuteCSharpUseCase(dispatcher, csharpScriptOps));
-            csharpReferencesHandler.Register(router);
-            executeCSharpHandler.Register(router);
 
             var extensionRegistry = new ExtensionRegistry();
             var extensionListHandler = new ExtensionListHandler(extensionRegistry);

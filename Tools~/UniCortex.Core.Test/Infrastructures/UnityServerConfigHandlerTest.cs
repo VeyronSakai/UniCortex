@@ -23,8 +23,8 @@ public class UnityServerConfigHandlerTest
         using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
 
         // Act
-        using var response = await client.PostAsync($"{OldUrl}/csharp/execute",
-            new StringContent("{\"code\":\"x\"}", Encoding.UTF8, "application/json"));
+        using var response = await client.PostAsync($"{OldUrl}/menu-item/execute",
+            new StringContent("{\"menuPath\":\"x\"}", Encoding.UTF8, "application/json"));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -36,12 +36,12 @@ public class UnityServerConfigHandlerTest
     public async ValueTask SendAsync_SendsHashOfBody_SoThatServerCanCheckSignatureBeforeReadingBody()
     {
         // Arrange
-        const string body = "{\"code\":\"x\"}";
+        const string body = "{\"menuPath\":\"x\"}";
         var server = new FakeServer();
         using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
 
         // Act
-        using var response = await client.PostAsync($"{OldUrl}/csharp/execute",
+        using var response = await client.PostAsync($"{OldUrl}/menu-item/execute",
             new StringContent(body, Encoding.UTF8, "application/json"));
 
         // Assert

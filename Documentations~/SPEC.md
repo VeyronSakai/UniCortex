@@ -89,7 +89,7 @@ UniCortex/
 - The MCP server and the CLI read this file via the `UNICORTEX_PROJECT_PATH` environment variable
 - On macOS and Linux, the file is readable by its owner only (`600`), in a folder that only its owner can open (`700`), both set with `chmod` (libc, since Mono in Unity has no `File.SetUnixFileMode`). Permissions are checked only when a file is opened, so the folder is restricted first, and the token is written to a new temporary file that then replaces the old file with `rename`: the token is never in a file that someone else could have opened, and a client never reads a half-written file
 - On macOS, every ACL entry of the folder is also removed (`acl_set_file` with an empty ACL, libc) after the `chmod`, so that the file inherits none. A file or folder inherits the entries of its parent that are marked for inheritance (Finder adds them when a folder is shared with another account), `chmod` changes only the mode, and an entry that allows reading is checked before the mode. On Linux, `chmod 600` also sets the mask of a POSIX ACL, which masks the entries for other accounts
-- On Windows, the folder is restricted the same way first, with `icacls`: the entries that it inherits from the project are removed, and the current user gets full control of the folder and of everything in it. The user is given by account name, since `WindowsIdentity.User` (the SID) throws `NotImplementedException` in the Editor's Mono. In a folder under the user's profile, icacls may keep the entries for SYSTEM and Administrators as explicit ones; those accounts can read any file anyway. The token is written to a new temporary file, which inherits that ACL, and the file is replaced with `File.Replace` (or moved into place when there is none). Reading the token is enough to run code in the Editor, and a project folder is often readable by more accounts than can write to it (e.g. a folder outside the user profile), so the file cannot keep the ACL that the project passes down
+- On Windows, the folder is restricted the same way first, with `icacls`: the entries that it inherits from the project are removed, and the current user gets full control of the folder and of everything in it. The user is given by account name, since `WindowsIdentity.User` (the SID) throws `NotImplementedException` in the Editor's Mono. In a folder under the user's profile, icacls may keep the entries for SYSTEM and Administrators as explicit ones; those accounts can read any file anyway. The token is written to a new temporary file, which inherits that ACL, and the file is replaced with `File.Replace` (or moved into place when there is none). Reading the token is enough to drive the Editor, and a project folder is often readable by more accounts than can write to it (e.g. a folder outside the user profile), so the file cannot keep the ACL that the project passes down
 
 ### Main-thread Dispatch
 
@@ -108,7 +108,7 @@ Some operations must run inside the player loop in Play Mode, because APIs such 
 
 Code on the main thread that runs once for every GameObject, component, Console row or Profiler sample keeps its garbage small, since a scene can hold tens of thousands of them and the garbage is collected on the Editor's main thread:
 
-- A list that does not leave the method comes from `UnityEngine.Pool` (`ListPool<T>`, `HashSetPool<T>`) and is filled by the Unity API that takes a list (`Scene.GetRootGameObjects(List<GameObject>)`, `GameObject.GetComponents(List<T>)`) in place of the one that returns a new array. The pools are not thread-safe, so they are used on the main thread only (not in `GET /csharp/references`, which is answered on the server's thread)
+- A list that does not leave the method comes from `UnityEngine.Pool` (`ListPool<T>`, `HashSetPool<T>`) and is filled by the Unity API that takes a list (`Scene.GetRootGameObjects(List<GameObject>)`, `GameObject.GetComponents(List<T>)`) in place of the one that returns a new array. The pools are not thread-safe, so they are used on the main thread only
 - A list that is returned in a response is created with its capacity when the number of entries is known
 - A loop over a `Transform`, an `Array` or an interface such as `IReadOnlyList<T>` uses `for` with an index: `foreach` allocates an enumerator for them. `foreach` over a `List<T>`, an array or a `Dictionary<TKey, TValue>` allocates nothing and stays
 - LINQ and lambdas that capture a variable are avoided there; they stay where they run once for a request (e.g. to build an error message)
@@ -134,8 +134,8 @@ Request/response JSON serialization uses DTO classes.
 
 Responses are always `application/json; charset=utf-8`.
 On error: an HTTP status code plus `{"error": "message"}`.
-Requests with an `Origin` header get `403 Forbidden` before they are routed. Browsers add the header to the requests that a web page sends, and other clients (the MCP server, the CLI) do not. A web page can send a simple `POST` to `localhost` without a CORS preflight, so it could otherwise drive the Editor, and run any code through `/csharp/execute`, while the user browses the web.
-Every request must prove that it knows the session's token (from `Library/UniCortex/config.json`) without sending it: it sends a new random value in the `X-UniCortex-Nonce` header, the SHA-256 of its body in the `X-UniCortex-Content-SHA256` header (`UniCortexSignature.HashBody`) and, in the `X-UniCortex-Signature` header, an HMAC-SHA256 with the token as the key over the nonce, its method, its path with the query as sent and that SHA-256 (`UniCortexSignature.SignRequest`). A request without a valid signature, with a nonce that the server accepted before, or with a body that does not have the SHA-256 that its header names, gets `401 Unauthorized` before it is routed. The server checks the signature and the nonce with the headers alone and reads the body only after that: it handles one request at a time, so a process without the token must not be able to hold it with a body that does not end. For the same reason it closes the connection after it answers a request whose body it did not read (`HttpListener` would otherwise read the rest of the body to keep the connection). The loopback address is reachable from every OS account on the machine (including services), and the file is readable by its owner only, so this keeps other accounts from running code in the Editor; and since the token itself never goes over the connection, a process of another account that holds the port while the domain reloads receives signatures instead, which the server does not accept again. It does see the bodies of the requests resent to it (e.g. the assembly of `/csharp/execute`); they are not encrypted, which is accepted, since it can neither run them in the Editor nor answer them. The checks run in `RequestAccessGuard`, which wraps the router: `403` first, then `401`.
+Requests with an `Origin` header get `403 Forbidden` before they are routed. Browsers add the header to the requests that a web page sends, and other clients (the MCP server, the CLI) do not. A web page can send a simple `POST` to `localhost` without a CORS preflight, so it could otherwise drive the Editor while the user browses the web.
+Every request must prove that it knows the session's token (from `Library/UniCortex/config.json`) without sending it: it sends a new random value in the `X-UniCortex-Nonce` header, the SHA-256 of its body in the `X-UniCortex-Content-SHA256` header (`UniCortexSignature.HashBody`) and, in the `X-UniCortex-Signature` header, an HMAC-SHA256 with the token as the key over the nonce, its method, its path with the query as sent and that SHA-256 (`UniCortexSignature.SignRequest`). A request without a valid signature, with a nonce that the server accepted before, or with a body that does not have the SHA-256 that its header names, gets `401 Unauthorized` before it is routed. The server checks the signature and the nonce with the headers alone and reads the body only after that: it handles one request at a time, so a process without the token must not be able to hold it with a body that does not end. For the same reason it closes the connection after it answers a request whose body it did not read (`HttpListener` would otherwise read the rest of the body to keep the connection). The loopback address is reachable from every OS account on the machine (including services), and the file is readable by its owner only, so this keeps other accounts from driving the Editor; and since the token itself never goes over the connection, a process of another account that holds the port while the domain reloads receives signatures instead, which the server does not accept again. It does see the bodies of the requests resent to it; they are not encrypted, which is accepted, since it can neither send them to the Editor nor answer them. The checks run in `RequestAccessGuard`, which wraps the router: `403` first, then `401`.
 A rejected request is logged to the Unity Console as a warning without its path: senders without the token choose the path, and the agent reads the Console (`GET /console/logs`), so its text must not come from them. A `405` is not logged.
 Every response to a request with a valid signature carries an `X-UniCortex-Signature` header too: an HMAC-SHA256 with the token over the request's nonce, the status code and the SHA-256 of the body (`UniCortexSignature.SignResponse`), including the error responses that the server writes when a handler throws or the server stops. The MCP server and the CLI pass on only responses with a valid signature, so a process that holds the port cannot answer in the Editor's place: they resend the request (see `HttpRequestHandler`), and an unsigned `401` gets a message of their own, since its body may come from that process. The `403` and `401` responses are not signed.
 An exception that a handler does not answer itself is answered by the router: an `ArgumentException` with `400 Bad Request` and `Invalid request: <message>`, any other exception with `500 Internal Server Error` and `Internal server error: <exception type>: <message>` (e.g. `Internal server error: InvalidOperationException: Failed to duplicate GameObject 'Cube'.`). The message is included so that the caller can tell why the request failed without reading the Unity Console; the full exception, with its stack trace, is also logged to the Console.
@@ -1830,60 +1830,6 @@ Request body:
 
 Response: `{"success": true}`
 
-### C# Execution
-
-Runs C# code in the Editor, for what the dedicated endpoints do not cover. The code is compiled on the client side (UniCortex.Core) with Roslyn, so that the Unity package needs no compiler, writes no files and causes no domain reload. A client compiles code in three steps:
-
-1. `GET /csharp/references` lists the assembly files loaded in the Editor.
-2. The client compiles the code against them into an assembly in memory. The assembly defines `public static string UniCortexScript.Run()` (in the global namespace, `CSharpScriptEntryPoint`), which runs the code and returns the string it returns.
-3. `POST /csharp/execute` sends the assembly, which the Editor loads and runs.
-
-The code runs like any other request: once at a time, on the main thread, in Edit Mode and Play Mode. Code that blocks the main thread cannot be stopped, as with any request: the Editor does not respond until the code returns, and the client waits until the caller cancels the request (see API Endpoints). A loaded assembly cannot be unloaded on Mono, so it stays in memory until the next domain reload. A compilation or domain reload that the code starts (e.g. by writing a script and calling `AssetDatabase.Refresh()`) runs after the response.
-
-#### GET `/csharp/references`
-
-Returns the files of the assemblies loaded in the Editor (`AppDomain.GetAssemblies()`), one per assembly name, without dynamic assemblies and assemblies loaded from bytes (e.g. by earlier `/csharp/execute` requests).
-
-`CSharpScriptOperationsAdapter` keeps the assemblies that it has examined and the files found for them: assemblies are only added to a domain, and each `/csharp/execute` adds one, so a request examines only the assemblies loaded since the last one (reading the name and the location of every assembly again allocated about 440 KB a request). Whether a file exists is therefore checked once, when its assembly is first seen; Core skips files that no longer exist.
-
-Unlike the other endpoints, it is answered on the server's thread, not on the main thread: listing the loaded assemblies calls no Unity API, and a request that waits for the main thread waits for the Editor's next update, which comes only about five times a second while the Editor is in the background in Edit Mode. Every `/csharp/execute` follows this request, so that wait would be paid twice for each code that is run.
-
-Response: `{"assemblyPaths": ["/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents/Managed/UnityEngine/UnityEngine.CoreModule.dll", "..."]}`
-
-#### POST `/csharp/execute`
-
-Loads an assembly with `Assembly.Load(byte[])` and runs its `UniCortexScript.Run()`.
-
-Request body: `{"assembly": "<the assembly, Base64-encoded>"}`
-
-Response:
-```json
-{
-  "result": "Main Camera (10500)",
-  "logs": [{"type": "Log", "message": "Found 1 camera"}],
-  "exception": "",
-  "omittedLogCount": 0
-}
-```
-
-- The code runs in its own Undo group (`Undo.IncrementCurrentGroup` / `Undo.CollapseUndoOperations`), so that one Undo reverts what it recorded through the Undo API. The group is not named (`Undo.SetCurrentGroupName` would add an Undo step even for code that records nothing, which a later Undo would revert instead of the change before it); Unity names the step after the last operation recorded
-- `result`: the string that the code returned. The code returns a string, so that it decides the format and the size of what comes back (e.g. names and `GetInstanceID()` to pass to other endpoints). Empty when the code returned nothing or `null`, or threw
-- `logs`: the logs emitted on the main thread while the code ran (`Application.logMessageReceived`), with their type (`Log`, `Warning`, `Error`, `Assert`, `Exception`) and message. At most the last 100 (the default of `/console/logs`): code that logs in a loop can emit tens of thousands of logs, which would all be held in memory, sent, and read by the agent as tokens. The Console still has every log
-- `omittedLogCount`: the number of logs emitted before the ones in `logs`, which were left out. `0` when `logs` has them all
-- `exception`: the exception that the code threw, with its stack trace (`Exception.ToString()`). The stack trace has no line numbers: Mono reads no debug symbols for an assembly loaded from bytes. Empty when the code returned. It is part of a `200` response, so that the logs emitted before it are returned with it
-- Returns 400 if `assembly` is missing, is not Base64 or not an assembly, or has no `public static string UniCortexScript.Run()`
-
-#### Compiling in UniCortex.Core
-
-`CSharpScriptCompiler` compiles the code with Roslyn (`Microsoft.CodeAnalysis.CSharp`) as C# 9, the version of Unity 2022.3, with `unsafe` allowed:
-
-- The code is C# statements, which become the body of `Run()`. It may start with `using` directives, which are placed outside the method, and may `return` a string (`return null;` is added after it). Returning any other type is a compile error (`CS0029`), so the code converts the value itself
-- Implicit `using` directives: `System`, `System.Collections.Generic`, `System.Linq`, `UnityEngine`, `UnityEngine.SceneManagement`, `UnityEditor`, `UnityEditor.SceneManagement`, plus the aliases `Object = UnityEngine.Object` and `Random = UnityEngine.Random`, which would otherwise be ambiguous between `System` and `UnityEngine`. An alias that the code declares itself replaces the implicit one
-- `#line` directives map compile errors back to the code as it was sent, as `(line,column): error CSxxxx: message`. Errors outside the code (e.g. after an unbalanced brace) have no position
-- The assembly gets a new name each time, since the loaded assemblies stay in the Editor
-- The references to the assembly files are kept from one compilation to the next (`CSharpScriptReferenceCache`): only the metadata of a file is read, and a file is read again when its size or its last write time has changed (a recompiled script assembly keeps its path). The Editor has about 160 assemblies loaded (60 MB of files); reading them for every compilation took about 80 ms against 3 ms with the references kept, and left their contents in native memory until a finalizer ran, so the memory of the MCP server grew with every `execute_csharp`
-- `CSharpUseCase` returns the returned string as it is, followed by the logs (`Logs:` and one `[type] message` line per log) if there are any. When the Editor left earlier logs out, the heading says so (`Logs (the last 100 of 30000; the Console has the earlier ones: get_console_logs, CLI: console logs):`). When the code returned nothing and logged nothing, it returns `The code ran and returned nothing.` It throws with the compile errors, or with the exception and the logs emitted before it
-
 ### Extension
 
 List and execute user-defined Extensions. Implementing a class derived from `ExtensionHandler` on the Unity Editor side automatically registers it for discovery.
@@ -1947,8 +1893,8 @@ The MCP server and CLI share their common HTTP communication logic and service l
 
 The use case layer and HTTP infrastructure shared between the MCP server and CLI.
 
-- **Use case layer**: `CSharpUseCase`, `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
-- **Infrastructure**: `CSharpScriptCompiler` (Roslyn, `Microsoft.CodeAnalysis.CSharp`), `HttpRequestHandler`, `UnityServerConfigHandler`, `UnityServerUrlProvider`, `UnityServerConfigProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
+- **Use case layer**: `EditorUseCase`, `GameObjectUseCase`, `ComponentUseCase`, `SceneUseCase`, `PrefabUseCase`, `TestUseCase`, `ConsoleUseCase`, `AssetUseCase`, `MenuItemUseCase`, `SceneViewUseCase`, `GameViewUseCase`, `ProfilerUseCase`, `InputUseCase`, `TimelineUseCase`, `EditorDialogUseCase`
+- **Infrastructure**: `HttpRequestHandler`, `UnityServerConfigHandler`, `UnityServerUrlProvider`, `UnityServerConfigProvider`, `HttpResponseMessageExtensions`, `UnityEditorProcessProvider`, `MacEditorDialogAccessor`, `WindowsEditorDialogAccessor`
 - **DI extension**: `ServiceCollectionExtensions.AddUniCortexCore()` registers all use cases and infrastructure in one call
 
 Each use case receives `IHttpClientFactory` and `IUnityServerUrlProvider` via constructor DI and communicates with the Unity Editor HTTP server. `UnityServerConfigHandler` sends every attempt of a request to the address in the file at that moment, signed (a new `X-UniCortex-Nonce`, the `X-UniCortex-Content-SHA256` of the body and their `X-UniCortex-Signature`, see API Endpoints) with the token in the file at that moment, both from one read by `IUnityServerConfigProvider`: `HttpRequestHandler` resends a request until the server answers, and the server has a new token and a new port after each domain reload. A request signed with a token is thus never sent to a port the token was not issued for. Without a usable address or token in the file (the Editor is not running), an attempt keeps its address and goes unsigned. The handler passes on only responses that carry a valid signature for the attempt's nonce: for any other response it throws `HttpRequestException`, so that `HttpRequestHandler` resends the request, except that an unsigned `401` is replaced by a `401` with a message of its own. It replaces the headers rather than adding second values, and resends a `401` once when the file has changed since the attempt read it. Redirects are not followed (`AllowAutoRedirect = false`): following one would change the request's address, method and body in place, so a process that holds the old port while the domain reloads could have the next attempt signed for a request of its choosing; a `3xx` is unsigned and resent like any other. An attempt has no time limit, since the Editor may take long to run a request, but while it waits for an answer the handler reads the file every 250 ms, and ends the attempt with `HttpRequestException` once the file names another address or token, so that a process that holds the old port and never answers cannot keep the request waiting after the new server has started. `UnityServerUrlProvider` accepts only an `http` URL of `127.0.0.1`, where the Editor listens, so that a `config.json` that came with someone else's project cannot send the requests (with the token and the code to run) elsewhere. `localhost` is not accepted either, since it also resolves to `::1`. Return values are `string` (JSON or message) or `byte[]` (captured images). Exceptions propagate to the caller as-is.
@@ -1975,7 +1921,7 @@ A thin wrapper that is only responsible for MCP tool definitions. Each tool clas
 - The URL and the token are read from `Library/UniCortex/config.json` under the `UNICORTEX_PROJECT_PATH` environment variable, for each request, so a new Editor session's port and token are picked up. Without `UNICORTEX_PROJECT_PATH`, a request fails with an error. The port changes when the Editor restarts, the token every time the server starts, and the server accepts only `127.0.0.1:<port>`, so there is no setting to give them directly
 - Logs go to stderr (stdout is reserved for the MCP protocol)
 
-### MCP Tools (107 tools total)
+### MCP Tools (106 tools total)
 
 To prevent AI agents from getting confused, each tool maps to a clearly distinct operation and overlap is eliminated.
 Each tool is defined as an `[McpServerTool]` method inside a `[McpServerToolType]` class.
@@ -2191,14 +2137,6 @@ Types are specified with `componentType` + `assemblyName` (e.g. `UnityEngine.Rig
 | `stop_timeline` | POST `/timeline/stop` | Stop Timeline playback (requires com.unity.timeline) |
 | `evaluate_timeline` | POST `/timeline/evaluate` | Evaluate a Timeline at the specified time without playing it (requires com.unity.timeline) |
 
-#### C# Execution (1)
-
-| Tool | API | Description |
-|------|-----|-------------|
-| `execute_csharp` | GET `/csharp/references` + POST `/csharp/execute` | Compile C# statements against the assemblies loaded in the Editor and run them on the main thread; returns the string that the code returned and the logs, or the compile errors or the exception |
-
-`execute_csharp` is annotated `ReadOnly = false` and `Destructive = true`, so that clients can keep auto-approving the read-only tools while asking before each call. Its description tells agents to prefer the dedicated tools for prefab, serialized property and Timeline edits, which go through `SerializedObject` / `Undo` and record prefab overrides and dirty state correctly.
-
 #### Extension (dynamic)
 
 Extensions are discovered dynamically from the Unity Editor's `GET /extensions/list` when the MCP server starts. They are integrated with the existing static tools via `WithListToolsHandler` / `WithCallToolHandler`.
@@ -2211,7 +2149,6 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - `remove_component` — Symmetric with `add_component`. Undo-supported, so it's safe to remove
 - Separation of `find_game_objects` and `get_component_properties` — The former returns GameObject summaries (type list only); the latter returns details for a specific component. This avoids returning a flood of properties at once
 - `execute_menu_item` — A general escape hatch for edge cases that dedicated tools don't cover
-- `execute_csharp` — Covers the operations that have no dedicated tool (materials, lighting, build settings, …). Without it, an agent writes a temporary Editor script, waits for the domain reload, runs it and deletes it. It is always available, with no setting to turn it on: an agent can already run any code by writing an Editor script or a shell command, so a switch would only add setup work (the official Unity CLI's `eval` cannot be disabled either, for the same reason). What it does add is a way for other parties to run code through the HTTP server, which the server blocks: requests from web pages, DNS rebinding and requests without a valid signature made with the session's token (e.g. from other OS accounts) are rejected (see API Endpoints)
 - `capture_game_view` / `capture_scene_view` — Required for multimodal AI agents to inspect state visually. Split by view so that the captured view is explicit: the Game View only in Play Mode, and the Scene View (including Prefab Mode) in any mode
 - `focus_scene_view` / `focus_game_view` — Switch the view the user sees in the Editor
 - `get_profiler_summary` — Returns a summary of the recorded frames instead of the frame data, which is too large to return. For details, `stop_profiler_recording` saves the frames to a `.data` file that a person can open in the Profiler window. One tool summarizes markers, counters and call stacks, so that agents read what Deep Profile, Profiler Modules and Call Stacks recorded without the Profiler window
@@ -2223,6 +2160,7 @@ Users implement an `ExtensionHandler`-derived class on the Unity Editor side and
 - Dedicated Material / shader tools — Shader files can be edited directly through the filesystem by agents
 - `find_assets` — Agents can search the filesystem directly
 - Dedicated Transform tools — Covered generically by `set_component_property`
+- `execute_csharp` (running C# code sent by the client in the Editor) — Removed. An agent can already run any code by writing an Editor script, so the tool only saved it the wait for a domain reload. For another party it was the one endpoint that turned a request accepted by the server into code of its choosing, running with the user's rights. The server rejects such requests (see API Endpoints), but without the endpoint a flaw in those checks lets the other party use only what the remaining tools do to the project. No endpoint may load or compile code that a request carries
 
 ---
 
@@ -2306,7 +2244,6 @@ timeline track list|add|remove|bind
 timeline track property list|set
 timeline clip add|remove|modify
 timeline clip property list|set
-csharp execute
 extension list|execute
 ```
 

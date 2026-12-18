@@ -47,7 +47,7 @@ namespace UniCortex.Editor.Infrastructures
 
         /// <summary>
         /// Writes the server's URL and the token to the file at the path, readable by its owner only: reading the
-        /// token is enough to run code in the Editor, and a project is often readable by more accounts than can
+        /// token is enough to drive the Editor, and a project is often readable by more accounts than can
         /// write to it.
         /// </summary>
         internal static void Write(string path, int port, string token)
@@ -56,7 +56,7 @@ namespace UniCortex.Editor.Infrastructures
             var json = JsonUtility.ToJson(new UnityServerConfig(HttpListenerServer.GetUrl(port), token));
             // Windows too: keeping the ACL inherited from the project would be enough only against accounts that can
             // write to the project, which can run code by adding a script anyway. An account that can only read the
-            // project could still read the token, and the token alone lets it run code.
+            // project could still read the token, and the token alone lets it change the project.
             if (Application.platform == RuntimePlatform.WindowsEditor)
             {
                 WriteReadableByOwnerOnlyOnWindows(path, json);
