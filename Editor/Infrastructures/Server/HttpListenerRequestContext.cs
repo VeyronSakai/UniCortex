@@ -20,10 +20,26 @@ namespace UniCortex.Editor.Infrastructures
         private Task<string> _body;
         private Func<int, byte[], string> _computeSignature;
 
-        public HttpListenerRequestContext(HttpListenerContext context)
+        public HttpListenerRequestContext(HttpListenerContext context, HttpMethodType method)
         {
             _context = context;
-            HttpMethod = (HttpMethodType)Enum.Parse(typeof(HttpMethodType), context.Request.HttpMethod, true);
+            HttpMethod = method;
+        }
+
+        /// <summary>
+        /// Returns false for a method that the server does not serve (OPTIONS, HEAD, PUT, ...). Any sender can
+        /// choose the method, so this does not throw; Enum.TryParse is not used because it also accepts numbers.
+        /// </summary>
+        public static bool TryParseMethod(string name, out HttpMethodType method)
+        {
+            if (string.Equals(name, "GET", StringComparison.OrdinalIgnoreCase))
+            {
+                method = HttpMethodType.Get;
+                return true;
+            }
+
+            method = HttpMethodType.Post;
+            return string.Equals(name, "POST", StringComparison.OrdinalIgnoreCase);
         }
 
         public HttpMethodType HttpMethod { get; }

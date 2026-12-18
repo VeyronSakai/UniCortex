@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using NUnit.Framework;
 using UniCortex.Editor.Domains.Models;
 using UniCortex.Editor.Infrastructures;
 using UniCortex.Editor.Tests.TestDoubles;
+using UnityEngine;
 
 namespace UniCortex.Editor.Tests.Infrastructures
 {
@@ -16,6 +18,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         private const string Body = "{\"code\":\"x\"}";
         private const string ResponseBody = "{\"result\":\"ok\"}";
 
+        private readonly List<string> _warnings = new();
         private RequestAccessGuard _guard;
         private int _calls;
 
@@ -147,12 +150,51 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.AreEqual(0, _calls);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void HandleRequestAsync_LogsRejectionWithoutPath_WhenRequestIsRejected(bool hasOriginHeader)
+        {
+            // Arrange
+            // A sender without the token chooses the path, and the agent reads the Console.
+            const string path = "/text-chosen-by-the-sender";
+            var context = new FakeRequestContext(HttpMethodType.Post, path, Body);
+            if (hasOriginHeader)
+            {
+                context.SetHeader("Origin", "https://example.com");
+            }
+
+            _warnings.Clear();
+            Application.logMessageReceived += CollectWarning;
+
+            // Act
+            try
+            {
+                _guard.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
+            }
+            finally
+            {
+                Application.logMessageReceived -= CollectWarning;
+            }
+
+            // Assert
+            Assert.AreEqual(1, _warnings.Count);
+            StringAssert.DoesNotContain(path, _warnings[0]);
+        }
+
         [TestCase(null)]
         [TestCase("")]
         public void Constructor_ThrowsArgumentException_WhenTokenIsEmpty(string token)
         {
             // Act & Assert
             Assert.Throws<ArgumentException>(() => new RequestAccessGuard(new RequestRouter(), token));
+        }
+
+        private void CollectWarning(string condition, string stackTrace, LogType type)
+        {
+            if (type == LogType.Warning)
+            {
+                _warnings.Add(condition);
+            }
         }
 
         private static void Sign(FakeRequestContext context, string token, string nonce, string method, string path,

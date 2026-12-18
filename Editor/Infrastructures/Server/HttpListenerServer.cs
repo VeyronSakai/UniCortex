@@ -177,7 +177,15 @@ namespace UniCortex.Editor.Infrastructures
 
         private async Task HandleContextAsync(HttpListenerContext httpContext, CancellationToken token)
         {
-            var context = new HttpListenerRequestContext(httpContext);
+            // An exception that leaves this method ends the listen loop, and the server then answers no request
+            // until the next domain reload. Any sender can choose the method, without the token.
+            if (!HttpListenerRequestContext.TryParseMethod(httpContext.Request.HttpMethod, out var method))
+            {
+                RespondMethodNotAllowed(httpContext);
+                return;
+            }
+
+            var context = new HttpListenerRequestContext(httpContext, method);
             try
             {
                 await _router.HandleRequestAsync(context, token);
@@ -192,6 +200,28 @@ namespace UniCortex.Editor.Infrastructures
             {
                 Debug.LogError($"[UniCortex] Request handling failed: {e}");
                 await TryWriteExceptionResponseAsync(context, e);
+            }
+        }
+
+        /// <summary>
+        /// Answers 405 to a method other than GET and POST, e.g. the OPTIONS of a browser's CORS preflight. The
+        /// response has no body and is not logged: the sender has not shown that it knows the token, so it must not
+        /// be able to fill the Console.
+        /// </summary>
+        private static void RespondMethodNotAllowed(HttpListenerContext httpContext)
+        {
+            try
+            {
+                var response = httpContext.Response;
+                response.StatusCode = HttpStatusCodes.MethodNotAllowed;
+                response.Headers["Allow"] = "GET, POST";
+                // The request may have a body, which is not read (see HttpListenerRequestContext).
+                response.KeepAlive = false;
+                response.Close();
+            }
+            catch (Exception)
+            {
+                // The sender closed the connection. The exception must not end the listen loop.
             }
         }
 

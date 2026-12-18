@@ -70,8 +70,9 @@ namespace UniCortex.Editor.Infrastructures
             // client why the request is rejected, and in case the token leaks.
             if (!string.IsNullOrEmpty(context.GetHeader(OriginHeader)))
             {
-                Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request came " +
-                                 "from a web page.");
+                // The log does not have the request's path, here and below: a sender without the token chooses
+                // it, and the agent reads the Console (GET /console/logs), whose text must not come from such a sender.
+                Debug.LogWarning("[UniCortex] A request was rejected: it came from a web page.");
                 await context.WriteResponseAsync(HttpStatusCodes.Forbidden,
                     JsonUtility.ToJson(new ErrorResponse(WebPageRequestMessage)));
                 return;
@@ -86,10 +87,9 @@ namespace UniCortex.Editor.Infrastructures
             if (!IsSigned(context, nonce, bodyHash) || !AcceptNonce(nonce) ||
                 !await HasSignedBodyAsync(context, bodyHash))
             {
-                Debug.LogWarning($"[UniCortex] {context.HttpMethod} {context.Path} rejected: the request has no " +
-                                 $"valid {UniCortexHttpHeaders.Signature} header, its " +
-                                 $"{UniCortexHttpHeaders.Nonce} was sent before, or its body is not the one that " +
-                                 "was signed.");
+                Debug.LogWarning("[UniCortex] A request was rejected: it has no valid " +
+                                 $"{UniCortexHttpHeaders.Signature} header, its {UniCortexHttpHeaders.Nonce} was " +
+                                 "sent before, or its body is not the one that was signed.");
                 await context.WriteResponseAsync(HttpStatusCodes.Unauthorized,
                     JsonUtility.ToJson(new ErrorResponse(s_invalidSignatureMessage)));
                 return;
