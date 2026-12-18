@@ -31,7 +31,6 @@ public sealed class UnityEditorFixture
     public InputUseCase InputUseCase { get; }
     public TimelineUseCase TimelineUseCase { get; }
     public ExtensionUseCase ExtensionUseCase { get; }
-    public CSharpUseCase CSharpUseCase { get; }
     public string BaseUrl { get; }
 
     private UnityEditorFixture(ServiceProvider provider, string baseUrl)
@@ -57,7 +56,6 @@ public sealed class UnityEditorFixture
         InputUseCase = provider.GetRequiredService<InputUseCase>();
         TimelineUseCase = provider.GetRequiredService<TimelineUseCase>();
         ExtensionUseCase = provider.GetRequiredService<ExtensionUseCase>();
-        CSharpUseCase = provider.GetRequiredService<CSharpUseCase>();
         BaseUrl = baseUrl;
     }
 

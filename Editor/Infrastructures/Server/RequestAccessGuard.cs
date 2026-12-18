@@ -11,7 +11,7 @@ namespace UniCortex.Editor.Infrastructures
 {
     /// <summary>
     /// Lets through only the requests of local clients of the user who runs the Editor, before they are routed, and
-    /// signs the responses to them. Any request can run code in the Editor (through /csharp/execute), so web pages and
+    /// signs the responses to them. Any request can change the project and drive the Editor, so web pages and
     /// processes of other OS accounts must not reach the handlers; and clients check the signature, so that a process
     /// that holds the port while the domain reloads cannot answer in the Editor's place.
     /// </summary>
