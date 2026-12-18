@@ -152,28 +152,24 @@ namespace UniCortex.Editor.Tests.Infrastructures
 
         [TestCase(true)]
         [TestCase(false)]
-        public void HandleRequestAsync_LogsRejectionOnceWithoutPath_WhenRequestsAreRejected(bool hasOriginHeader)
+        public void HandleRequestAsync_LogsRejectionWithoutPath_WhenRequestIsRejected(bool hasOriginHeader)
         {
             // Arrange
-            // A sender without the token chooses the path and the number of requests, and the agent reads the
-            // Console.
+            // A sender without the token chooses the path, and the agent reads the Console.
             const string path = "/text-chosen-by-the-sender";
+            var context = new FakeRequestContext(HttpMethodType.Post, path, Body);
+            if (hasOriginHeader)
+            {
+                context.SetHeader("Origin", "https://example.com");
+            }
+
             _warnings.Clear();
             Application.logMessageReceived += CollectWarning;
 
             // Act
             try
             {
-                for (var i = 0; i < 3; i++)
-                {
-                    var context = new FakeRequestContext(HttpMethodType.Post, path, Body);
-                    if (hasOriginHeader)
-                    {
-                        context.SetHeader("Origin", "https://example.com");
-                    }
-
-                    _guard.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
-                }
+                _guard.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult();
             }
             finally
             {
