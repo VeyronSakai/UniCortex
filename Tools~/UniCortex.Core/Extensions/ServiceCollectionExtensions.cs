@@ -59,7 +59,6 @@ public static class ServiceCollectionExtensions
         services.AddTransient<GameViewUseCase>();
         services.AddTransient<InputUseCase>();
         services.AddTransient<TimelineUseCase>();
-        services.AddTransient<CSharpUseCase>();
         services.AddTransient<ExtensionUseCase>();
         services.AddTransient<EditorDialogUseCase>();
 

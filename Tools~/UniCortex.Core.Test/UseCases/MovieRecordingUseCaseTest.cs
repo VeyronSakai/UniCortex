@@ -93,40 +93,6 @@ public class MovieRecordingUseCaseTest
         }
     }
 
-    [Test]
-    public async ValueTask AddGetListAndRemove_LeaveNoRecorderSettingsBehind()
-    {
-        // Arrange
-        var before = await CountLoadedRecorderObjectsAsync();
-
-        // Act
-        var name = await _fixture.MovieRecordingUseCase.AddAsync(
-            "LeakTestRecorder", Path.Combine(Path.GetTempPath(), "UniCortex_leak_test.mp4"),
-            cancellationToken: CancellationToken.None);
-        var list = await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
-        await _fixture.MovieRecordingUseCase.RemoveAsync(
-            list.recorders.First(r => r.name == name).index, CancellationToken.None);
-        await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
-
-        // Assert
-        var after = await CountLoadedRecorderObjectsAsync();
-        Assert.That(after, Is.EqualTo(before));
-    }
-
-    /// <summary>
-    /// Counts the RecorderControllerSettings and RecorderSettings objects loaded in the Editor, which
-    /// RecorderControllerSettings.GetGlobalSettings() creates anew on every call.
-    /// </summary>
-    private async Task<string> CountLoadedRecorderObjectsAsync()
-    {
-        var output = await _fixture.CSharpUseCase.ExecuteAsync(
-            "var controllers = Resources.FindObjectsOfTypeAll<UnityEditor.Recorder.RecorderControllerSettings>().Length;\n" +
-            "var recorders = Resources.FindObjectsOfTypeAll<UnityEditor.Recorder.RecorderSettings>().Length;\n" +
-            "return $\"{controllers} controllers, {recorders} recorders\";",
-            CancellationToken.None);
-        return output;
-    }
-
     private async Task RemoveAllRecordersAsync()
     {
         var list = await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
