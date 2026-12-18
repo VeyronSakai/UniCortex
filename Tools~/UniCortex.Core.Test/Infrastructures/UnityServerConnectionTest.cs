@@ -12,6 +12,9 @@ namespace UniCortex.Core.Test.Infrastructures;
 [TestFixture]
 public class UnityServerConnectionTest
 {
+    private const string OkResponse =
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
+
     [Test]
     public async ValueTask ConnectAsync_ConnectsToOpenPort()
     {
@@ -110,6 +113,32 @@ public class UnityServerConnectionTest
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
+    [Test]
+    public async ValueTask SendAsync_DoesNotFollowRedirect()
+    {
+        // Arrange
+        // A process that holds the Editor's old port while the domain reloads answers with a redirect. Following it
+        // would change the request's path in place, and the next attempt would be signed for that path.
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var client = new HttpClient(UnityServerConnection.CreateHandler());
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{port}/editor/ping");
+
+        // Act
+        var sending = client.SendAsync(request, cancellation.Token);
+        await AnswerOneRequestAsync(listener, cancellation.Token,
+            "HTTP/1.1 307 Temporary Redirect\r\nLocation: /scene/discard\r\nContent-Length: 0\r\n" +
+            "Connection: close\r\n\r\n");
+        using var response = await sending;
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.TemporaryRedirect));
+        Assert.That(request.RequestUri!.AbsolutePath, Is.EqualTo("/editor/ping"));
+        Assert.That(request.Method, Is.EqualTo(HttpMethod.Post));
+    }
+
     private static DnsEndPoint CreateEndPoint(int port)
     {
         return new DnsEndPoint("127.0.0.1", port);
@@ -122,7 +151,8 @@ public class UnityServerConnectionTest
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-    private static async Task AnswerOneRequestAsync(TcpListener listener, CancellationToken cancellationToken)
+    private static async Task AnswerOneRequestAsync(TcpListener listener, CancellationToken cancellationToken,
+        string response = OkResponse)
     {
         using var accepted = await listener.AcceptTcpClientAsync(cancellationToken);
         await using var stream = accepted.GetStream();
@@ -139,8 +169,6 @@ public class UnityServerConnectionTest
             request.Append(Encoding.ASCII.GetString(buffer, 0, read));
         }
 
-        var response = Encoding.ASCII.GetBytes(
-            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
-        await stream.WriteAsync(response, cancellationToken);
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(response), cancellationToken);
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -23,6 +24,11 @@ namespace UniCortex.Editor.Infrastructures
         /// rwx------ (0700) for the folder of the file.
         /// </summary>
         private const uint OwnerOnlyDirectoryMode = 0b111_000_000;
+
+        /// <summary>
+        /// ACL_TYPE_EXTENDED of macOS's sys/acl.h, the only ACL type that macOS supports.
+        /// </summary>
+        private const int AclTypeExtended = 0x00000100;
 
         /// <summary>
         /// Up to about one second in all, on the main thread while the server starts.
@@ -85,7 +91,13 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         private static void WriteReadableByOwnerOnly(string path, string json)
         {
-            Chmod(Path.GetDirectoryName(path)!, OwnerOnlyDirectoryMode);
+            var directory = Path.GetDirectoryName(path)!;
+            Chmod(directory, OwnerOnlyDirectoryMode);
+            if (Application.platform == RuntimePlatform.OSXEditor)
+            {
+                RemoveAclOnMacOS(directory);
+            }
+
             var temporaryPath = path + ".tmp";
             // A temporary file left by a crash may have been opened before the folder was restricted; a new file
             // has never been opened by anyone.
@@ -174,6 +186,35 @@ namespace UniCortex.Editor.Infrastructures
             }
         }
 
+        /// <summary>
+        /// Removes every ACL entry of the folder, which then passes none down to the files created in it. On macOS a
+        /// new file or folder inherits the entries of its parent that are marked for inheritance, such as those that
+        /// Finder adds when a user shares a folder with another account; chmod changes only the mode, and an entry
+        /// that allows reading is checked before the mode. On Linux, chmod 0600 also sets the mask of a POSIX ACL,
+        /// which then masks the entries for other accounts, so nothing is needed there.
+        /// </summary>
+        private static void RemoveAclOnMacOS(string directory)
+        {
+            var acl = acl_init(0);
+            if (acl == IntPtr.Zero)
+            {
+                throw new IOException($"acl_init failed (errno {Marshal.GetLastWin32Error()}).");
+            }
+
+            try
+            {
+                if (acl_set_file(directory, AclTypeExtended, acl) != 0)
+                {
+                    throw new IOException(
+                        $"acl_set_file failed for {directory} (errno {Marshal.GetLastWin32Error()}).");
+                }
+            }
+            finally
+            {
+                acl_free(acl);
+            }
+        }
+
         private static void Chmod(string path, uint mode)
         {
             if (chmod(path, mode) != 0)
@@ -187,5 +228,14 @@ namespace UniCortex.Editor.Infrastructures
 
         [DllImport("libc", SetLastError = true)]
         private static extern int rename(string oldPath, string newPath);
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern IntPtr acl_init(int count);
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int acl_set_file(string path, int type, IntPtr acl);
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int acl_free(IntPtr acl);
     }
 }

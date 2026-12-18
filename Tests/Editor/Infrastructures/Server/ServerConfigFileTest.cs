@@ -86,6 +86,33 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [Test]
+        public void Write_RemovesAclEntriesInheritedForOtherAccounts_OnMacOS()
+        {
+            // Arrange
+            if (Application.platform != RuntimePlatform.OSXEditor)
+            {
+                Assert.Ignore("Only macOS keeps inherited ACL entries after chmod.");
+            }
+
+            // A project folder shared for reading with everyone, as Finder does, and a file from an earlier version
+            // that inherits that entry. chmod alone keeps the entry, which allows reading before the mode is checked.
+            _path = Path.Combine(_directory, "UniCortex", "config.json");
+            Directory.CreateDirectory(_directory);
+            Run("chmod", $"+a \"everyone allow list,search,readattr,read,file_inherit,directory_inherit\" \"{_directory}\"");
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path, "{}");
+            StringAssert.Contains("everyone", Run("ls", $"-le \"{_path}\""));
+
+            // Act
+            ServerConfigFile.Write(_path, 54321, "test-token");
+
+            // Assert
+            StringAssert.DoesNotContain("everyone", Run("ls", $"-led \"{Path.GetDirectoryName(_path)}\""));
+            StringAssert.DoesNotContain("everyone", Run("ls", $"-le \"{_path}\""));
+            StringAssert.Contains("test-token", File.ReadAllText(_path));
+        }
+
+        [Test]
         public void Write_RemovesEntriesInheritedForOtherAccounts_OnWindows()
         {
             // Arrange
@@ -133,6 +160,20 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
                 CreateNoWindow = true
+            };
+            using var process = Process.Start(startInfo)!;
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Assert.AreEqual(0, process.ExitCode, output);
+            return output;
+        }
+
+        private static string Run(string fileName, string arguments)
+        {
+            var startInfo = new ProcessStartInfo(fileName, arguments)
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false
             };
             using var process = Process.Start(startInfo)!;
             var output = process.StandardOutput.ReadToEnd();

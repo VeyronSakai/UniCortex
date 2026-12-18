@@ -21,6 +21,12 @@ public sealed class UnityServerConfigHandler(IUnityServerConfigProvider configPr
         "the Editor's server starts.";
 
     /// <summary>
+    /// How often an attempt that waits for an answer reads config.json, to notice that the server moved. It is the
+    /// resend interval of HttpRequestHandler, so a request reaches the new server about as soon as a resent one would.
+    /// </summary>
+    private static readonly TimeSpan s_configCheckInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
     /// The Editor's server gets a new token and a new port every time it starts, which includes every domain reload.
     /// HttpRequestHandler resends the same request until the server answers, and this handler sits inside it, so it
     /// runs for every attempt and each attempt reads the file again: while the domain reloads, attempts still go to
@@ -61,20 +67,79 @@ public sealed class UnityServerConfigHandler(IUnityServerConfigProvider configPr
         CancellationToken cancellationToken)
     {
         var nonce = await ApplyAsync(request, config, cancellationToken);
-        var response = await base.SendAsync(request, cancellationToken);
-        if (nonce is not null && await IsSignedAsync(response, config!.token, nonce, cancellationToken))
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var stopWatching = new CancellationTokenSource();
+        var watching = CancelWhenServerMovedAsync(config, attempt, stopWatching.Token);
+        HttpResponseMessage? response = null;
+        try
         {
-            return response;
-        }
+            response = await base.SendAsync(request, attempt.Token);
+            if (nonce is not null && await IsSignedAsync(response, config!.token, nonce, attempt.Token))
+            {
+                return response;
+            }
 
-        var statusCode = response.StatusCode;
-        response.Dispose();
-        if (statusCode == HttpStatusCode.Unauthorized)
+            var statusCode = response.StatusCode;
+            response.Dispose();
+            if (statusCode == HttpStatusCode.Unauthorized)
+            {
+                return CreateUnauthorizedResponse(request);
+            }
+
+            throw new HttpRequestException("The response did not come from the Unity Editor.");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return CreateUnauthorizedResponse(request);
+            response?.Dispose();
+            throw new HttpRequestException("The Unity Editor's server moved to another port while the request " +
+                                           "waited for an answer.");
         }
+        finally
+        {
+            await stopWatching.CancelAsync();
+            await watching;
+        }
+    }
 
-        throw new HttpRequestException("The response did not come from the Unity Editor.");
+    /// <summary>
+    /// Cancels the attempt once config.json names a server other than the one that the attempt was sent to. The
+    /// attempt has no time limit, since the Editor may take long to run a request, so a process that holds the old
+    /// port while the domain reloads could otherwise keep it waiting for ever by never answering. The Editor writes
+    /// the file only when its server starts, after the old one stopped: an attempt to the old server can then get no
+    /// answer from the Editor, and the exception makes HttpRequestHandler resend it to the new one.
+    /// A file that cannot be read now is taken as unchanged.
+    /// </summary>
+    private async Task CancelWhenServerMovedAsync(UnityServerConfig? config, CancellationTokenSource attempt,
+        CancellationToken stopToken)
+    {
+        while (true)
+        {
+            try
+            {
+                await Task.Delay(s_configCheckInterval, stopToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            UnityServerConfig? current;
+            try
+            {
+                current = configProvider.GetConfig();
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(current?.token) &&
+                (current.token != config?.token || current.serverUrl != config?.serverUrl))
+            {
+                await attempt.CancelAsync();
+                return;
+            }
+        }
     }
 
     /// <summary>

@@ -269,6 +269,44 @@ public class UnityServerConfigHandlerTest
         Assert.That(server.SignedWith, Is.EqualTo(new[] { OldToken }));
     }
 
+    [Test]
+    public async ValueTask SendAsync_Throws_WhenServerMovesWhileAttemptGetsNoAnswer()
+    {
+        // Arrange
+        // A process that holds the old port while the domain reloads accepts the request and never answers. Once the
+        // Editor's new server writes the file, the attempt has to end, so that HttpRequestHandler resends it there.
+        var configProvider = new FakeConfigProvider(OldUrl, OldToken);
+        var server = new FakeServer { Delay = Timeout.InfiniteTimeSpan };
+        using var invoker = CreateInvoker(configProvider, server);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{OldUrl}/ping");
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var sending = invoker.SendAsync(request, cancellation.Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), cancellation.Token);
+
+        // Act
+        configProvider.Url = NewUrl;
+        configProvider.Token = NewToken;
+
+        // Assert
+        Assert.ThrowsAsync<HttpRequestException>(() => sending);
+        Assert.That(cancellation.IsCancellationRequested, Is.False);
+    }
+
+    [Test]
+    public async ValueTask SendAsync_WaitsForSlowAnswer_WhenServerDidNotMove()
+    {
+        // Arrange
+        // The Editor may take long to run a request; the file still names the server that the attempt went to.
+        var server = new FakeServer { Delay = TimeSpan.FromSeconds(1) };
+        using var client = CreateClient(new FakeConfigProvider(OldUrl, OldToken), server);
+
+        // Act
+        using var response = await client.GetAsync($"{OldUrl}/ping");
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
     private static HttpClient CreateClient(IUnityServerConfigProvider configProvider, HttpMessageHandler inner)
     {
         return new HttpClient(new UnityServerConfigHandler(configProvider) { InnerHandler = inner });
@@ -312,6 +350,9 @@ public class UnityServerConfigHandlerTest
 
         public bool ChangeBodyAfterSigning { get; set; }
 
+        // How long the server takes before it answers.
+        public TimeSpan Delay { get; set; } = TimeSpan.Zero;
+
         public Func<string?, HttpStatusCode> Respond { get; set; } = _ => HttpStatusCode.OK;
 
         public List<string> Uris { get; } = [];
@@ -328,6 +369,7 @@ public class UnityServerConfigHandlerTest
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
+            await Task.Delay(Delay, cancellationToken);
             Uris.Add(request.RequestUri!.ToString());
             RawHeaders.Add(request.Headers.ToString());
             var nonce = GetHeader(request.Headers, UniCortexHttpHeaders.Nonce);
