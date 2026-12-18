@@ -23,11 +23,16 @@ internal static class UnityServerConnection
     /// The time limit is in the callback rather than in SocketsHttpHandler.ConnectTimeout: that one fails with
     /// TaskCanceledException, which HttpRequestHandler does not resend, while a SocketException from the callback
     /// reaches it as HttpRequestException.
+    /// Redirects are not followed: the Editor never sends one, and following one would change the request's address,
+    /// method and body in place. A process that holds the Editor's old port while the domain reloads could then make
+    /// UnityServerConfigHandler sign a request of its choosing with the next token. A 3xx is not signed, so it is
+    /// resent like any other response that did not come from the Editor.
     /// </summary>
     internal static SocketsHttpHandler CreateHandler()
     {
         return new SocketsHttpHandler
         {
+            AllowAutoRedirect = false,
             ConnectCallback = (context, cancellationToken) =>
                 ConnectAsync(context.DnsEndPoint, ConnectTimeout, cancellationToken)
         };
