@@ -55,6 +55,22 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.AreEqual(countBefore, allRecorders.GetRecorderList().Length);
         }
 
+        [TestCase("..", "Temp/<Recorder>/<Recorder>/<Recorder>/MovieRecordingOperationsAdapterTest.mp4")]
+        [TestCase(".", "Temp/.<Recorder>/<Recorder>./<Recorder><Recorder>/MovieRecordingOperationsAdapterTest.mp4")]
+        public void AddMovieRecorder_Throws_WithoutAddingRecorder_WhenWildcardsLeadOutOfProject(string name,
+            string outputPath)
+        {
+            // Arrange
+            // The Recorder puts the recorder's name in place of <Recorder>, so these folders become "..".
+            var movieRecorders = new MovieRecordingOperationsAdapter();
+            var allRecorders = new AllRecorderOperationsAdapter();
+            var countBefore = allRecorders.GetRecorderList().Length;
+
+            // Act & Assert
+            Assert.Throws<ArgumentException>(() => movieRecorders.AddMovieRecorder(name, outputPath));
+            Assert.AreEqual(countBefore, allRecorders.GetRecorderList().Length);
+        }
+
         [Test]
         public void AddMovieRecorder_KeepsOutputInsideProject_WhenPathContainsFolderThatRecorderKnows()
         {

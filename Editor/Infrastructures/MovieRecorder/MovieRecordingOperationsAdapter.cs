@@ -51,6 +51,16 @@ namespace UniCortex.Editor.Infrastructures
                 recorder.ImageInputSettings = new GameViewInputSettings();
                 recorder.EncoderSettings = encoderSettings;
 
+                try
+                {
+                    EnsureOutputIsInProject(recorder);
+                }
+                catch
+                {
+                    UnityEngine.Object.DestroyImmediate(recorder);
+                    throw;
+                }
+
                 // Saves the settings with the new recorder to recorder.pref, so they can be released below.
                 settings.AddRecorderSettings(recorder);
 
@@ -71,8 +81,8 @@ namespace UniCortex.Editor.Infrastructures
         private static (string folder, string fileName) SplitOutputPath(string outputPath)
         {
             // "<" and ">" are not valid in a path on Windows, so other characters stand in for them while the path
-            // is resolved. The Recorder removes the path separators from the values that it puts in place of the
-            // wildcards, so they cannot lead out of the folder.
+            // is resolved. This check takes each wildcard as a plain name; EnsureOutputIsInProject checks the path
+            // again with the wildcards replaced by their values.
             var resolved = ProjectPath.ResolveInProject(
                 outputPath.Replace('<', WildcardOpenStandIn).Replace('>', WildcardCloseStandIn), "outputPath");
             var relative = Path.ChangeExtension(resolved[(ProjectPath.Root.Length + 1)..], null)
@@ -82,6 +92,19 @@ namespace UniCortex.Editor.Infrastructures
             return fileName.Length == 0
                 ? throw new ArgumentException($"outputPath must name a file: '{outputPath}'.")
                 : (separatorIndex < 0 ? "" : relative[..separatorIndex], fileName);
+        }
+
+        /// <summary>
+        /// Refuses a recorder whose output file is outside the project folder once the Recorder's wildcards are
+        /// replaced by their values. A value can be ".." (e.g. &lt;Recorder&gt; for a recorder of that name, or
+        /// &lt;Scene&gt; for a scene file named "...unity"), which turns a folder of the path into its parent. The
+        /// values can change after the recorder is added, so this is checked again when a recording starts.
+        /// </summary>
+        /// <exception cref="ArgumentException">The output file is outside the project folder.</exception>
+        private static void EnsureOutputIsInProject(RecorderSettings recorder)
+        {
+            ProjectPath.ResolveInProject(recorder.FileNameGenerator.BuildAbsolutePath(null),
+                $"The output path of recorder '{recorder.name}'");
         }
 
         public void RemoveMovieRecorder(int index)
@@ -147,6 +170,15 @@ namespace UniCortex.Editor.Infrastructures
                 {
                     throw new InvalidOperationException(
                         $"Recorder at index {index} has errors: {string.Join("; ", errors)}");
+                }
+
+                // The controller records every enabled recorder, not only the one at the index.
+                for (var i = 0; i < allRecorders.Length; i++)
+                {
+                    if (allRecorders[i].Enabled)
+                    {
+                        EnsureOutputIsInProject(allRecorders[i]);
+                    }
                 }
 
                 _activeRecorderSettings = movie;
