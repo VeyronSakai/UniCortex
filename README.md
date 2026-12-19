@@ -207,14 +207,6 @@ A curve is identified by `animatorRelativePath` (path relative to the Animator r
 |------|-------------|
 | `execute_menu_item` | Execute a Unity Editor menu item by path |
 
-#### C# Execution
-
-| Tool | Description |
-|------|-------------|
-| `execute_csharp` | Run C# statements on the Editor's main thread (Edit or Play Mode) and return the string that the code returned and the logs, or the compile errors or the exception. For what the dedicated tools don't cover, e.g. materials, lighting or build settings |
-
-The code may start with `using` directives and `return` a string, which comes back as it is (any other type is a compile error, so the code formats the value itself); common namespaces (`System`, `System.Linq`, `UnityEngine`, `UnityEditor`, …) are imported. It is compiled in memory by the MCP server or the CLI, so it writes no files and causes no domain reload, and one Undo reverts what it recorded with the Undo API. The tool is marked destructive, so MCP clients that auto-approve read-only tools still ask before running code. The Editor's HTTP server only accepts requests on the loopback address that are signed with the session's token, and rejects requests from web pages (with an `Origin` header).
-
 #### View
 
 | Tool | Description |
@@ -353,7 +345,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 - Boolean options are flags that take no value, for example `game-object modify 1234 --deactivate`.
 - Read/query commands usually print JSON, such as `scene hierarchy`, `game-object find`, `component property list`, and `recorder all list`.
 - State-changing commands usually print a short status message, such as `editor play`, `scene open`, `component add`, and `timeline track bind`.
-- `game-view capture` and `scene-view capture` write a PNG file to the path you pass, and recorder commands create media files in the configured output path.
+- `game-view capture` and `scene-view capture` write a PNG file to the path you pass, and recorder commands create media files in the configured output path, which must be inside the Unity project folder.
 
 ### Available CLI Commands
 
@@ -522,7 +514,7 @@ Component commands accept the fully-qualified component type name plus the defin
 | Command | Description |
 | --- | --- |
 | `profiler start` | Start recording with the Unity Profiler through the Profiler window, clearing the frames recorded before. |
-| `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file (absolute or relative to the project root). |
+| `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file inside the Unity project folder (absolute or relative to the project root). |
 | `profiler summary` | Print the summary of one thread of the recorded frames as JSON. `--marker-count` sets how many markers to list (default 10), `--thread-name` the thread (default `Main Thread`; e.g. `Job.Worker 0`), `--counters` the counters to summarize, and `--call-stack-count` how many recorded call stacks to list (default 10). |
 | `profiler settings get` | Print what the Profiler records as JSON: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window. |
 | `profiler settings set` | Change what the Profiler records: `--enable-deep-profile` / `--disable-deep-profile` (reloads scripts; not in Play Mode), `--call-stacks GCAlloc,JobHandleComplete` / `--no-call-stacks`, `--activate-modules` / `--deactivate-modules`. |
@@ -546,12 +538,6 @@ Component commands accept the fully-qualified component type name plus the defin
 | `timeline clip modify` | Change the timing, ease, and extrapolation of a Timeline clip. Requires `com.unity.timeline`. |
 | `timeline clip property list` | Print the serialized properties of a clip's PlayableAsset as JSON. Requires `com.unity.timeline`. |
 | `timeline clip property set` | Set a serialized property on a clip's PlayableAsset. Requires `com.unity.timeline`. |
-
-#### `csharp`
-
-| Command | Description |
-| --- | --- |
-| `csharp execute` | Run C# statements on the Editor's main thread and print the string that the code returned and the logs. |
 
 #### `extension`
 
@@ -584,9 +570,6 @@ dotnet run --project "$UNICORTEX_CLI_PROJECT" -- animation-clip curve set Assets
 # Capture the Scene View (Edit Mode) and the Game View (Play Mode)
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- scene-view capture ./Artifacts/sceneview.png
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- game-view capture ./Artifacts/gameview.png
-
-# Run C# code in the Editor
-dotnet run --project "$UNICORTEX_CLI_PROJECT" -- csharp execute 'return string.Join("\n", Object.FindObjectsOfType<Light>().Select(l => $"{l.name}: {l.intensity}"));'
 
 # Discover and run a custom extension
 dotnet run --project "$UNICORTEX_CLI_PROJECT" -- extension list
@@ -658,11 +641,12 @@ public class CountGameObjects : ExtensionHandler
 
 ## Security
 
-The HTTP server in the Unity Editor can run any code (`execute_csharp`), so it accepts requests only from the local clients of the user who runs the Editor:
+The HTTP server in the Unity Editor changes your project and drives the Editor, so it accepts requests only from the local clients of the user who runs the Editor:
 
 - It listens on the loopback address `127.0.0.1` only, and rejects requests for another host (DNS rebinding) and requests from web pages (with an `Origin` header).
 - Every request must be signed with the session's token, which is written to `Library/UniCortex/config.json`, readable by you only, and changes every time the server starts (including every domain reload). The token itself is never sent, and the server signs its responses too: the MCP server and the CLI trust only signed responses, so another process that takes the server's port while the domain reloads can neither learn the token nor answer in the Editor's place.
 - The MCP server and the CLI send requests only to `127.0.0.1`, whatever `serverUrl` the file names.
+- The server runs no code that a request carries, and writes files only inside the project folder.
 
 ## Architecture
 
