@@ -27,6 +27,19 @@ namespace UniCortex.Editor.Infrastructures
         private const char WildcardOpenStandIn = '\uE000';
         private const char WildcardCloseStandIn = '\uE001';
 
+        /// <summary>
+        /// The wildcards that a folder of an output path may contain. The Recorder makes their values itself (e.g.
+        /// a number or a date), so they cannot become "..". The values of the others can be chosen through other
+        /// requests after the recorder is added (e.g. &lt;Scene&gt; for a scene file named "...unity"), and a
+        /// recording can also be started without StartMovieRecording, e.g. by the Recorder's Quick Recording menu
+        /// item, which does not check the path again.
+        /// </summary>
+        private static readonly string[] s_folderWildcards =
+        {
+            DefaultWildcard.Take, DefaultWildcard.Time, DefaultWildcard.Date, DefaultWildcard.Project,
+            DefaultWildcard.Resolution, DefaultWildcard.Frame, DefaultWildcard.Extension
+        };
+
         public string AddMovieRecorder(string name, string outputPath,
             string encoder = MovieRecorderEncoderType.UnityMediaEncoder,
             string encodingQuality = MovieRecorderEncodingQuality.Low,
@@ -89,9 +102,36 @@ namespace UniCortex.Editor.Infrastructures
                 .Replace('\\', '/').Replace(WildcardOpenStandIn, '<').Replace(WildcardCloseStandIn, '>');
             var separatorIndex = relative.LastIndexOf('/');
             var fileName = relative[(separatorIndex + 1)..];
-            return fileName.Length == 0
-                ? throw new ArgumentException($"outputPath must name a file: '{outputPath}'.")
-                : (separatorIndex < 0 ? "" : relative[..separatorIndex], fileName);
+            if (fileName.Length == 0)
+            {
+                throw new ArgumentException($"outputPath must name a file: '{outputPath}'.");
+            }
+
+            var folder = separatorIndex < 0 ? "" : relative[..separatorIndex];
+            EnsureFolderWildcardsAreFixed(folder, outputPath);
+            return (folder, fileName);
+        }
+
+        /// <summary>
+        /// Refuses a folder that contains a wildcard other than those in s_folderWildcards. A value without a
+        /// separator in the file name stays a file name, but a value of ".." in a folder turns it into its parent.
+        /// </summary>
+        /// <exception cref="ArgumentException">The folder contains another wildcard.</exception>
+        private static void EnsureFolderWildcardsAreFixed(string folder, string outputPath)
+        {
+            var rest = folder;
+            for (var i = 0; i < s_folderWildcards.Length; i++)
+            {
+                rest = rest.Replace(s_folderWildcards[i], "");
+            }
+
+            if (rest.IndexOf('<') >= 0)
+            {
+                throw new ArgumentException(
+                    $"The folders of outputPath may contain only these wildcards: " +
+                    $"{string.Join(", ", s_folderWildcards)}. Others (e.g. {DefaultWildcard.Scene}) can be used in " +
+                    $"the file name: '{outputPath}'.");
+            }
         }
 
         /// <summary>

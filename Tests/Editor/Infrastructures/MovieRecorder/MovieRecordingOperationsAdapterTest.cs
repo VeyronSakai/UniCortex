@@ -56,12 +56,15 @@ namespace UniCortex.Editor.Tests.Infrastructures
         }
 
         [TestCase("..", "Temp/<Recorder>/<Recorder>/<Recorder>/MovieRecordingOperationsAdapterTest.mp4")]
+        [TestCase(RecorderName, "Temp/<Scene>/MovieRecordingOperationsAdapterTest.mp4")]
+        [TestCase(RecorderName, "Temp/<Product>/MovieRecordingOperationsAdapterTest.mp4")]
         [TestCase(".", "Temp/.<Recorder>/<Recorder>./<Recorder><Recorder>/MovieRecordingOperationsAdapterTest.mp4")]
         public void AddMovieRecorder_Throws_WithoutAddingRecorder_WhenWildcardsLeadOutOfProject(string name,
             string outputPath)
         {
             // Arrange
-            // The Recorder puts the recorder's name in place of <Recorder>, so these folders become "..".
+            // The Recorder puts the recorder's name in place of <Recorder>, so these folders become "..". The values
+            // of <Scene> and <Product> can be changed to ".." after the recorder is added.
             var movieRecorders = new MovieRecordingOperationsAdapter();
             var allRecorders = new AllRecorderOperationsAdapter();
             var countBefore = allRecorders.GetRecorderList().Length;
@@ -93,6 +96,24 @@ namespace UniCortex.Editor.Tests.Infrastructures
             Assert.IsNotNull(entry);
             movieRecorders.RemoveMovieRecorder(entry.index);
             Assert.AreEqual($"{projectRoot}/etc/{RecorderName}.mp4", entry.outputPath);
+        }
+
+        [Test]
+        public void AddMovieRecorder_KeepsWildcardsInFileName_WhenTheirValuesCanChange()
+        {
+            // Arrange
+            var movieRecorders = new MovieRecordingOperationsAdapter();
+            var allRecorders = new AllRecorderOperationsAdapter();
+            var projectRoot = Path.GetDirectoryName(Application.dataPath).Replace('\\', '/');
+
+            // Act
+            var name = movieRecorders.AddMovieRecorder(RecorderName, "Temp/<Date>/<Scene>_<Recorder>");
+
+            // Assert
+            var entry = Array.Find(allRecorders.GetRecorderList(), recorder => recorder.name == name);
+            Assert.IsNotNull(entry);
+            movieRecorders.RemoveMovieRecorder(entry.index);
+            Assert.AreEqual($"{projectRoot}/Temp/<Date>/<Scene>_<Recorder>.mp4", entry.outputPath);
         }
 
         [Test]
