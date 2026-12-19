@@ -42,6 +42,7 @@ namespace UniCortex.Editor.Tests.Infrastructures
         [TestCase("../MovieRecordingOperationsAdapterTest.mp4")]
         [TestCase("Temp/<Take>/../../../MovieRecordingOperationsAdapterTest.mp4")]
         [TestCase("/tmp/MovieRecordingOperationsAdapterTest.mp4")]
+        [TestCase("Temp/")]
         public void AddMovieRecorder_Throws_WithoutAddingRecorder_WhenOutputPathIsOutsideProject(string outputPath)
         {
             // Arrange
@@ -52,6 +53,30 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Act & Assert
             Assert.Throws<ArgumentException>(() => movieRecorders.AddMovieRecorder(RecorderName, outputPath));
             Assert.AreEqual(countBefore, allRecorders.GetRecorderList().Length);
+        }
+
+        [Test]
+        public void AddMovieRecorder_KeepsOutputInsideProject_WhenPathContainsFolderThatRecorderKnows()
+        {
+            // Arrange
+            // The Recorder takes a path that contains e.g. Application.persistentDataPath as relative to that
+            // folder, wherever it stands in the path, and keeps the ".." segments after it. The path below is inside
+            // the project when it is resolved as a whole, but leads out of it when it is resolved the Recorder's way.
+            var movieRecorders = new MovieRecordingOperationsAdapter();
+            var allRecorders = new AllRecorderOperationsAdapter();
+            var projectRoot = Path.GetDirectoryName(Application.dataPath).Replace('\\', '/');
+            var known = Application.persistentDataPath;
+            var up = string.Concat(System.Linq.Enumerable.Repeat("/..", known.Split('/').Length - 1));
+            var outputPath = $"{projectRoot}{known}{up}/etc/{RecorderName}.mp4";
+
+            // Act
+            var name = movieRecorders.AddMovieRecorder(RecorderName, outputPath);
+
+            // Assert
+            var entry = Array.Find(allRecorders.GetRecorderList(), recorder => recorder.name == name);
+            Assert.IsNotNull(entry);
+            movieRecorders.RemoveMovieRecorder(entry.index);
+            Assert.AreEqual($"{projectRoot}/etc/{RecorderName}.mp4", entry.outputPath);
         }
 
         [Test]

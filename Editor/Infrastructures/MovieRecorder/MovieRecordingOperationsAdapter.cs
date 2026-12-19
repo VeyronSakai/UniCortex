@@ -21,24 +21,18 @@ namespace UniCortex.Editor.Infrastructures
         private FrameRatePlayback _savedFrameRatePlayback;
         private bool _savedCapFrameRate;
 
+        /// <summary>
+        /// Characters from the Unicode private use area, which are valid in a path on every platform.
+        /// </summary>
+        private const char WildcardOpenStandIn = '\uE000';
+        private const char WildcardCloseStandIn = '\uE001';
+
         public string AddMovieRecorder(string name, string outputPath,
             string encoder = MovieRecorderEncoderType.UnityMediaEncoder,
             string encodingQuality = MovieRecorderEncodingQuality.Low,
             bool captureAudio = false)
         {
-            // The Recorder's wildcards (e.g. <Take>) are replaced for the check: "<" and ">" are not valid in a path
-            // on Windows, and the Recorder removes the path separators from the values that it puts in their place.
-            var pathWithoutWildcards = outputPath.Replace('<', '_').Replace('>', '_');
-            ProjectPath.ResolveInProject(pathWithoutWildcards, "outputPath");
-
-            // The Recorder keeps the folder of a path only when the path contains a folder that it knows (e.g. the
-            // project folder): it writes "Temp/a.mp4" to "a.mp4" in the project folder. So a relative path is made
-            // absolute here.
-            if (!Path.IsPathRooted(pathWithoutWildcards))
-            {
-                outputPath = ProjectPath.Root + "/" + outputPath;
-            }
-
+            var (folder, fileName) = SplitOutputPath(outputPath);
             var encoderSettings = CreateEncoderSettings(encoder, encodingQuality);
             var settings = RecorderControllerSettings.GetGlobalSettings();
             try
@@ -47,7 +41,12 @@ namespace UniCortex.Editor.Infrastructures
                 recorder.Enabled = true;
                 recorder.name = name;
 
-                recorder.OutputFile = Path.ChangeExtension(outputPath, null);
+                // Not recorder.OutputFile: it takes a path that contains a folder that the Recorder knows (e.g.
+                // Application.persistentDataPath) as relative to that folder, wherever the folder stands in the
+                // path, and drops the folder of every other path. A path inside the project could so lead out of it.
+                recorder.FileNameGenerator.Root = OutputPath.Root.Project;
+                recorder.FileNameGenerator.Leaf = folder;
+                recorder.FileNameGenerator.FileName = fileName;
                 recorder.CaptureAudio = captureAudio;
                 recorder.ImageInputSettings = new GameViewInputSettings();
                 recorder.EncoderSettings = encoderSettings;
@@ -61,6 +60,31 @@ namespace UniCortex.Editor.Infrastructures
             {
                 GlobalRecorderSettings.Release(settings);
             }
+        }
+
+        /// <summary>
+        /// Splits an output path, given absolute or relative to the project root, into its folder relative to the
+        /// project root and its file name without the extension. The Recorder's wildcards (e.g. &lt;Take&gt;) are
+        /// kept in both.
+        /// </summary>
+        /// <exception cref="ArgumentException">The path is outside the project folder or has no file name.</exception>
+        private static (string folder, string fileName) SplitOutputPath(string outputPath)
+        {
+            // "<" and ">" are not valid in a path on Windows, so other characters stand in for them while the path
+            // is resolved. The Recorder removes the path separators from the values that it puts in place of the
+            // wildcards, so they cannot lead out of the folder.
+            var resolved = ProjectPath.ResolveInProject(
+                outputPath.Replace('<', WildcardOpenStandIn).Replace('>', WildcardCloseStandIn), "outputPath");
+            var relative = Path.ChangeExtension(resolved.Substring(ProjectPath.Root.Length + 1), null)
+                .Replace('\\', '/').Replace(WildcardOpenStandIn, '<').Replace(WildcardCloseStandIn, '>');
+            var separatorIndex = relative.LastIndexOf('/');
+            var fileName = relative[(separatorIndex + 1)..];
+            if (fileName.Length == 0)
+            {
+                throw new ArgumentException($"outputPath must name a file: '{outputPath}'.");
+            }
+
+            return (separatorIndex < 0 ? "" : relative[..separatorIndex], fileName);
         }
 
         public void RemoveMovieRecorder(int index)
@@ -242,7 +266,6 @@ namespace UniCortex.Editor.Infrastructures
             _activeControllerSettings.FrameRatePlayback = _savedFrameRatePlayback;
             _activeControllerSettings.CapFrameRate = _savedCapFrameRate;
         }
-
     }
 }
 #endif

@@ -1259,7 +1259,7 @@ Request body:
 }
 ```
 - `name`: required. Name of the Movie Recorder
-- `outputPath`: required. Output file path, absolute or relative to the project root. Returns 400 without adding the recorder if it is outside the project folder (see API Endpoints). The Recorder's wildcards (e.g. `<Take>`) can be used. A relative path is given to the Recorder as an absolute one: the Recorder keeps the folder of a path only when the path contains a folder that it knows, and writes `Temp/a.mp4` to `a.mp4` in the project folder otherwise
+- `outputPath`: required. Output file path, absolute or relative to the project root. Returns 400 without adding the recorder if it is outside the project folder (see API Endpoints). The Recorder's wildcards (e.g. `<Take>`) can be used. The path is not given to the Recorder as a string (`RecorderSettings.OutputFile`): the Recorder takes a path that contains a folder that it knows (e.g. `Application.persistentDataPath`) as relative to that folder, wherever the folder stands in the path, so a path inside the project could lead out of it, and it drops the folder of every other path (`Temp/a.mp4` is written to `a.mp4` in the project folder). The resolved path is split instead, into the folder relative to the project root (`FileNameGenerator.Root = Project`, `Leaf`) and the file name (`FileName`). Returns 400 if the path names no file
 - `encoder`: optional. `"UnityMediaEncoder"` (default), `"ProRes"`, `"GIF"`
 - `encodingQuality`: optional. Only valid for UnityMediaEncoder. `"Low"` (default), `"Medium"`, `"High"`
 - `captureAudio`: optional. Capture audio. Default `false`
