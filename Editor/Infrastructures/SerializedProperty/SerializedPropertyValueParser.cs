@@ -12,6 +12,8 @@ namespace UniCortex.Editor.Infrastructures
     /// </summary>
     internal static class SerializedPropertyValueParser
     {
+        private const string RecorderNamespace = "UnityEditor.Recorder";
+
         /// <summary>
         /// Parses <paramref name="value"/> according to the <see cref="SerializedProperty.propertyType"/>
         /// and writes the result into <paramref name="property"/>.
@@ -19,6 +21,8 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         public static void ApplyValue(SerializedProperty property, string value)
         {
+            EnsureNotRecorderObject(property.serializedObject.targetObject);
+
             switch (property.propertyType)
             {
                 // LayerMask is stored as int internally in SerializedProperty.
@@ -467,6 +471,28 @@ namespace UniCortex.Editor.Infrastructures
             // Fallback for non-parenthesized values — take until ")," or end of string.
             var commaOrEnd = afterLabel.IndexOf("),", StringComparison.Ordinal);
             return commaOrEnd >= 0 ? afterLabel.Substring(0, commaOrEnd) : afterLabel;
+        }
+
+        /// <summary>
+        /// Refuses to change an object of the Unity Recorder (e.g. MovieRecorderSettings, or a RecorderClip of a
+        /// Timeline): its output path could be set outside the project, and a recording started from Play Mode or a
+        /// Timeline would write there without the check that the movie recorder tools make
+        /// (MovieRecordingOperationsAdapter). A recorder is set up with those tools instead.
+        /// </summary>
+        private static void EnsureNotRecorderObject(UnityEngine.Object target)
+        {
+            for (var type = target.GetType(); type != null; type = type.BaseType)
+            {
+                var ns = type.Namespace;
+                if (ns != null && (ns == RecorderNamespace ||
+                                   ns.StartsWith(RecorderNamespace + ".", StringComparison.Ordinal)))
+                {
+                    throw new ArgumentException(
+                        $"Objects of the Unity Recorder ({target.GetType().FullName}) cannot be changed with this " +
+                        "request, so that recordings stay inside the project. Use the movie recorder tools " +
+                        "(e.g. add_movie_recorder) to set up a recorder.");
+                }
+            }
         }
     }
 }

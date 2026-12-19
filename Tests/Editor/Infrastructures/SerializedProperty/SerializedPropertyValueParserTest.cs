@@ -581,6 +581,32 @@ namespace UniCortex.Editor.Tests.Infrastructures
             return clip;
         }
 
+#if UNICORTEX_RECORDER
+        // The test assembly does not reference the Recorder package, so its types are found by name.
+        [TestCase("UnityEditor.Recorder.MovieRecorderSettings, Unity.Recorder.Editor",
+            "fileNameGenerator.m_Path.m_AbsolutePath", "/tmp")]
+        [TestCase("UnityEditor.Recorder.Timeline.RecorderClip, Unity.Recorder.Editor", "settings", "")]
+        public void ApplyValue_Throws_WhenTargetIsRecorderObject(string typeName, string propertyPath, string value)
+        {
+            // Arrange
+            var recorderObject = ScriptableObject.CreateInstance(Type.GetType(typeName, true));
+            try
+            {
+                var property = new SerializedObject(recorderObject).FindProperty(propertyPath);
+                Assert.IsNotNull(property, propertyPath);
+
+                // Act & Assert
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    SerializedPropertyValueParser.ApplyValue(property, value));
+                StringAssert.Contains("Unity Recorder", ex.Message);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(recorderObject);
+            }
+        }
+
+#endif
         private SerializedProperty FindProperty(string name)
         {
             _serializedObject.Update();
