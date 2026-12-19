@@ -1,4 +1,3 @@
-using System;
 using System.Threading.Tasks;
 using UniCortex.Editor.Domains.Interfaces;
 using UnityEditor;
@@ -23,24 +22,9 @@ namespace UniCortex.Editor.Infrastructures
         /// </summary>
         private TaskCompletionSource<bool> _pendingReloadSource;
         private bool _hasCompileErrors;
-        private readonly Func<bool> _isCompiling;
-        private readonly Action _requestScriptCompilation;
 
         public CompilationPipelineAdapter()
-            : this(() => EditorApplication.isCompiling, () => CompilationPipeline.RequestScriptCompilation())
         {
-        }
-
-        /// <summary>
-        /// For tests, which cannot start a compilation: isCompiling stands for EditorApplication.isCompiling and
-        /// requestScriptCompilation for CompilationPipeline.RequestScriptCompilation.
-        /// </summary>
-        internal CompilationPipelineAdapter(Func<bool> isCompiling, Action requestScriptCompilation)
-        {
-            _isCompiling = isCompiling;
-            _requestScriptCompilation = requestScriptCompilation;
-
-
             // Event subscriptions are discarded by a domain reload, so they live as long as this domain.
             // Compile errors are only reported per assembly (assemblyCompilationFinished), which is raised several
             // times in one compilation, so errors are recorded there and the result is decided once in
@@ -65,9 +49,9 @@ namespace UniCortex.Editor.Infrastructures
             // EditorCompilation.TickCompilationPipeline throws TaskCanceledException from waiting for it on every
             // tick, before it clears the compilation. The domain is then never reloaded and the Editor has to be
             // restarted.
-            if (!_isCompiling())
+            if (!EditorApplication.isCompiling)
             {
-                _requestScriptCompilation();
+                CompilationPipeline.RequestScriptCompilation();
             }
 
             return _pendingCompilationSource.Task;
