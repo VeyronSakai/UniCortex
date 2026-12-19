@@ -21,7 +21,8 @@ public class MovieRecordingTools(MovieRecordingUseCase movieRecordingUseCase, IA
     public ValueTask<CallToolResult> AddRecorderAsync(
         [Description("Recorder name.")]
         string name,
-        [Description("Output file path of the video.")]
+        [Description("Output file path of the video, absolute or relative to the project root. " +
+                     "Must be inside the project folder.")]
         string outputPath,
         [Description("Encoder: UnityMediaEncoder, ProRes or GIF.")]
         string encoder = MovieRecorderEncoderType.UnityMediaEncoder,

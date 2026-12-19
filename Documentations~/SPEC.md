@@ -147,6 +147,7 @@ Scenes are never saved implicitly. Endpoints that would close the loaded scenes 
 
 The same applies to the Prefab open in Prefab Mode. With Auto Save off (a toggle in the Prefab Mode header), its changes stay unsaved (`PrefabStage.scene.isDirty`), and leaving Prefab Mode makes Unity ask whether to save them in the "Prefab Has Been Modified" dialog (Save / Discard Changes / Cancel), which blocks the Editor. Cancelling it does not cancel the operation: `/scene/create` still replaced the main scenes behind Prefab Mode. So the endpoints that leave Prefab Mode (`/prefab/close`, `/prefab/open`, even for the Prefab already open, `/scene/create`, `/scene/open`, `/tests/run`) return `400 Bad Request` while it has unsaved changes, checked before the loaded scenes, and the error tells the caller to save them with `save` (File/Save saves the Prefab in Prefab Mode) or to discard them with `/prefab/close` with `discardChanges`. With Auto Save on, the changes are saved as they are made, so the Prefab has none. Entering play mode keeps Prefab Mode and does not ask.
 Endpoints that save a new asset at a given path (`/scene/create`, `/scriptable-object/create`, `/animation-clip/create`, `/audio-mixer/create`, `/prefab/create`, `/timeline/create`) create any missing parent folders under `Assets/` first. A path outside `Assets/` or an asset that still cannot be saved returns `400 Bad Request` with the reason.
+No request can write a file outside the project folder. With a flaw in the checks above, another party could otherwise replace any file of the user who runs the Editor, where the remaining endpoints only change the project. The endpoints that save a new asset refuse an absolute path and a path with a `..` segment (`AssetUtility.EnsureParentFolderExists`, which all of them pass the path through). `/profiler/recording/stop` and `/recorder/movie/add`, which take a file path, accept it absolute or relative to the project root and refuse it when it is outside the project folder (`ProjectPath.ResolveInProject`). Links are not followed, so a link that the user placed in the project can lead out of it. All of these answer `400 Bad Request`. The MCP server and the CLI write the captures of the Scene View and the Game View themselves, to the path that their caller gives; that path does not go to the Editor.
 
 ### Editor Control
 
@@ -1258,7 +1259,7 @@ Request body:
 }
 ```
 - `name`: required. Name of the Movie Recorder
-- `outputPath`: required. Output file path
+- `outputPath`: required. Output file path, absolute or relative to the project root. Returns 400 without adding the recorder if it is outside the project folder (see API Endpoints). The Recorder's wildcards (e.g. `<Take>`) can be used. The path is not given to the Recorder as a string (`RecorderSettings.OutputFile`): the Recorder takes a path that contains a folder that it knows (e.g. `Application.persistentDataPath`) as relative to that folder, wherever the folder stands in the path, so a path inside the project could lead out of it, and it drops the folder of every other path (`Temp/a.mp4` is written to `a.mp4` in the project folder). The resolved path is split instead, into the folder relative to the project root (`FileNameGenerator.Root = Project`, `Leaf`) and the file name (`FileName`). Returns 400 if the path names no file
 - `encoder`: optional. `"UnityMediaEncoder"` (default), `"ProRes"`, `"GIF"`
 - `encodingQuality`: optional. Only valid for UnityMediaEncoder. `"Low"` (default), `"Medium"`, `"High"`
 - `captureAudio`: optional. Capture audio. Default `false`
@@ -1324,7 +1325,7 @@ Stops recording, then saves the recorded frames when `savePath` is given. Stoppi
 
 Request body: `{"savePath": "Temp/capture.data"}`
 - `savePath`: optional. A `.data` file (the format the Profiler window loads), absolute or relative to the project root. Missing folders are created and an existing file is overwritten
-- Returns 400 without stopping if `savePath` does not end with `.data`
+- Returns 400 without stopping if `savePath` does not end with `.data`, or is outside the project folder (see API Endpoints)
 - Returns 400 if there are no frames to save (recording has been stopped by then)
 
 Response: `{"savedPath": "/path/to/project/Temp/capture.data"}` (empty when the frames were not saved)

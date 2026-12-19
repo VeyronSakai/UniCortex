@@ -345,7 +345,7 @@ If the tool is already installed, run `dotnet tool update --global UniCortex.Cli
 - Boolean options are flags that take no value, for example `game-object modify 1234 --deactivate`.
 - Read/query commands usually print JSON, such as `scene hierarchy`, `game-object find`, `component property list`, and `recorder all list`.
 - State-changing commands usually print a short status message, such as `editor play`, `scene open`, `component add`, and `timeline track bind`.
-- `game-view capture` and `scene-view capture` write a PNG file to the path you pass, and recorder commands create media files in the configured output path.
+- `game-view capture` and `scene-view capture` write a PNG file to the path you pass, and recorder commands create media files in the configured output path, which must be inside the Unity project folder.
 
 ### Available CLI Commands
 
@@ -514,7 +514,7 @@ Component commands accept the fully-qualified component type name plus the defin
 | Command | Description |
 | --- | --- |
 | `profiler start` | Start recording with the Unity Profiler through the Profiler window, clearing the frames recorded before. |
-| `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file (absolute or relative to the project root). |
+| `profiler stop` | Stop recording. `--save-path` saves the recorded frames to a `.data` file inside the Unity project folder (absolute or relative to the project root). |
 | `profiler summary` | Print the summary of one thread of the recorded frames as JSON. `--marker-count` sets how many markers to list (default 10), `--thread-name` the thread (default `Main Thread`; e.g. `Job.Worker 0`), `--counters` the counters to summarize, and `--call-stack-count` how many recorded call stacks to list (default 10). |
 | `profiler settings get` | Print what the Profiler records as JSON: recording state, target, Deep Profile, Call Stacks, and the modules of the Profiler window. |
 | `profiler settings set` | Change what the Profiler records: `--enable-deep-profile` / `--disable-deep-profile` (reloads scripts; not in Play Mode), `--call-stacks GCAlloc,JobHandleComplete` / `--no-call-stacks`, `--activate-modules` / `--deactivate-modules`. |
@@ -646,6 +646,7 @@ The HTTP server in the Unity Editor changes your project and drives the Editor, 
 - It listens on the loopback address `127.0.0.1` only, and rejects requests for another host (DNS rebinding) and requests from web pages (with an `Origin` header).
 - Every request must be signed with the session's token, which is written to `Library/UniCortex/config.json`, readable by you only, and changes every time the server starts (including every domain reload). The token itself is never sent, and the server signs its responses too: the MCP server and the CLI trust only signed responses, so another process that takes the server's port while the domain reloads can neither learn the token nor answer in the Editor's place.
 - The MCP server and the CLI send requests only to `127.0.0.1`, whatever `serverUrl` the file names.
+- The server runs no code that a request carries, and writes files only inside the project folder.
 
 ## Architecture
 

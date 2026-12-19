@@ -38,6 +38,11 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public Exception SaveException { get; set; }
 
         /// <summary>
+        /// Exception thrown by <see cref="ResolveSavePath"/> when set.
+        /// </summary>
+        public Exception ResolveException { get; set; }
+
+        /// <summary>
         /// markerCount passed to the last <see cref="GetSummary"/> call.
         /// </summary>
         public int LastMarkerCount { get; private set; }
@@ -118,6 +123,18 @@ namespace UniCortex.Editor.Tests.TestDoubles
         public void StopRecording()
         {
             Calls.Add(nameof(StopRecording));
+        }
+
+        /// <inheritdoc />
+        public string ResolveSavePath(string path)
+        {
+            Calls.Add(nameof(ResolveSavePath));
+            if (ResolveException != null)
+            {
+                throw ResolveException;
+            }
+
+            return path;
         }
 
         /// <inheritdoc />

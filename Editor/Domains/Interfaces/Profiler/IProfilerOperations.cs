@@ -24,9 +24,17 @@ namespace UniCortex.Editor.Domains.Interfaces
         void StopRecording();
 
         /// <summary>
+        /// Returns the absolute path of a file to save the recorded frames to, given absolute or relative to the
+        /// project root.
+        /// </summary>
+        /// <exception cref="System.ArgumentException">The path is outside the project folder.</exception>
+        string ResolveSavePath(string path);
+
+        /// <summary>
         /// Saves the recorded frames to a .data file, given absolute or relative to the project root, creating
         /// missing folders. Returns the absolute path.
         /// </summary>
+        /// <exception cref="System.ArgumentException">The path is outside the project folder.</exception>
         /// <exception cref="System.InvalidOperationException">No frames are recorded.</exception>
         string SaveRecordedFrames(string path);
 

@@ -17,7 +17,7 @@ public class ProfilerCommands(ProfilerUseCase profilerUseCase)
     }
 
     /// <summary>Stop recording with the Profiler.</summary>
-    /// <param name="savePath">.data file to save the recorded frames to, absolute or relative to the project root.</param>
+    /// <param name="savePath">.data file inside the project folder to save the recorded frames to, absolute or relative to the project root.</param>
     [Command("stop")]
     public async Task Stop(string savePath = "", CancellationToken cancellationToken = default)
     {

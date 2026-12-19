@@ -181,6 +181,25 @@ public class ProfilerUseCaseTest
     }
 
     [Test]
+    public async ValueTask StopRecording_WithSavePathOutsideProject_ThrowsWithoutStopping()
+    {
+        // Arrange
+        var savePath = Path.Combine(Path.GetTempPath(), $"UniCortexProfilerUseCaseTest_{Guid.NewGuid():N}.data");
+        await _fixture.ProfilerUseCase.StartRecordingAsync(CancellationToken.None);
+        try
+        {
+            // Act & Assert
+            Assert.ThrowsAsync<HttpRequestException>(async () =>
+                await _fixture.ProfilerUseCase.StopRecordingAsync(savePath, CancellationToken.None));
+            Assert.That(File.Exists(savePath), Is.False);
+        }
+        finally
+        {
+            await _fixture.ProfilerUseCase.StopRecordingAsync(null, CancellationToken.None);
+        }
+    }
+
+    [Test]
     public void GetSummary_WithMarkerCountZero_Throws()
     {
         // Act & Assert
