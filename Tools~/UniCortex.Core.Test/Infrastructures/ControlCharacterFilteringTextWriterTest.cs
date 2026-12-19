@@ -33,6 +33,64 @@ public class ControlCharacterFilteringTextWriterTest
         Assert.That(inner.ToString(), Is.EqualTo(expected + expected + expected[0]));
     }
 
+    private static readonly (string Value, string Expected)[] s_carriageReturnCases =
+    {
+        ("a\rb", "a\uFFFDb"),
+        ("a\r\rb", "a\uFFFD\uFFFDb"),
+        ("a\r\nb", "a\r\nb"),
+        ("a\r", "a\uFFFD"),
+    };
+
+    [Test]
+    public void Write_ReplacesOnlyCharactersInsideControlRanges()
+    {
+        // Arrange
+        var inner = new StringWriter();
+        var writer = new ControlCharacterFilteringTextWriter(inner);
+
+        // Act
+        writer.Write("\u001f\u0020\u007e\u007f\u009f\u00a0");
+
+        // Assert
+        Assert.That(inner.ToString(), Is.EqualTo("\uFFFD\u0020\u007e\uFFFD\uFFFD\u00a0"));
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public void Write_ReplacesCarriageReturnsNotFollowedByLineFeed(int caseIndex)
+    {
+        // Arrange
+        var (value, expected) = s_carriageReturnCases[caseIndex];
+        var inner = new StringWriter();
+        var writer = new ControlCharacterFilteringTextWriter(inner);
+
+        // Act
+        writer.Write(value);
+        writer.Flush();
+
+        // Assert
+        Assert.That(inner.ToString(), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Write_KeepsCarriageReturnAndLineFeed_WhenWrittenSeparately()
+    {
+        // Arrange
+        var inner = new StringWriter();
+        var writer = new ControlCharacterFilteringTextWriter(inner);
+
+        // Act
+        writer.Write("a\r");
+        writer.Write('\n');
+        writer.Write('\r');
+        writer.Write("\nb".ToCharArray(), 0, 2);
+
+        // Assert
+        Assert.That(inner.ToString(), Is.EqualTo("a\r\n\r\nb"));
+    }
+
     [Test]
     public void WriteLine_KeepsTabsLineBreaksAndOtherText()
     {
