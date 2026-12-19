@@ -24,7 +24,8 @@ public class ProfilerTools(ProfilerUseCase profilerUseCase, IAsyncOperationSeque
                  "that the Profiler window can load."),
      UsedImplicitly]
     public ValueTask<CallToolResult> StopProfilerRecordingAsync(
-        [Description(".data file to save the recorded frames to, absolute or relative to the project root. " +
+        [Description(".data file inside the project folder to save the recorded frames to, absolute or relative to " +
+                     "the project root. " +
                      "Omit to not save.")]
         string? savePath = null,
         CancellationToken cancellationToken = default)

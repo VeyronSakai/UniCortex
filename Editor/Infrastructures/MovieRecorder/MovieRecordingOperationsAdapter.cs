@@ -26,6 +26,19 @@ namespace UniCortex.Editor.Infrastructures
             string encodingQuality = MovieRecorderEncodingQuality.Low,
             bool captureAudio = false)
         {
+            // The Recorder's wildcards (e.g. <Take>) are replaced for the check: "<" and ">" are not valid in a path
+            // on Windows, and the Recorder removes the path separators from the values that it puts in their place.
+            var pathWithoutWildcards = outputPath.Replace('<', '_').Replace('>', '_');
+            ProjectPath.ResolveInProject(pathWithoutWildcards, "outputPath");
+
+            // The Recorder keeps the folder of a path only when the path contains a folder that it knows (e.g. the
+            // project folder): it writes "Temp/a.mp4" to "a.mp4" in the project folder. So a relative path is made
+            // absolute here.
+            if (!Path.IsPathRooted(pathWithoutWildcards))
+            {
+                outputPath = ProjectPath.Root + "/" + outputPath;
+            }
+
             var encoderSettings = CreateEncoderSettings(encoder, encodingQuality);
             var settings = RecorderControllerSettings.GetGlobalSettings();
             try

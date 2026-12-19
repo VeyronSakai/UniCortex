@@ -22,7 +22,9 @@ namespace UniCortex.Editor.UseCases
         /// Stops recording, then saves the recorded frames to savePath when it is not empty.
         /// Returns the absolute path of the saved file, or an empty string when nothing was saved.
         /// </summary>
-        /// <exception cref="ArgumentException">savePath does not end with .data. Recording is not stopped.</exception>
+        /// <exception cref="ArgumentException">
+        /// savePath does not end with .data, or is outside the project folder. Recording is not stopped.
+        /// </exception>
         public async Task<string> ExecuteAsync(string savePath, CancellationToken cancellationToken = default)
         {
             var save = !string.IsNullOrEmpty(savePath);
@@ -35,8 +37,10 @@ namespace UniCortex.Editor.UseCases
 
             return await _dispatcher.RunOnMainThreadAsync(() =>
             {
+                // Resolved before stopping, for the same reason.
+                var fullPath = save ? _operations.ResolveSavePath(savePath) : "";
                 _operations.StopRecording();
-                return save ? _operations.SaveRecordedFrames(savePath) : "";
+                return save ? _operations.SaveRecordedFrames(fullPath) : "";
             }, cancellationToken);
         }
     }

@@ -10,7 +10,7 @@ public class MovieRecorderCommands(MovieRecordingUseCase movieRecordingUseCase)
 {
     /// <summary>Add a Movie recorder to the Movie recorder list. Requires com.unity.recorder.</summary>
     /// <param name="name">Name for the recorder (required).</param>
-    /// <param name="outputPath">Output file path for the video (required).</param>
+    /// <param name="outputPath">Output file path for the video, inside the project folder (required).</param>
     /// <param name="encoder">Encoder: UnityMediaEncoder (default), ProRes, GIF.</param>
     /// <param name="encodingQuality">Encoding quality (UnityMediaEncoder only): Low (default), Medium, High.</param>
     /// <param name="captureAudio">Whether to capture audio (default: false).</param>

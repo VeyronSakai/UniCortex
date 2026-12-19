@@ -46,6 +46,19 @@ namespace UniCortex.Editor.Tests.Infrastructures
                 AssetUtility.EnsureParentFolderExists("NotAssets/Sub/Foo.anim"));
         }
 
+        [TestCase("Assets/../../Foo.anim")]
+        [TestCase("Assets/AssetUtilityTest/../../../Foo.anim")]
+        [TestCase("../Foo.anim")]
+        [TestCase("Assets\\..\\..\\Foo.anim")]
+        [TestCase("/tmp/Foo.anim")]
+        [TestCase("C:/Foo.anim")]
+        public void EnsureParentFolderExists_Throws_WhenPathLeavesTheProject(string assetPath)
+        {
+            // Act & Assert
+            var ex = Assert.Throws<ArgumentException>(() => AssetUtility.EnsureParentFolderExists(assetPath));
+            StringAssert.Contains("without '..'", ex.Message);
+        }
+
         [Test]
         public void CreateAsset_CreatesAssetInMissingFolder()
         {

@@ -28,7 +28,7 @@ namespace UniCortex.Editor.Tests.UseCases
         }
 
         [TestCase("Temp/capture.data")]
-        [TestCase("/tmp/CAPTURE.DATA")]
+        [TestCase("Temp/CAPTURE.DATA")]
         public void ExecuteAsync_WithSavePath_StopsThenSaves_And_ReturnsSavedPath(string savePath)
         {
             // Arrange
@@ -41,7 +41,8 @@ namespace UniCortex.Editor.Tests.UseCases
 
             // Assert
             Assert.AreEqual("/project/Temp/capture.data", savedPath);
-            CollectionAssert.AreEqual(new[] { "StopRecording", "SaveRecordedFrames" }, operations.Calls);
+            CollectionAssert.AreEqual(new[] { "ResolveSavePath", "StopRecording", "SaveRecordedFrames" },
+                operations.Calls);
             Assert.AreEqual(savePath, operations.LastSavePath);
             Assert.AreEqual(1, dispatcher.CallCount);
         }
@@ -63,6 +64,26 @@ namespace UniCortex.Editor.Tests.UseCases
             StringAssert.Contains("savePath must end with .data", ex.Message);
             CollectionAssert.IsEmpty(operations.Calls);
             Assert.AreEqual(0, dispatcher.CallCount);
+        }
+
+        [Test]
+        public void ExecuteAsync_WithSavePathOutsideProject_ThrowsWithoutStopping()
+        {
+            // Arrange
+            var dispatcher = new FakeMainThreadDispatcher();
+            var operations = new SpyProfilerOperations
+            {
+                ResolveException = new ArgumentException("savePath must be inside the project folder")
+            };
+            var useCase = new StopProfilerRecordingUseCase(dispatcher, operations);
+
+            // Act
+            var ex = Assert.Throws<ArgumentException>(() =>
+                useCase.ExecuteAsync("../capture.data", CancellationToken.None).GetAwaiter().GetResult());
+
+            // Assert
+            StringAssert.Contains("inside the project folder", ex.Message);
+            CollectionAssert.AreEqual(new[] { "ResolveSavePath" }, operations.Calls);
         }
     }
 }

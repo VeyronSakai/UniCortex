@@ -24,7 +24,7 @@ public class MovieRecordingUseCaseTest
     public async ValueTask AddAndGetList_ReturnsAddedRecorder()
     {
         var name = await _fixture.MovieRecordingUseCase.AddAsync(
-            "TestRecorder", Path.Combine(Path.GetTempPath(), "UniCortex_test.mp4"),
+            "TestRecorder", "Temp/UniCortex_test.mp4",
             cancellationToken: CancellationToken.None);
 
         var response = await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
@@ -37,7 +37,7 @@ public class MovieRecordingUseCaseTest
     public async ValueTask Remove_RemovesRecorderFromList()
     {
         var name = await _fixture.MovieRecordingUseCase.AddAsync(
-            "RemoveTestRecorder", Path.Combine(Path.GetTempPath(), "UniCortex_remove_test.mp4"),
+            "RemoveTestRecorder", "Temp/UniCortex_remove_test.mp4",
             cancellationToken: CancellationToken.None);
 
         var listBefore = await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
@@ -73,7 +73,7 @@ public class MovieRecordingUseCaseTest
             // Add recorder after entering Play Mode (domain reload resets global settings)
             await _fixture.MovieRecordingUseCase.AddAsync(
                 "RecordingTest",
-                Path.Combine(Path.GetTempPath(), $"UniCortex_Test_{DateTime.Now:yyyyMMdd_HHmmss}.mp4"),
+                $"Temp/UniCortex_Test_{DateTime.Now:yyyyMMdd_HHmmss}.mp4",
                 cancellationToken: CancellationToken.None);
 
             var list = await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
@@ -85,12 +85,28 @@ public class MovieRecordingUseCaseTest
 
             outputPath = await _fixture.MovieRecordingUseCase.StopAsync(CancellationToken.None);
             Assert.That(outputPath, Is.Not.Empty);
+            Assert.That(Path.GetDirectoryName(outputPath), Does.EndWith("Temp"));
+            Assert.That(File.Exists(outputPath), Is.True);
         }
         finally
         {
             await _fixture.EditorUseCase.ExitPlayModeAsync(CancellationToken.None);
             DeleteRecordingFiles();
         }
+    }
+
+    [Test]
+    public async ValueTask Add_Throws_WithoutAddingRecorder_WhenOutputPathIsOutsideProject()
+    {
+        // Arrange
+        var outputPath = Path.Combine(Path.GetTempPath(), "UniCortex_outside_test.mp4");
+
+        // Act & Assert
+        Assert.ThrowsAsync<HttpRequestException>(async () =>
+            await _fixture.MovieRecordingUseCase.AddAsync(
+                "OutsideTestRecorder", outputPath, cancellationToken: CancellationToken.None));
+        var list = await _fixture.MovieRecordingUseCase.GetListAsync(CancellationToken.None);
+        Assert.That(list.recorders.Select(r => r.name), Does.Not.Contain("OutsideTestRecorder"));
     }
 
     private async Task RemoveAllRecordersAsync()
@@ -114,7 +130,7 @@ public class MovieRecordingUseCaseTest
         if (string.IsNullOrEmpty(projectPath))
             return;
 
-        foreach (var file in Directory.GetFiles(projectPath, "UniCortex_Test_*.mp4"))
+        foreach (var file in Directory.GetFiles(Path.Combine(projectPath, "Temp"), "UniCortex_Test_*.mp4"))
         {
             File.Delete(file);
         }

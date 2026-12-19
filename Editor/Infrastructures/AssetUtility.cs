@@ -7,7 +7,9 @@ namespace UniCortex.Editor.Infrastructures
     {
         /// <summary>
         /// Creates every missing folder between the project root and the asset, one level at a time,
-        /// because AssetDatabase.CreateAsset and friends fail when the parent folder does not exist.
+        /// because AssetDatabase.CreateAsset and friends fail when the parent folder does not exist. Every request
+        /// that creates an asset passes its path through here, so this is also where a path that leaves the project
+        /// (absolute, or with ".." in it) is refused.
         /// </summary>
         public static void EnsureParentFolderExists(string assetPath)
         {
@@ -17,6 +19,12 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             var normalized = assetPath.Replace('\\', '/');
+            if (normalized[0] == '/' || normalized.Contains(":") || ContainsParentSegment(normalized))
+            {
+                throw new ArgumentException(
+                    $"Asset path must be under 'Assets/', without '..' (got '{assetPath}').");
+            }
+
             var separatorIndex = normalized.LastIndexOf('/');
             if (separatorIndex <= 0)
             {
@@ -25,6 +33,13 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             EnsureFolderExists(normalized[..separatorIndex], assetPath);
+        }
+
+        private static bool ContainsParentSegment(string normalizedPath)
+        {
+            return normalizedPath == ".." || normalizedPath.StartsWith("../", StringComparison.Ordinal) ||
+                   normalizedPath.EndsWith("/..", StringComparison.Ordinal) ||
+                   normalizedPath.Contains("/../");
         }
 
         private static void EnsureFolderExists(string folderPath, string assetPath)

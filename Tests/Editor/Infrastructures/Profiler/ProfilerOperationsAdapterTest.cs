@@ -135,13 +135,24 @@ namespace UniCortex.Editor.Tests.Infrastructures
         {
             // Arrange
             ProfilerDriver.ClearAllFrames();
-            var path = Path.Combine(Path.GetTempPath(), $"ProfilerOperationsAdapterTest_{Guid.NewGuid():N}.data");
+            var path = Path.GetFullPath($"Temp/ProfilerOperationsAdapterTest_{Guid.NewGuid():N}.data");
 
             // Act
             var ex = Assert.Throws<InvalidOperationException>(() => _adapter.SaveRecordedFrames(path));
 
             // Assert
             Assert.AreEqual(ProfilerSummaryBuilder.NoFramesMessage, ex.Message);
+            Assert.IsFalse(File.Exists(path));
+        }
+
+        [Test]
+        public void SaveRecordedFrames_OutsideProject_ThrowsWithoutWritingAFile()
+        {
+            // Arrange
+            var path = Path.Combine(Path.GetTempPath(), $"ProfilerOperationsAdapterTest_{Guid.NewGuid():N}.data");
+
+            // Act & Assert
+            Assert.Throws<ArgumentException>(() => _adapter.SaveRecordedFrames(path));
             Assert.IsFalse(File.Exists(path));
         }
 

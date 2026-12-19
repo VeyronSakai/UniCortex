@@ -121,16 +121,20 @@ namespace UniCortex.Editor.Infrastructures
         }
 
         /// <inheritdoc />
+        public string ResolveSavePath(string path)
+        {
+            return ProjectPath.ResolveInProject(path, "savePath");
+        }
+
+        /// <inheritdoc />
         public string SaveRecordedFrames(string path)
         {
+            var fullPath = ResolveSavePath(path);
             if (ProfilerDriver.firstFrameIndex < 0)
             {
                 throw new InvalidOperationException(ProfilerSummaryBuilder.NoFramesMessage);
             }
 
-            // Path.Combine returns path itself when it is absolute.
-            var projectRoot = Path.GetDirectoryName(Application.dataPath) ?? "";
-            var fullPath = Path.GetFullPath(Path.Combine(projectRoot, path));
             var directory = Path.GetDirectoryName(fullPath);
             if (!string.IsNullOrEmpty(directory))
             {
