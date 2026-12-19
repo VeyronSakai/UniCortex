@@ -109,6 +109,29 @@ public class InputUseCaseTest
     }
 
     [Test, CancelAfter(120_000)]
+    public async ValueTask PressKey_InPlayMode_ReturnsError_WhenKeyIsNumberOrJoinedNames()
+    {
+        // Arrange
+        await _fixture.SceneUseCase.OpenAsync(TestConstants.SampleScenePath, CancellationToken.None);
+        await _fixture.EditorUseCase.EnterPlayModeAsync(CancellationToken.None);
+        try
+        {
+            // Act & Assert
+            // Enum.TryParse takes these, and the values that they give are no keys of the keyboard.
+            foreach (var key in new[] { "-1", "200", "A,B" })
+            {
+                var ex = Assert.ThrowsAsync<HttpRequestException>(async () =>
+                    await _fixture.InputUseCase.PressKeyAsync([key], null, CancellationToken.None));
+                Assert.That(ex!.Message, Does.Contain("Invalid key name"));
+            }
+        }
+        finally
+        {
+            await _fixture.EditorUseCase.ExitPlayModeAsync(CancellationToken.None);
+        }
+    }
+
+    [Test, CancelAfter(120_000)]
     public async ValueTask PressKey_InPlayMode_TriggersKeyboardInput()
     {
         await _fixture.SceneUseCase.OpenAsync(TestConstants.SampleScenePath, CancellationToken.None);

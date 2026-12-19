@@ -28,6 +28,13 @@ namespace UniCortex.Editor.Infrastructures
         private const string VirtualKeyboardName = "UniCortexKeyboard";
 
         /// <summary>
+        /// The names of the Key enum, ignoring case. Enum.TryParse is not used for the keys of a request: it also
+        /// takes a number ("200") or names joined by commas, which give a value that is no key, and
+        /// KeyboardState.Set writes the bit of such a value past the end of its buffer, without checking.
+        /// </summary>
+        private static readonly Dictionary<string, Key> s_keysByName = CreateKeysByName();
+
+        /// <summary>
         /// EditorGUIUtility.QueueGameViewInputEvent(Event), internal. See QueueGameViewInputEvent.
         /// </summary>
         private static readonly MethodInfo s_queueGameViewInputEvent = typeof(EditorGUIUtility).GetMethod(
@@ -164,7 +171,7 @@ namespace UniCortex.Editor.Infrastructures
             var keyEnums = new List<Key>(keys.Length);
             foreach (var key in keys)
             {
-                if (!Enum.TryParse<Key>(key, true, out var keyEnum) || keyEnum == Key.None)
+                if (key == null || !s_keysByName.TryGetValue(key, out var keyEnum))
                 {
                     throw new ArgumentException(
                         $"Invalid key name: {key}. Use Input System Key enum names (e.g. Space, A, LeftArrow, Enter).");
@@ -445,6 +452,22 @@ namespace UniCortex.Editor.Infrastructures
             }
 
             return state;
+        }
+
+        private static Dictionary<string, Key> CreateKeysByName()
+        {
+            var names = Enum.GetNames(typeof(Key));
+            var keysByName = new Dictionary<string, Key>(names.Length, StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < names.Length; i++)
+            {
+                var key = (Key)Enum.Parse(typeof(Key), names[i]);
+                if (key != Key.None)
+                {
+                    keysByName[names[i]] = key;
+                }
+            }
+
+            return keysByName;
         }
 
         /// <summary>
