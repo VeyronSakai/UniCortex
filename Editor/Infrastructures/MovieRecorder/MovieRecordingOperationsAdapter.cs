@@ -75,16 +75,13 @@ namespace UniCortex.Editor.Infrastructures
             // wildcards, so they cannot lead out of the folder.
             var resolved = ProjectPath.ResolveInProject(
                 outputPath.Replace('<', WildcardOpenStandIn).Replace('>', WildcardCloseStandIn), "outputPath");
-            var relative = Path.ChangeExtension(resolved.Substring(ProjectPath.Root.Length + 1), null)
+            var relative = Path.ChangeExtension(resolved[(ProjectPath.Root.Length + 1)..], null)
                 .Replace('\\', '/').Replace(WildcardOpenStandIn, '<').Replace(WildcardCloseStandIn, '>');
             var separatorIndex = relative.LastIndexOf('/');
             var fileName = relative[(separatorIndex + 1)..];
-            if (fileName.Length == 0)
-            {
-                throw new ArgumentException($"outputPath must name a file: '{outputPath}'.");
-            }
-
-            return (separatorIndex < 0 ? "" : relative[..separatorIndex], fileName);
+            return fileName.Length == 0
+                ? throw new ArgumentException($"outputPath must name a file: '{outputPath}'.")
+                : (separatorIndex < 0 ? "" : relative[..separatorIndex], fileName);
         }
 
         public void RemoveMovieRecorder(int index)

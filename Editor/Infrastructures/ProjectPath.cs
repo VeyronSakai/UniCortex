@@ -46,7 +46,7 @@ namespace UniCortex.Editor.Infrastructures
             var comparison = Application.platform == RuntimePlatform.WindowsEditor
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;
-            if (!fullPath.StartsWith(projectRoot + Path.DirectorySeparatorChar, comparison))
+            if (!fullPath.StartsWith($"{projectRoot}{Path.DirectorySeparatorChar}", comparison))
             {
                 throw new ArgumentException(
                     $"{parameterName} must be inside the project folder ({projectRoot}): '{path}'.");
