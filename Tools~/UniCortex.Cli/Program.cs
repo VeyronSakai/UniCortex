@@ -1,8 +1,15 @@
 using ConsoleAppFramework;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using UniCortex.Cli.Commands;
 using UniCortex.Core.Extensions;
+using UniCortex.Core.Infrastructures;
+
+// Output and errors carry names from the project and the Editor; their control characters must not reach the terminal
+// as escape sequences. Set before anything writes, so that the loggers below write through them too.
+Console.SetOut(new ControlCharacterFilteringTextWriter(Console.Out));
+Console.SetError(new ControlCharacterFilteringTextWriter(Console.Error));
 
 var app = ConsoleApp.Create()
     .ConfigureServices(services =>
@@ -11,6 +18,8 @@ var app = ConsoleApp.Create()
         {
             // Warnings go to stderr, so that they never mix with a command's output on stdout.
             b.AddConsole(options => { options.LogToStandardErrorThreshold = LogLevel.Trace; });
+            // The colors are escape sequences, which the writer set above would replace.
+            b.AddSimpleConsole(options => { options.ColorBehavior = LoggerColorBehavior.Disabled; });
             b.SetMinimumLevel(LogLevel.Warning);
         });
         services.AddUniCortexCore();

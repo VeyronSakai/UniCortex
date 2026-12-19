@@ -2206,6 +2206,7 @@ A CLI tool for operating the Unity Editor from a terminal. Uses Core services di
 - UniCortex.Core (ProjectReference)
 - Launched directly via `dotnet run --project` (no prebuild required)
 - Warnings go to stderr (stdout is for the command's output)
+- Control characters other than tab, line feed and carriage return are replaced by U+FFFD in everything written to stdout and stderr (`ControlCharacterFilteringTextWriter`). The output carries names from the project and the Editor (e.g. GameObject and AudioMixer group names), and a terminal would run an escape sequence in such a name (e.g. write the clipboard with OSC 52). JSON output already escapes them, so it is unchanged. Log colors are off, since they are escape sequences too
 
 ### Command Structure
 
