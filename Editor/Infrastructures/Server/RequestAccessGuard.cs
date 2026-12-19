@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -73,8 +75,7 @@ namespace UniCortex.Editor.Infrastructures
                 // The log does not have the request's path, here and below: a sender without the token chooses
                 // it, and the agent reads the Console (GET /console/logs), whose text must not come from such a sender.
                 Debug.LogWarning("[UniCortex] A request was rejected: it came from a web page.");
-                await context.WriteResponseAsync(HttpStatusCodes.Forbidden,
-                    JsonUtility.ToJson(new ErrorResponse(WebPageRequestMessage)));
+                await TryWriteRejectionAsync(context, HttpStatusCodes.Forbidden, WebPageRequestMessage);
                 return;
             }
 
@@ -90,8 +91,7 @@ namespace UniCortex.Editor.Infrastructures
                 Debug.LogWarning("[UniCortex] A request was rejected: it has no valid " +
                                  $"{UniCortexHttpHeaders.Signature} header, its {UniCortexHttpHeaders.Nonce} was " +
                                  "sent before, or its body is not the one that was signed.");
-                await context.WriteResponseAsync(HttpStatusCodes.Unauthorized,
-                    JsonUtility.ToJson(new ErrorResponse(s_invalidSignatureMessage)));
+                await TryWriteRejectionAsync(context, HttpStatusCodes.Unauthorized, s_invalidSignatureMessage);
                 return;
             }
 
@@ -100,6 +100,29 @@ namespace UniCortex.Editor.Infrastructures
             context.SignResponses((statusCode, body) =>
                 UniCortexSignature.SignResponse(_token, nonce, statusCode, body));
             await _router.HandleRequestAsync(context, cancellationToken);
+        }
+
+        /// <summary>
+        /// Writes the response to a rejected request, and drops it when the sender has closed the connection. The
+        /// exception of such a write would reach HttpListenerServer, which logs it as an error: a sender without the
+        /// token could then add errors to the Console, which the agent reads (GET /console/logs), by resetting
+        /// its connections. The rejection itself is already logged as a warning.
+        /// </summary>
+        private static async Task TryWriteRejectionAsync(IRequestContext context, int statusCode, string message)
+        {
+            try
+            {
+                await context.WriteResponseAsync(statusCode, JsonUtility.ToJson(new ErrorResponse(message)));
+            }
+            catch (HttpListenerException)
+            {
+            }
+            catch (IOException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
         }
 
         /// <summary>

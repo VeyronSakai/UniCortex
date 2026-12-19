@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Net;
 using System.Text;
 using System.Threading;
 using NUnit.Framework;
@@ -179,6 +181,29 @@ namespace UniCortex.Editor.Tests.Infrastructures
             // Assert
             Assert.AreEqual(1, _warnings.Count);
             StringAssert.DoesNotContain(path, _warnings[0]);
+        }
+
+        [TestCase(true, typeof(HttpListenerException))]
+        [TestCase(false, typeof(IOException))]
+        [TestCase(false, typeof(ObjectDisposedException))]
+        public void HandleRequestAsync_DoesNotThrow_WhenRejectionCannotBeWritten(bool hasOriginHeader,
+            Type exceptionType)
+        {
+            // Arrange
+            // The sender has reset the connection before the rejection is written.
+            var context = new FakeRequestContext(HttpMethodType.Post, Route, Body);
+            if (hasOriginHeader)
+            {
+                context.SetHeader("Origin", "https://example.com");
+            }
+
+            context.WriteResponseException = exceptionType == typeof(ObjectDisposedException)
+                ? new ObjectDisposedException("response")
+                : (Exception)Activator.CreateInstance(exceptionType);
+
+            // Act & Assert
+            Assert.DoesNotThrow(() => _guard.HandleRequestAsync(context, CancellationToken.None).GetAwaiter().GetResult());
+            Assert.AreEqual(0, _calls);
         }
 
         [TestCase(null)]

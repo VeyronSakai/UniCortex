@@ -79,8 +79,18 @@ namespace UniCortex.Editor.Tests.TestDoubles
             return Task.FromResult(Body);
         }
 
+        /// <summary>
+        /// The exception that WriteResponseAsync throws, as when the sender has closed the connection; none if null.
+        /// </summary>
+        public Exception WriteResponseException { get; set; }
+
         public Task WriteResponseAsync(int statusCode, string json)
         {
+            if (WriteResponseException != null)
+            {
+                throw WriteResponseException;
+            }
+
             ResponseStatusCode = statusCode;
             ResponseBody = json;
             ResponseSignature = _computeSignature?.Invoke(statusCode, System.Text.Encoding.UTF8.GetBytes(json));
