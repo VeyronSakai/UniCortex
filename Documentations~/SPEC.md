@@ -1259,7 +1259,7 @@ Request body:
 }
 ```
 - `name`: required. Name of the Movie Recorder
-- `outputPath`: required. Output file path, absolute or relative to the project root. Returns 400 without adding the recorder if it is outside the project folder (see API Endpoints). The Recorder's wildcards (e.g. `<Take>`) can be used. The path is not given to the Recorder as a string (`RecorderSettings.OutputFile`): the Recorder takes a path that contains a folder that it knows (e.g. `Application.persistentDataPath`) as relative to that folder, wherever the folder stands in the path, so a path inside the project could lead out of it, and it drops the folder of every other path (`Temp/a.mp4` is written to `a.mp4` in the project folder). The resolved path is split instead, into the folder relative to the project root (`FileNameGenerator.Root = Project`, `Leaf`) and the file name (`FileName`). Returns 400 if the path names no file
+- `outputPath`: required. Output file path, absolute or relative to the project root. Returns 400 without adding the recorder if it is outside the project folder (see API Endpoints). The Recorder's wildcards (e.g. `<Take>`) can be used. The path is not given to the Recorder as a string (`RecorderSettings.OutputFile`): the Recorder takes a path that contains a folder that it knows (e.g. `Application.persistentDataPath`) as relative to that folder, wherever the folder stands in the path, so a path inside the project could lead out of it, and it drops the folder of every other path (`Temp/a.mp4` is written to `a.mp4` in the project folder). The resolved path is split instead, into the folder relative to the project root (`FileNameGenerator.Root = Project`, `Leaf`) and the file name (`FileName`). Returns 400 if the path names no file. The path is checked a second time with the wildcards replaced by their current values (`FileNameGenerator.BuildAbsolutePath`), and 400 is returned if that leads out of the project folder: a value can be `..` (e.g. `<Recorder>` for a recorder of that name), which turns a folder of the path into its parent
 - `encoder`: optional. `"UnityMediaEncoder"` (default), `"ProRes"`, `"GIF"`
 - `encodingQuality`: optional. Only valid for UnityMediaEncoder. `"Low"` (default), `"Medium"`, `"High"`
 - `captureAudio`: optional. Capture audio. Default `false`
@@ -1284,6 +1284,7 @@ Starts recording with the Movie Recorder at the given index. Play Mode only. Man
 - Returns 400 if Unity Recorder is not installed
 - Returns 400 in Edit Mode
 - Returns 400 if the Movie Recorder has errors
+- Returns 400 without starting if the output file of any enabled recorder is outside the project folder once its wildcards are replaced by their current values. The values (e.g. `<Scene>`) can change after a recorder is added, and the `RecorderController` records every enabled recorder, not only the one at the index. This also refuses a recorder that was set up in the Recorder window to write outside the project
 
 Request body:
 ```json
