@@ -1460,7 +1460,7 @@ Request body:
 {"keys": ["LeftCtrl", "S"], "holdDuration": 0.5}
 ```
 
-- `keys`: required, at least one. Input System `Key` enum names (e.g. `"Space"`, `"A"`, `"LeftArrow"`, `"Enter"`, `"LeftShift"`). The keys are pressed together, e.g. `["LeftCtrl", "S"]` for Ctrl+S. An invalid name returns `400` and no key is pressed
+- `keys`: required, at least one. Input System `Key` enum names (e.g. `"Space"`, `"A"`, `"LeftArrow"`, `"Enter"`, `"LeftShift"`). The keys are pressed together, e.g. `["LeftCtrl", "S"]` for Ctrl+S. Names are not case-sensitive. A name that is not a key, a number (e.g. `"200"`) or names joined by commas returns `400` and no key is pressed
 - `holdDuration`: optional. Seconds to keep the keys pressed before releasing them, e.g. for a movement key (default `0`, at least `0`)
 
 Steps (run in the same way as the mouse click, see below):
