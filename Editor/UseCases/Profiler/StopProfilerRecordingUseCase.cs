@@ -27,20 +27,25 @@ namespace UniCortex.Editor.UseCases
         /// </exception>
         public async Task<string> ExecuteAsync(string savePath, CancellationToken cancellationToken = default)
         {
-            var save = !string.IsNullOrEmpty(savePath);
-
             // The Profiler window opens only .data files. Checked before stopping, so that a bad path changes nothing.
-            if (save && !savePath.EndsWith(DataFileExtension, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(savePath) &&
+                !savePath.EndsWith(DataFileExtension, StringComparison.OrdinalIgnoreCase))
             {
                 throw new ArgumentException($"savePath must end with {DataFileExtension}: '{savePath}'.");
             }
 
             return await _dispatcher.RunOnMainThreadAsync(() =>
             {
+                if (string.IsNullOrEmpty(savePath))
+                {
+                    _operations.StopRecording();
+                    return "";
+                }
+
                 // Resolved before stopping, for the same reason.
-                var fullPath = save ? _operations.ResolveSavePath(savePath) : "";
+                var fullPath = _operations.ResolveSavePath(savePath);
                 _operations.StopRecording();
-                return save ? _operations.SaveRecordedFrames(fullPath) : "";
+                return _operations.SaveRecordedFrames(fullPath);
             }, cancellationToken);
         }
     }
