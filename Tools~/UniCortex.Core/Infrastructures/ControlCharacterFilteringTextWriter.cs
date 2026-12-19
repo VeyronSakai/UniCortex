@@ -8,48 +8,41 @@ namespace UniCortex.Core.Infrastructures;
 /// simulator device names), and a terminal would run an escape sequence in such a name: fake or hide output, change
 /// the window title, or write the clipboard (OSC 52).
 /// </summary>
-public sealed class ControlCharacterFilteringTextWriter : TextWriter
+public sealed class ControlCharacterFilteringTextWriter(TextWriter inner) : TextWriter
 {
     private const char Replacement = '\uFFFD';
 
-    private readonly TextWriter _inner;
-
-    public ControlCharacterFilteringTextWriter(TextWriter inner)
-    {
-        _inner = inner;
-    }
-
     /// <inheritdoc />
-    public override Encoding Encoding => _inner.Encoding;
+    public override Encoding Encoding => inner.Encoding;
 
     /// <inheritdoc />
     public override void Write(char value)
     {
-        _inner.Write(IsFiltered(value) ? Replacement : value);
+        inner.Write(IsFiltered(value) ? Replacement : value);
     }
 
     /// <inheritdoc />
     public override void Write(string? value)
     {
-        _inner.Write(Filter(value));
+        inner.Write(Filter(value));
     }
 
     /// <inheritdoc />
     public override void Write(char[] buffer, int index, int count)
     {
-        _inner.Write(Filter(new string(buffer, index, count)));
+        inner.Write(Filter(new string(buffer, index, count)));
     }
 
     /// <inheritdoc />
     public override void Flush()
     {
-        _inner.Flush();
+        inner.Flush();
     }
 
     /// <summary>
     /// Returns the value with each control character replaced, or the value itself when it has none.
     /// </summary>
-    internal static string? Filter(string? value)
+    private static string? Filter(string? value)
     {
         if (value == null)
         {
